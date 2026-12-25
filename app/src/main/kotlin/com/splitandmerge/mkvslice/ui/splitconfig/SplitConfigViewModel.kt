@@ -340,6 +340,8 @@ class SplitConfigViewModel @Inject constructor(
 
     fun isConfigValid(): Boolean {
         val currentState = _state.value
+        // Without a folder or a name the job could only fail later
+        if (currentState.outputFolder.isEmpty() || currentState.baseName.isBlank()) return false
         if (currentState.isByteSplit) {
             if (currentState.mode == SplitMode.SIZE_CAP_ONLY) {
                 return isByteSizeCapValid()
