@@ -215,6 +215,9 @@ def in_list(p, secs=6):
 def open_item(n, attempt):
     """Opens a row of the picker. The picker of some Android versions ignores a very short tap on the name."""
     x, y = n.xy
+    if attempt == 3 and find("List view"):
+        tap_node(find("List view"))
+        x, y = (in_list(n.label) or n).xy
     if attempt % 3 == 0:
         shell(f"input tap {x} {y}")
     elif attempt % 3 == 1:
@@ -734,6 +737,7 @@ def phone():
     shell("wm size 1080x2340; wm density 420")
     SIZE = (1080, 2340)
     time.sleep(2)
+    print("  screen:", " ".join(shell("wm size; wm density").split()))
 
 
 SIZE = (1080, 2340)
