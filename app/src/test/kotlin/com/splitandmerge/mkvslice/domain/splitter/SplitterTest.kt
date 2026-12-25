@@ -15,13 +15,18 @@ import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.ProbeResult
 import com.splitandmerge.mkvslice.engine.FormatInfo
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -139,5 +144,70 @@ class SplitterTest {
             jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Analyzing)
             jobProgressTracker.setPhaseHint(jobId, null)
         }
+    }
+
+    @Test
+    fun `part command cuts at the exact keyframe and keeps every track Matroska can hold`() {
+        val middle = Splitter.buildPartCommand("in.mkv", "out.mkv", startSec = 10.0, endSec = 25.5, isLastPart = false)
+        assertEquals(
+            listOf(
+                "-hide_banner", "-y",
+                "-seek_timestamp", "1",
+                "-ss", "10.0",
+                "-i", "in.mkv",
+                "-t", "15.5",
+                "-map", "0", "-map", "-0:d?",
+                "-c", "copy",
+                "-copypriorss", "0",
+                "-avoid_negative_ts", "make_zero",
+                "-map_metadata", "0",
+                "-map_chapters", "0",
+                "-f", "matroska",
+                "out.mkv"
+            ),
+            middle
+        )
+    }
+
+    @Test
+    fun `first part has nothing before it to skip and last part runs to the end`() {
+        val first = Splitter.buildPartCommand("in.mkv", "out.mkv", startSec = 0.0, endSec = 10.0, isLastPart = false)
+        assertFalse("-copypriorss" in first)
+        assertTrue("-t" in first)
+
+        val last = Splitter.buildPartCommand("in.mkv", "out.mkv", startSec = 25.5, endSec = 40.0, isLastPart = true)
+        assertTrue("-copypriorss" in last)
+        assertFalse("-t" in last)
+    }
+
+    @Test
+    fun `runSplit stores why the job failed without the file address`() = runTest {
+        val job = JobEntity(
+            id = "job_123",
+            type = JobType.SPLIT,
+            createdAt = 1000L,
+            updatedAt = 1000L,
+            status = JobStatus.QUEUED,
+            sourceUri = "content://provider/secret-name.mkv",
+            outputDirUri = "file:///tmp/out",
+            outputBaseName = "out",
+            outputContainer = ".mkv",
+            mode = SplitMode.EXACT_PARTS,
+            requestedParts = 2,
+            progressPct = 0
+        )
+        coEvery { jobDao.getById("job_123") } returns job
+        mockkStatic(Uri::class)
+        every { Uri.parse(any()) } returns mockk(relaxed = true)
+        coEvery { ffprobeEngine.probe(any()) } throws
+            RuntimeException("Cannot read content://provider/secret-name.mkv")
+
+        splitter.runSplit("job_123")
+
+        val saved = slot<JobEntity>()
+        coVerify { jobDao.upsert(capture(saved)) }
+        assertEquals(JobStatus.FAILED, saved.captured.status)
+        assertTrue(saved.captured.errorMessage!!.startsWith("Cannot read"))
+        assertFalse(saved.captured.errorMessage!!.contains("secret-name"))
     }
 }

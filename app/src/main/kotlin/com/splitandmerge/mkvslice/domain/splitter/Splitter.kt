@@ -3,6 +3,7 @@ package com.splitandmerge.mkvslice.domain.splitter
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import com.splitandmerge.mkvslice.BuildConfig
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
+import com.splitandmerge.mkvslice.util.log.UriRedactor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
 import java.io.File
@@ -147,7 +149,7 @@ class Splitter @Inject constructor(
                 ),
                 parts = manifestParts,
                 ffmpegVersion = ffmpegVer,
-                appVersion = "0.0.4"
+                appVersion = BuildConfig.VERSION_NAME
             )
 
             manifestWriter.writeManifest(subfolder.uri, subfolder.name ?: job.outputBaseName, manifest)
@@ -160,6 +162,14 @@ class Splitter @Inject constructor(
             val currentJob = jobDao.getById(jobId)
             if (currentJob?.status != JobStatus.CANCELLED) {
                 jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
+                // Without a message the job screen can only say that something went wrong
+                jobDao.upsert(
+                    (currentJob ?: job).copy(
+                        status = JobStatus.FAILED,
+                        progressPct = 0,
+                        errorMessage = UriRedactor.redact(e.message ?: "Split failed")
+                    )
+                )
             }
         } finally {
             jobProgressTracker.setPhaseHint(jobId, null)
@@ -210,17 +220,12 @@ class Splitter @Inject constructor(
             sourceUri
         }
 
-        val cmd = listOf(
-            "-hide_banner", "-y",
-            "-ss", startSec.toString(),
-            "-i", resolvedSourceUri,
-            "-t", (endSec - startSec).toString(),
-            "-map", "0", "-c", "copy",
-            "-avoid_negative_ts", "make_zero",
-            "-map_metadata", "0",
-            "-map_chapters", "0",
-            "-f", "matroska",
-            tempFile.absolutePath
+        val cmd = buildPartCommand(
+            source = resolvedSourceUri,
+            output = tempFile.absolutePath,
+            startSec = startSec,
+            endSec = endSec,
+            isLastPart = index == totalParts
         )
 
         ffmpegEngine.execute(cmd).collect { event ->
@@ -281,9 +286,11 @@ class Splitter @Inject constructor(
             outDir.findFile(partName)?.delete()
             val destDocFile = outDir.createFile("video/x-matroska", partName)
                 ?: throw IllegalStateException("Could not create output file for part $index")
-            context.contentResolver.openOutputStream(destDocFile.uri)?.use { outStream ->
+            val outStream = context.contentResolver.openOutputStream(destDocFile.uri)
+                ?: throw IllegalStateException("Could not write output file for part $index")
+            outStream.use { out ->
                 tempFile.inputStream().use { inStream ->
-                    inStream.copyTo(outStream)
+                    inStream.copyTo(out)
                 }
             }
             tempFile.delete()
@@ -302,5 +309,45 @@ class Splitter @Inject constructor(
             sizeBytes = finalSize,
             status = PartStatus.DONE
         ))
+    }
+
+    companion object {
+        /**
+         * FFmpeg command that copies one part, from [startSec] to [endSec], without re-encoding.
+         * Both times are timestamps as stored in the source, and [startSec] is on a keyframe.
+         */
+        internal fun buildPartCommand(
+            source: String,
+            output: String,
+            startSec: Double,
+            endSec: Double,
+            isLastPart: Boolean
+        ): List<String> = buildList {
+            add("-hide_banner"); add("-y")
+            // Keyframe times are absolute. Without this, FFmpeg adds the file's own start time to
+            // them, and a source that doesn't start at 0 (.ts, a part made by this app) is cut in
+            // the wrong place.
+            add("-seek_timestamp"); add("1")
+            add("-ss"); add(startSec.toString())
+            add("-i"); add(source)
+            // The last part runs to the end of the file: the reported duration can fall short of it.
+            if (!isLastPart) {
+                add("-t"); add((endSec - startSec).toString())
+            }
+            // Every track but data tracks, which Matroska can't hold (MP4 keeps chapters in one).
+            add("-map"); add("0")
+            add("-map"); add("-0:d?")
+            add("-c"); add("copy")
+            // FFmpeg seeks to the keyframe before the one asked for when a video has B-frames, and
+            // would copy that whole extra stretch, which then plays twice after a merge.
+            if (startSec > 0.0) {
+                add("-copypriorss"); add("0")
+            }
+            add("-avoid_negative_ts"); add("make_zero")
+            add("-map_metadata"); add("0")
+            add("-map_chapters"); add("0")
+            add("-f"); add("matroska")
+            add(output)
+        }
     }
 }
