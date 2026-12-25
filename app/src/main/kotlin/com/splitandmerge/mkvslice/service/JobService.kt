@@ -59,6 +59,9 @@ class JobService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var isProcessing = false
+
+    /** Id of the newest start request. Only touched on the main thread. */
+    private var lastStartId = 0
     private var currentJobId: String? = null
     private var currentJobType: com.splitandmerge.mkvslice.domain.model.JobType? = null
 
@@ -71,11 +74,17 @@ class JobService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         val action = intent?.action
         if (action == ACTION_CANCEL) {
             val jobId = intent.getStringExtra(EXTRA_JOB_ID)
             if (jobId != null && jobId == currentJobId) {
                 serviceScope.launch { cancelCurrentJob() }
+            } else {
+                serviceScope.launch {
+                    if (jobId != null) cancelWaitingJob(jobId)
+                    withContext(Dispatchers.Main) { if (!isProcessing) stopSelf(startId) }
+                }
             }
         } else {
             if (!isProcessing) {
@@ -96,9 +105,20 @@ class JobService : Service() {
             startupReadyDeferred.await()
 
             while (isActive) {
+                val seenStartId = withContext(Dispatchers.Main) { lastStartId }
                 val nextJob = jobDao.nextQueued()
                 if (nextJob == null) {
-                    break
+                    // A job can be added right after the look above. Its start request finds
+                    // isProcessing still true and does nothing, so look again when one came in.
+                    val stopped = withContext(Dispatchers.Main) {
+                        if (lastStartId == seenStartId) {
+                            stopProcessing(seenStartId)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (stopped) break else continue
                 }
 
                 currentJobId = nextJob.id
@@ -130,8 +150,6 @@ class JobService : Service() {
                 currentJobType = null
                 currentJobCoroutine = null
             }
-
-            stopProcessing()
         }
     }
 
@@ -206,13 +224,22 @@ class JobService : Service() {
         return EditSpec(audio, sub, forced)
     }
 
-    private fun stopProcessing() {
+    private fun stopProcessing(startId: Int) {
         isProcessing = false
         currentJobId = null
         currentJobCoroutine = null
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // Keeps the service up when another start request is already on its way
+        stopSelf(startId)
+    }
+
+    /** Takes a job that has not started yet out of the queue. */
+    private suspend fun cancelWaitingJob(jobId: String) {
+        val job = jobDao.getById(jobId) ?: return
+        if (job.status != JobStatus.QUEUED) return
+        Timber.i("Cancelling waiting job $jobId")
+        jobDao.updateProgress(jobId, JobStatus.CANCELLED, 0, null, null, job.totalParts, System.currentTimeMillis())
     }
 
     /**
@@ -224,7 +251,10 @@ class JobService : Service() {
         Timber.i("Cancelling job $jobId")
         jobProgressTracker.setPhaseHint(jobId, null)
         // Write CANCELLED status first so Merger's catch block doesn't overwrite it with FAILED.
-        jobDao.updateProgress(jobId, JobStatus.CANCELLED, 0, null, null, null, System.currentTimeMillis())
+        val job = jobDao.getById(jobId)
+        jobDao.updateProgress(
+            jobId, JobStatus.CANCELLED, job?.progressPct ?: 0, null, null, job?.totalParts, System.currentTimeMillis()
+        )
         // cancelAndJoin() blocks until finally{} in Merger.runMerge() completes (A3).
         currentJobCoroutine?.cancelAndJoin()
         // Belt-and-suspenders: also signal the FFmpeg engine.
