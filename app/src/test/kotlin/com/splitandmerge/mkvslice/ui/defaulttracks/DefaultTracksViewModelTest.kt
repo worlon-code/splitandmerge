@@ -119,8 +119,7 @@ class DefaultTracksViewModelTest {
         (filesField.get(viewModel) as MutableStateFlow<List<FileRowState>>).value = files
 
         // Mock database calls
-        coEvery { jobDao.upsert(any()) } just Runs
-        coEvery { defaultTrackFileResultDao.insertAll(any()) } just Runs
+        coEvery { jobDao.insertJobWithFiles(any(), any(), any()) } just Runs
 
         // Apply changes
         viewModel.applyChanges()
@@ -128,7 +127,7 @@ class DefaultTracksViewModelTest {
 
         // Capture enqueued results
         val resultsSlot = slot<List<DefaultTrackFileResultEntity>>()
-        coVerify { defaultTrackFileResultDao.insertAll(capture(resultsSlot)) }
+        coVerify { jobDao.insertJobWithFiles(any(), any(), capture(resultsSlot)) }
 
         val captured = resultsSlot.captured
         assertEquals(2, captured.size)
