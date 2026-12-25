@@ -177,6 +177,8 @@ def crashed(name):
     if ("FATAL EXCEPTION" in log or "Fatal signal" in log) and (PKG in log or ".mkvslice.debug" in log):
         print("CRASH " + name + "\n" + log[-2500:], flush=True)
         check(name + ": no crash", False, "the app crashed")
+    if f"ANR in {PKG}" in adb("logcat", "-d", "-s", "ActivityManager:E"):
+        check(name + ": app keeps responding", False, "Android reported that the app stopped responding")
 
 
 # ---- system file picker -------------------------------------------------------
@@ -754,7 +756,11 @@ def main():
     os.makedirs(SHOTS, exist_ok=True)
     phone()
     shell("settings put global window_animation_scale 0; settings put global animator_duration_scale 0; "
-          "settings put global transition_animation_scale 0; input keyevent 82")
+          "settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1; "
+          "input keyevent 82")
+    n = find("Wait")  # a busy emulator says that its own launcher is slow
+    if n:
+        tap_node(n)
     adb("logcat", "-c", "-b", "crash")
     make_samples()
     for f in STEPS:
