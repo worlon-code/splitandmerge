@@ -109,6 +109,8 @@ jobs:
           disable-animations: true
           script: |
             adb shell getprop ro.product.cpu.abilist
+            adb uninstall com.splitandmerge.mkvslice.debug || true
+            adb uninstall com.splitandmerge.mkvslice.debug.test || true
             echo "NOT RUN HERE (FFmpeg is arm64 only and crashes on this x86_64 emulator): ${ENGINE_TESTS}"
             ./gradlew :app:connectedDebugAndroidTest --no-daemon --continue -Pandroid.testInstrumentationRunnerArguments.notClass=${ENGINE_TESTS} -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > instrumented.log 2>&1; echo $? > instrumented.exit; tail -n 200 instrumented.log
             mkdir -p screenshots && adb pull /sdcard/Android/data/com.splitandmerge.mkvslice.debug/files/screenshots screenshots/ || true
