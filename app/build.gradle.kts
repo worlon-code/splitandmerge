@@ -55,6 +55,12 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             isShrinkResources = false
+
+            // Adds a second set of native libraries to a test build only, for example
+            // -PtestAbi=x86_64 for the emulators on GitHub, which can't run FFmpeg's arm64 code.
+            (project.findProperty("testAbi") as String?)?.let { abi ->
+                ndk { abiFilters.add(abi) }
+            }
         }
     }
 

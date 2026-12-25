@@ -1,43 +1,62 @@
 package com.splitandmerge.mkvslice.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.splitandmerge.mkvslice.HiltTestActivity
 import com.splitandmerge.mkvslice.ui.nav.AppNav
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
+@HiltAndroidTest
 class AppNavigationTest {
 
-    @get:Rule
-    val composeTestRule = createComposeRule()
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val composeTestRule = createAndroidComposeRule<HiltTestActivity>()
+
+    @Before
+    fun setUp() = hiltRule.inject()
 
     @Test
-    fun testOnboardingToLibraryAndConfigFlow() {
-        org.junit.Assume.assumeTrue("Skipping: Hilt environment/activity is not available in this test runner", false)
-        // Start the application navigation graph
+    fun testOnboardingToLibraryMergeAndSettings() {
+        var onboardingFinished = false
         composeTestRule.setContent {
-            AppNav()
+            AppNav(onOnboardingFinished = { onboardingFinished = true })
         }
 
-        // 1. Verify Onboarding screen displays and click "Get Started"
+        // 1. The first screen leads to the library
         composeTestRule.onNodeWithText("Get Started").assertIsDisplayed()
         composeTestRule.onNodeWithText("Get Started").performClick()
+        waitForText("Recent Jobs")
+        assertTrue(onboardingFinished)
 
-        // 2. Verify Library screen is loaded
-        composeTestRule.onNodeWithText("MKV Slice").assertIsDisplayed()
+        // 2. Merge, and back to the library
+        composeTestRule.onNodeWithText("Merge").performClick()
+        waitForText("Merge Order")
+        composeTestRule.onNodeWithText("Add Part").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("Recent Jobs")
 
-        // 3. Start Split Flow (clicks the Split FAB button)
-        composeTestRule.onNodeWithText("Split").performClick()
+        // 3. Settings, with the parts of it that come from the view model
+        composeTestRule.onNodeWithContentDescription("Settings").performClick()
+        waitForText("Title Cleanup Patterns")
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("Recent Jobs")
+    }
 
-        // 4. Verify File Details screen is shown
-        composeTestRule.onNodeWithText("File Details").assertIsDisplayed()
-
-        // 5. Click "Configure Split"
-        composeTestRule.onNodeWithText("Configure Split").performClick()
-
-        // 6. Verify Split Configuration screen is shown
-        composeTestRule.onNodeWithText("Split Configuration").assertIsDisplayed()
+    private fun waitForText(text: String) {
+        composeTestRule.waitUntil(10_000) {
+            composeTestRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

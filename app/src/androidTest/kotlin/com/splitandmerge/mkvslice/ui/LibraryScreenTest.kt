@@ -2,6 +2,7 @@ package com.splitandmerge.mkvslice.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.splitandmerge.mkvslice.data.db.JobDao
@@ -10,6 +11,7 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.ui.library.LibraryScreen
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
@@ -27,7 +29,6 @@ class LibraryScreenTest {
 
     @Test
     fun testFailedJobShowsDetailSheetOnTap() {
-        org.junit.Assume.assumeTrue("Skipping: Async dispatcher/flow loading timing in UI test runner", false)
         val failedJob = JobEntity(
             id = "failed-1",
             type = JobType.SPLIT,
@@ -43,6 +44,7 @@ class LibraryScreenTest {
         )
         every { mockDao.observeAll() } returns flowOf(listOf(failedJob))
         every { mockDao.observeById("failed-1") } returns flowOf(failedJob)
+        coEvery { mockDao.getById("failed-1") } returns failedJob
 
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, context)
@@ -60,11 +62,18 @@ class LibraryScreenTest {
             )
         }
 
+        // The list and the sheet both arrive a moment later, from other threads
+        fun waitForText(text: String) = composeTestRule.waitUntil(10_000) {
+            composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+
         // Click on the failed job row
+        waitForText("TestFailedApp")
         composeTestRule.onNodeWithText("TestFailedApp").assertIsDisplayed()
         composeTestRule.onNodeWithText("TestFailedApp").performClick()
 
         // Verify that the JobDetailSheet bottom sheet is shown
+        waitForText("Error Message")
         composeTestRule.onNodeWithText("Error Message").assertIsDisplayed()
         composeTestRule.onNodeWithText("Codec error: subtitle not supported").assertIsDisplayed()
     }
