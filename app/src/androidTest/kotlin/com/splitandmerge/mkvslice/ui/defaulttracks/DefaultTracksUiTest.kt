@@ -95,16 +95,19 @@ class DefaultTracksUiTest {
         }
 
         // Initially subtitle is "None", so forced switch should be disabled
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Forced Subtitle"))
         composeTestRule.onNodeWithText("Forced Subtitle").assertExists()
         composeTestRule.onNode(isOn()).assertDoesNotExist() // no switch is checked
 
         // English subtitle track should exist
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Track 2 (EN)"))
         composeTestRule.onNodeWithText("Track 2 (EN)").assertExists()
         
         // Select Track 2
         composeTestRule.onNodeWithText("Track 2 (EN)").performClick()
         
         // Forced switch should now be enabled. Let's toggle it.
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Forced Subtitle"))
         composeTestRule.onNode(isToggleable()).performClick()
         
         // Click confirm
