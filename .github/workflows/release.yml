@@ -1,0 +1,27 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Restore signing files
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+          PROPS: ${{ secrets.KEYPROPS_B64 }}
+        run: |
+          echo "$KS" | base64 -d > keystore.jks
+          echo "$PROPS" | base64 -d > keystore.properties
+      - run: bash gradlew assembleRelease
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/release/*.apk --generate-notes
