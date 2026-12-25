@@ -66,7 +66,7 @@ class MergeOrderViewModel @Inject constructor(
     /** Starts the list with the parts that a finished split wrote. */
     private fun loadPartsOfSplit(jobId: String) {
         viewModelScope.launch {
-            val written = jobDao.getPartsForJob(jobId).map { it.sourceUri }.filter { it.isNotEmpty() }
+            val written = jobDao.getPartsForJob(jobId).mapNotNull { it.sourceUri }.filter { it.isNotEmpty() }
             if (written.isEmpty()) {
                 _state.value = _state.value.copy(
                     notice = "This split was made with an older version of the app. Add its parts yourself with Add Part."
