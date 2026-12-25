@@ -44,18 +44,21 @@ import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
+import timber.log.Timber
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
 import android.provider.OpenableColumns
 import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.splitandmerge.mkvslice.ui.components.JobDetailSheet
 import com.splitandmerge.mkvslice.ui.components.shimmer
@@ -78,6 +81,9 @@ fun LibraryScreen(
     val jobs = state.jobs
     val context = LocalContext.current
     var detailSheetJob by remember { mutableStateOf<Job?>(null) }
+    // The effect below runs once, so it has to read the newest list and not the one it started with,
+    // which is still empty when the app opens
+    val currentJobs by rememberUpdatedState(jobs)
 
     LaunchedEffect(Unit) {
         viewModel.navigationEvents.collect { command ->
@@ -86,7 +92,7 @@ fun LibraryScreen(
                 is LibraryViewModel.NavCommand.ToSplitResult -> onNavigateToSplitResult(command.jobId)
                 is LibraryViewModel.NavCommand.ToMergeResult -> onNavigateToMergeResult(command.jobId)
                 is LibraryViewModel.NavCommand.ToDetailSheet -> {
-                    detailSheetJob = jobs.find { it.id == command.jobId }
+                    detailSheetJob = currentJobs.find { it.id == command.jobId }
                 }
                 LibraryViewModel.NavCommand.DoNothing -> {}
             }
@@ -97,6 +103,12 @@ fun LibraryScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
+            // Keeps the file readable for a waiting job or a later Retry
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: SecurityException) {
+                Timber.w("This file's access can't be kept for later")
+            }
             // Get filename from URI
             var filename = "Unknown"
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
