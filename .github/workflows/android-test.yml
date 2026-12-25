@@ -43,6 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: unit-tests
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -99,7 +100,12 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+          script: |
+            adb shell getprop ro.product.cpu.abilist
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon --continue -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > instrumented.log 2>&1; echo $? > instrumented.exit; tail -n 200 instrumented.log
+            mkdir -p screenshots && adb pull /sdcard/Android/data/com.splitandmerge.mkvslice.debug/files/screenshots screenshots/ || true
+            adb logcat -d > logcat.txt || true
+            exit $(cat instrumented.exit)
 
       - name: Upload instrumented report
         if: always()
@@ -108,11 +114,14 @@ jobs:
           name: instrumented-test-report
           path: app/build/reports/androidTests/connected
 
-      - name: Upload screenshots on failure
-        if: failure()
+      - name: Upload screenshots and logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: instrumented-test-screenshots
           path: |
+            screenshots
+            logcat.txt
+            instrumented.log
+            app/build/outputs/androidTest-results/connected
             app/build/outputs/connected_android_test_additional_output
-            app/build/reports/androidTests/connected/**/screenshots
