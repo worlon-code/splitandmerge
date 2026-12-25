@@ -161,9 +161,14 @@ class TransportSplitter @Inject constructor(
 
         var totalBytesRead = 0L
         var finalWholeShaBytes: ByteArray? = null
+        // The part being written. Storage providers may add an extension to the name asked for
+        // ("x.mkv.tmp" becomes "x.mkv.tmp.mkv"), so it can't be found again by name.
+        var unfinishedPart: DocumentFile? = null
 
         try {
-            context.contentResolver.openInputStream(sourceUri)?.use { inp ->
+            val source = context.contentResolver.openInputStream(sourceUri)
+                ?: throw IOException("Cannot open the source file")
+            source.use { inp ->
                 for (i in 1..totalParts) {
                     val currentJob = jobDao.getById(jobId)
                     if (currentJob?.status == JobStatus.CANCELLED) {
@@ -175,6 +180,7 @@ class TransportSplitter @Inject constructor(
                     // SAF atomicity: Write to a .tmp file then rename. D1: MIME = video/x-matroska
                     val tmpDocFile = subfolder.createFile("video/x-matroska", "$partName.tmp")
                         ?: throw IOException("Cannot create temp file for part $i")
+                    unfinishedPart = tmpDocFile
 
                     val payloadLen = partPayloadSizes[i - 1]
                     val payloadOffset = partPayloadOffsets[i - 1]
@@ -199,7 +205,9 @@ class TransportSplitter @Inject constructor(
                         headerCrc = 0L
                     )
 
-                    context.contentResolver.openOutputStream(tmpDocFile.uri)?.use { out ->
+                    val target = context.contentResolver.openOutputStream(tmpDocFile.uri)
+                        ?: throw IOException("Cannot write part $i")
+                    target.use { out ->
                         FrameCodec.writeHeader(out, header)
 
                         val buffer = ByteArray(8 * 1024 * 1024) // 8 MB buffer
@@ -298,6 +306,7 @@ class TransportSplitter @Inject constructor(
                         throw IOException("Rename check failed: expected name '$partName' but got '${finalFile.name}'")
                     }
 
+                    unfinishedPart = null
                     jobDao.upsertPart(PartEntity(
                         id = UUID.randomUUID().toString(),
                         jobId = jobId,
@@ -337,13 +346,17 @@ class TransportSplitter @Inject constructor(
         } catch (e: Exception) {
             Timber.e(e, "Transport split failed")
             // Clean up partial files
+            try { unfinishedPart?.delete() } catch (ignored: Exception) {}
             val actualTotal = totalParts
             for (i in 1..actualTotal) {
                 val partName = String.format("%s.part_%0${padWidth}d_%0${padWidth}d.mkv", job.outputBaseName, i, actualTotal)
                 subfolder.findFile("$partName.tmp")?.delete()
                 subfolder.findFile(partName)?.delete()
             }
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = e.message))
+            // A job the user cancelled stays cancelled instead of turning into a failure
+            if (jobDao.getById(jobId)?.status != JobStatus.CANCELLED) {
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = e.message))
+            }
         }
     }
 }
