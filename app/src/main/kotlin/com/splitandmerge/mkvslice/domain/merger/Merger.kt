@@ -361,11 +361,16 @@ class Merger @Inject constructor(
             // ════════════════════════════════════════════════════════════════
             // PHASE 2 — CONCAT
             // ════════════════════════════════════════════════════════════════
+            // Without -map, FFmpeg keeps only one track of each kind and drops the rest.
+            // A plain "-map 0" fails on files with attachments: the concat demuxer can't carry them.
             val cmd = listOf(
                 "-hide_banner", "-y",
                 "-f", "concat",
                 "-safe", "0",
                 "-i", concatFile.absolutePath,
+                "-map", "0:v?",
+                "-map", "0:a?",
+                "-map", "0:s?",
                 "-c", "copy",
                 finalConcatDest
             )
