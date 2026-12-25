@@ -701,15 +701,15 @@ def rename_videos():
                 time.sleep(3)
             screen("52_rename_results", scrolls=1)
             print("  names now", files_on_device(f"{DEV}/rename"))
-            for i, name in enumerate(("Six.Movie.2026.1080p.BluRay.x264.mkv",)):
-                adb("push", f"{WORK}/s.srt", f"{DEV}/rename/{name}")
-            check("rename: the files get their clean names", len(files_on_device(f"{DEV}/rename")) == 2
-                  and not any("1080p" in x or "720p" in x for x in files_on_device(f"{DEV}/rename")), "")
+            done = files_on_device(f"{DEV}/rename")
+            check("rename: the files get their clean names",
+                  len(done) == 2 and not any("1080p" in x or "720p" in x for x in done), str(done))
+            adb("push", f"{WORK}/s.srt", f"{DEV}/rename/Six.Movie.2026.1080p.BluRay.x264.mkv")
             tap("Done")
             time.sleep(1)
         else:
             check("rename: a second folder in one visit is cleaned too",
-                  not any(re.search(r"No change", x, re.I) for x in t) and any("Six Movie" in x for x in t), "")
+                  "Six Movie (2026).mkv" in t and "Rename (1)" in t, "")
     crashed("rename")
 
 
