@@ -98,6 +98,22 @@ class SplitConfigViewModelTest {
     }
 
     @Test
+    fun `split needs a folder and a name`() = runTest {
+        val noFolder = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        org.junit.Assert.assertFalse(noFolder.isConfigValid())
+
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        org.junit.Assert.assertTrue(viewModel.isConfigValid())
+        viewModel.updateBaseName("  ")
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+    }
+
+    @Test
     fun onFolderPicked_validUri_callsValidator_persistsToDataStore_andClearsDialog() = runTest {
         val folder = "content://valid_folder"
         val needed = 2000000000L
@@ -172,6 +188,7 @@ class SplitConfigViewModelTest {
 
     @Test
     fun testDecimalByteSizeCapValidationAndConversion() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
         val capturedJobs = mutableListOf<JobEntity>()
         io.mockk.coEvery { jobDao.upsert(capture(capturedJobs)) } returns Unit
 
