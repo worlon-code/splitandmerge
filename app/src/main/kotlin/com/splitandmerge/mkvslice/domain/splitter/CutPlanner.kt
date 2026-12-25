@@ -59,23 +59,28 @@ class CutPlanner @Inject constructor() {
 
     /**
      * Place N-1 cuts by dividing duration evenly, snapping each to the nearest keyframe
-     * at-or-before the ideal time.
+     * at-or-before the ideal time. When that keyframe is already used, or is the very start of the
+     * video, the next free one is taken, so no part comes out empty.
      *
-     * Per spec §3.3.1 — throws if distinct cuts < parts-1 (not enough keyframes).
+     * Per spec §3.3.1 — throws if there are not enough keyframes for N parts.
      */
     internal fun exactParts(parts: Int, duration: Double, keyframes: List<Double>): List<Double> {
         require(parts >= 2) { "Must request at least 2 parts" }
-        val raw = (1 until parts).map { it * (duration / parts) }
-        val snapped = raw.map { nearestKeyframeAtOrBefore(it, keyframes) }.distinct()
-        require(snapped.size == parts - 1) {
-            "Cannot place $parts cuts; not enough unique keyframes (got ${snapped.size})."
+        val cuts = mutableListOf<Double>()
+        for (i in 1 until parts) {
+            val cut = nextCut(i * (duration / parts), cuts.lastOrNull() ?: keyframes.first(), duration, keyframes)
+            requireNotNull(cut) {
+                "This video can't be cut into $parts parts: it only has enough cut points for ${cuts.size + 1}."
+            }
+            cuts += cut
         }
-        return snapped
+        return cuts
     }
 
     /**
      * Walk through time in steps of ~95% of cap size (estimated by avg bitrate).
-     * Snap each step to the keyframe at-or-before.
+     * Snap each step to the keyframe at-or-before, and measure the next step from that cut, so the
+     * distance lost by snapping is not added to the next part.
      *
      * Per spec §3.3.2.
      */
@@ -88,14 +93,21 @@ class CutPlanner @Inject constructor() {
         val avgBytesPerSec = totalSize.toDouble() / duration
         val capSecondsApprox = (cap * 0.95) / avgBytesPerSec
         val cuts = mutableListOf<Double>()
-        var nextCut = capSecondsApprox
-        while (nextCut < duration) {
-            val kf = nearestKeyframeAtOrBefore(nextCut, keyframes)
-            if (cuts.isNotEmpty() && kf <= cuts.last()) break   // safety: no infinite loop
-            cuts += kf
-            nextCut += capSecondsApprox
+        var previous = keyframes.first()
+        while (previous + capSecondsApprox < duration) {
+            // Keyframes further apart than the cap make a part too big, but the rest is still cut.
+            val cut = nextCut(previous + capSecondsApprox, previous, duration, keyframes) ?: break
+            cuts += cut
+            previous = cut
         }
         return cuts
+    }
+
+    /** The keyframe at-or-before [ideal], or else the first one after [previous]; null if none is left. */
+    private fun nextCut(ideal: Double, previous: Double, duration: Double, keyframes: List<Double>): Double? {
+        val snapped = nearestKeyframeAtOrBefore(ideal, keyframes)
+        if (snapped > previous) return snapped
+        return keyframes.firstOrNull { it > previous }?.takeIf { it < duration }
     }
 
     /**
