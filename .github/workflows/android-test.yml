@@ -204,3 +204,10 @@ jobs:
           path: |
             walkthrough/screenshots
             walkthrough/logcat.txt
+
+      - name: Upload the test app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-app-${{ matrix.app }}
+          path: app/build/outputs/apk/debug/*.apk

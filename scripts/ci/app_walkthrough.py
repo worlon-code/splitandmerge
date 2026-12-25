@@ -171,30 +171,34 @@ def start(clear=False):
 def crashed(name):
     log = adb("logcat", "-d", "-b", "crash")
     adb("logcat", "-c", "-b", "crash")
-    if "FATAL EXCEPTION" in log and PKG in log:
+    if ("FATAL EXCEPTION" in log or "Fatal signal" in log) and (PKG in log or ".mkvslice.debug" in log):
         print("CRASH " + name + "\n" + log[-2500:], flush=True)
         check(name + ": no crash", False, "the app crashed")
 
 
 # ---- system file picker -------------------------------------------------------
 
-def picker_root():
-    """Opens the device storage root in the picker's drawer."""
-    n = wait("Show roots", 12)
-    if n:
-        tap_node(n)
-    ns = nodes()
-    # The path bar behind the drawer repeats the storage name; the drawer's own entries are titles
-    ns = [n for n in ns if n.rid.endswith("id/title")] or ns
-    hit = None
-    for key in ("sdk_gphone", "Android SDK built", "Internal storage", "sdk_"):
-        hit = find(key, ns, contains=True)
-        if hit:
-            break
-    if not hit:
-        raise LookupError(f"no device storage in the picker; it shows {texts(ns)[:40]}")
-    tap_node(hit)
-    time.sleep(1.2)
+def picker_root(folder):
+    """Opens the device storage root in the picker, where the test folders are."""
+    wait("Show roots", 12)
+    if in_list(folder, 3):
+        return
+    for attempt in range(3):
+        n = find("Show roots")
+        if n:
+            tap_node(n)
+        end = time.time() + 6
+        while time.time() < end:
+            # The path bar behind the drawer repeats the storage name; the drawer's own entries are titles
+            ns = [x for x in nodes() if x.rid.endswith("id/title")]
+            for key in ("sdk_gphone", "Android SDK built", "Internal storage", "sdk_"):
+                hit = find(key, ns, contains=True)
+                if hit:
+                    tap_node(hit)
+                    if in_list(folder, 5):
+                        return
+            time.sleep(0.6)
+    raise LookupError(f"'{folder}' can't be reached in the picker; it shows {texts()[:40]}")
 
 
 def in_list(p, secs=6):
@@ -223,13 +227,13 @@ def picker_open(*path):
 
 
 def pick_file(folder, name):
-    picker_root()
+    picker_root(folder)
     picker_open(folder, name)
     time.sleep(1.5)
 
 
 def pick_files(folder, names):
-    picker_root()
+    picker_root(folder)
     picker_open(folder)
     for i, name in enumerate(names):
         n = in_list(name)
@@ -252,7 +256,7 @@ def pick_files(folder, names):
 
 
 def pick_folder(folder):
-    picker_root()
+    picker_root(folder)
     picker_open(folder)
     n = wait("USE THIS FOLDER", 6, contains=True)
     if not n:
@@ -459,7 +463,7 @@ def merge_job(tag, names, folder):
     time.sleep(1)
     screen(f"{tag}_1_order_empty")
     tap("Add Part")
-    picker_root()
+    picker_root(folder)
     picker_open("AA_Out")
     for f in folder:
         picker_open(f)
@@ -591,7 +595,7 @@ def rename_videos():
             time.sleep(1)
         t = screen(f"50_rename_{turn}_home", scrolls=1)
         tap("Select Directory")
-        picker_root()
+        picker_root(folder)
         picker_open("AA_In", "rename")
         n = wait("USE THIS FOLDER", 6, contains=True)
         tap_node(n)
