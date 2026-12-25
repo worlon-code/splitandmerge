@@ -75,6 +75,17 @@ fun CleanupPatternsScreenTablet(
     var newRuleRegexError by remember { mutableStateOf<String?>(null) }
     var editingPattern by remember { mutableStateOf<CleanupPatternEntity?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    if (showResetDialog) {
+        ResetPatternsDialog(
+            onConfirm = {
+                viewModel.resetToDefaults()
+                showResetDialog = false
+            },
+            onDismiss = { showResetDialog = false }
+        )
+    }
     val rightScrollState = rememberScrollState()
 
     val context = LocalContext.current
@@ -140,7 +151,7 @@ fun CleanupPatternsScreenTablet(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text("Title Cleanup (Tablet)", fontWeight = FontWeight.Bold) },
+                    title = { Text("Title Cleanup Patterns", fontWeight = FontWeight.Bold) },
                     actions = {
                         Box {
                             IconButton(onClick = { showMenu = true }) {
@@ -162,6 +173,13 @@ fun CleanupPatternsScreenTablet(
                                     onClick = {
                                         showMenu = false
                                         restoreLauncher.launch(arrayOf("application/json"))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Reset Built-in Patterns") },
+                                    onClick = {
+                                        showMenu = false
+                                        showResetDialog = true
                                     }
                                 )
                             }

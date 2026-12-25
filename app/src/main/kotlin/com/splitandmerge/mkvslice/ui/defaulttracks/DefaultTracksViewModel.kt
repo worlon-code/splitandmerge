@@ -24,6 +24,10 @@ import com.splitandmerge.mkvslice.platform.io.FileSystem
 import com.splitandmerge.mkvslice.service.JobService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import com.splitandmerge.mkvslice.domain.rename.MAX_SCANNED_FILES
+import com.splitandmerge.mkvslice.domain.rename.MAX_SCAN_DEPTH
+import com.splitandmerge.mkvslice.domain.rename.folderScanNotice
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job as CoroutineJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,7 +122,9 @@ class DefaultTracksViewModel @Inject constructor(
     private val _applyHint = MutableStateFlow<String?>(null)
     val applyHint: StateFlow<String?> = _applyHint.asStateFlow()
 
-    var isScanCapped = false
+    /** What the last folder scan left out, if anything. */
+    var scanNotice: String? = null
+        private set
         private set
 
     private var activeJob: CoroutineJob? = null
@@ -169,7 +175,7 @@ class DefaultTracksViewModel @Inject constructor(
         activeJob?.cancel()
         activeJob = null
         _filesList.value = emptyList()
-        isScanCapped = false
+        scanNotice = null
         _applyHint.value = null
         _uiState.value = DefaultTracksUiState.Idle
     }
@@ -231,14 +237,21 @@ class DefaultTracksViewModel @Inject constructor(
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
             _uiState.value = DefaultTracksUiState.Scanning(0)
-            isScanCapped = false
+            scanNotice = null
 
             val list = mutableListOf<FileRowState>()
             withContext(Dispatchers.IO) {
                 var scanCount = 0
+                var isFull = false
+                var isTooDeep = false
+                var unreadableFolders = 0
                 fun recurse(dirDocId: String, depth: Int) {
-                    if (depth > 5 || scanCount >= 1000) {
-                        isScanCapped = true
+                    if (scanCount >= MAX_SCANNED_FILES) {
+                        isFull = true
+                        return
+                    }
+                    if (depth > MAX_SCAN_DEPTH) {
+                        isTooDeep = true
                         return
                     }
 
@@ -250,62 +263,73 @@ class DefaultTracksViewModel @Inject constructor(
                         DocumentsContract.Document.COLUMN_SIZE
                     )
 
-                    context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                        val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                        val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                        val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                        val sizeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+                    // One folder that can't be read must not lose the files of all the others
+                    try {
+                        val children = context.contentResolver.query(childrenUri, projection, null, null, null)
+                        if (children == null) unreadableFolders++
+                        children?.use { cursor ->
+                            val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                            val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                            val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                            val sizeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
 
-                        while (cursor.moveToNext()) {
-                            if (scanCount >= 1000) {
-                                isScanCapped = true
-                                break
-                            }
-
-                            val docId = cursor.getString(idCol)
-                            val displayName = cursor.getString(nameCol)
-                            val mimeType = cursor.getString(mimeCol)
-                            val size = cursor.getLong(sizeCol)
-                            val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-
-                            if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                recurse(docId, depth + 1)
-                            } else {
-                                scanCount++
-                                _uiState.value = DefaultTracksUiState.Scanning(scanCount)
-
-                                val isMkvExtension = displayName.endsWith(".mkv", ignoreCase = true)
-                                var isMkvMagic = false
-                                if (isMkvExtension) {
-                                    isMkvMagic = try {
-                                        context.contentResolver.openInputStream(fileUri)?.use { inputStream ->
-                                            val bytes = ByteArray(4)
-                                            val read = inputStream.read(bytes)
-                                            read == 4 && bytes[0] == 0x1A.toByte() && bytes[1] == 0x45.toByte() && bytes[2] == 0xDF.toByte() && bytes[3] == 0xA3.toByte()
-                                        } ?: false
-                                    } catch (e: Exception) {
-                                        false
-                                    }
+                            while (cursor.moveToNext()) {
+                                if (scanCount >= MAX_SCANNED_FILES) {
+                                    isFull = true
+                                    break
                                 }
 
-                                list.add(
-                                    FileRowState(
-                                        uri = fileUri.toString(),
-                                        displayName = displayName,
-                                        sizeBytes = size,
-                                        isMkv = isMkvExtension && isMkvMagic,
-                                        status = if (isMkvExtension && isMkvMagic) "SCAN" else "SKIPPED",
-                                        reason = if (isMkvExtension && isMkvMagic) "" else "not-mkv",
-                                        isChecked = isMkvExtension && isMkvMagic
+                                val docId = cursor.getString(idCol)
+                                val displayName = cursor.getString(nameCol)
+                                val mimeType = cursor.getString(mimeCol)
+                                val size = cursor.getLong(sizeCol)
+                                val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+
+                                if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                    recurse(docId, depth + 1)
+                                } else {
+                                    scanCount++
+                                    _uiState.value = DefaultTracksUiState.Scanning(scanCount)
+
+                                    val isMkvExtension = displayName.endsWith(".mkv", ignoreCase = true)
+                                    var isMkvMagic = false
+                                    if (isMkvExtension) {
+                                        isMkvMagic = try {
+                                            context.contentResolver.openInputStream(fileUri)?.use { inputStream ->
+                                                val bytes = ByteArray(4)
+                                                val read = inputStream.read(bytes)
+                                                read == 4 && bytes[0] == 0x1A.toByte() && bytes[1] == 0x45.toByte() && bytes[2] == 0xDF.toByte() && bytes[3] == 0xA3.toByte()
+                                            } ?: false
+                                        } catch (e: Exception) {
+                                            false
+                                        }
+                                    }
+
+                                    list.add(
+                                        FileRowState(
+                                            uri = fileUri.toString(),
+                                            displayName = displayName,
+                                            sizeBytes = size,
+                                            isMkv = isMkvExtension && isMkvMagic,
+                                            status = if (isMkvExtension && isMkvMagic) "SCAN" else "SKIPPED",
+                                            reason = if (isMkvExtension && isMkvMagic) "" else "not-mkv",
+                                            isChecked = isMkvExtension && isMkvMagic
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        unreadableFolders++
+                        timber.log.Timber.w(e, "A folder can't be read")
                     }
                 }
 
                 val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
                 recurse(rootDocId, 1)
+                scanNotice = folderScanNotice(isFull, isTooDeep, unreadableFolders)
             }
 
             _filesList.value = list

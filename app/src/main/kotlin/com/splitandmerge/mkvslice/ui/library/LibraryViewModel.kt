@@ -183,12 +183,11 @@ class LibraryViewModel @Inject constructor(
                     val command = when (job.status) {
                         // A waiting job opens too, so that it can be cancelled there
                         JobStatus.QUEUED, JobStatus.RUNNING -> NavCommand.ToProgress(job.id)
-                        JobStatus.DONE -> {
-                            if (job.type == JobType.MERGE) {
-                                NavCommand.ToMergeResult(job.id)
-                            } else {
-                                NavCommand.ToSplitResult(job.id)
-                            }
+                        JobStatus.DONE -> when (job.type) {
+                            JobType.SPLIT -> NavCommand.ToSplitResult(job.id)
+                            JobType.MERGE -> NavCommand.ToMergeResult(job.id)
+                            // It changes files in place, so it has no result page
+                            JobType.SET_DEFAULT_TRACKS -> NavCommand.ToDetailSheet(job.id, job.status)
                         }
                         JobStatus.CANCELLED, JobStatus.FAILED -> NavCommand.ToDetailSheet(job.id, job.status)
                     }

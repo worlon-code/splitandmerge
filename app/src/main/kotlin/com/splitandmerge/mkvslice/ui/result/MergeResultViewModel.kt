@@ -25,6 +25,7 @@ data class MergeResultUiState(
     val error: String? = null,
     val cleanedTitle: String = "",          // job.outputBaseName
     val outputFilename: String = "",        // outputBaseName + outputContainer
+    val outputUri: String = "",             // for Play and Share
     val outputSizeBytes: Long = 0L,         // probed via SAF document
     val durationSeconds: Double = 0.0,      // probed from merged file
     val audioTracks: Int = 0,
@@ -79,6 +80,7 @@ class MergeResultViewModel @Inject constructor(
                     error = null,
                     cleanedTitle = job.outputBaseName,
                     outputFilename = outputFileName,
+                    outputUri = outputFile.uri.toString(),
                     outputSizeBytes = outputFile.length(),
                     durationSeconds = probeResult.format.durationSeconds,
                     audioTracks = audioTracks,

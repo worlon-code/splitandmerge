@@ -1,6 +1,7 @@
 package com.splitandmerge.mkvslice.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
@@ -39,12 +40,27 @@ import com.splitandmerge.mkvslice.ui.rename.RenameVideosViewModel
 import com.splitandmerge.mkvslice.ui.help.HelpScreen
 import com.splitandmerge.mkvslice.domain.model.JobType
 
+/** A video that another app asked this one to open. */
+data class OpenedVideo(val uri: String, val name: String)
+
 @Composable
 fun AppNav(
     startDestination: String = Routes.ONBOARDING,
-    onOnboardingFinished: () -> Unit = {}
+    onOnboardingFinished: () -> Unit = {},
+    openedVideo: OpenedVideo? = null,
+    onOpenedVideoHandled: () -> Unit = {}
 ) {
     val navController = rememberNavController()
+
+    // A video opened from another app starts the split flow, with the library behind it
+    LaunchedEffect(openedVideo) {
+        if (openedVideo != null) {
+            navController.navigate(Routes.fileDetails(openedVideo.uri, openedVideo.name)) {
+                popUpTo(Routes.LIBRARY) { inclusive = false }
+            }
+            onOpenedVideoHandled()
+        }
+    }
     val configuration = LocalConfiguration.current
     val isTablet = configuration.screenWidthDp >= 600
 
@@ -70,7 +86,7 @@ fun AppNav(
                     viewModel = libraryViewModel,
                     onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
                     onStartSplitFlow = { uri, filename -> navController.navigate(Routes.fileDetails(uri, filename)) },
-                    onStartMergeFlow = { navController.navigate(Routes.MERGE_ORDER) },
+                    onStartMergeFlow = { navController.navigate(Routes.mergeOrder()) },
                     onStartDefaultTracksFlow = { navController.navigate(Routes.DEFAULT_TRACKS_FLOW) },
                     onNavigateToJobDetail = { jobId ->
                         navController.navigate(Routes.jobProgress(jobId))
@@ -87,7 +103,7 @@ fun AppNav(
                     viewModel = libraryViewModel,
                     onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
                     onStartSplitFlow = { uri, filename -> navController.navigate(Routes.fileDetails(uri, filename)) },
-                    onStartMergeFlow = { navController.navigate(Routes.MERGE_ORDER) },
+                    onStartMergeFlow = { navController.navigate(Routes.mergeOrder()) },
                     onStartDefaultTracksFlow = { navController.navigate(Routes.DEFAULT_TRACKS_FLOW) },
                     onNavigateToJobDetail = { jobId ->
                         navController.navigate(Routes.jobProgress(jobId))
@@ -185,13 +201,13 @@ fun AppNav(
                 viewModel = progressViewModel,
                 jobId = jobId,
                 onNavigateToResult = { id ->
-                    val jobType = progressViewModel.state.value.jobType
-                    if (jobType == JobType.MERGE) {
-                        navController.navigate(Routes.mergeResult(id)) {
+                    when (progressViewModel.state.value.jobType) {
+                        JobType.MERGE -> navController.navigate(Routes.mergeResult(id)) {
                             popUpTo(Routes.LIBRARY) { inclusive = false }
                         }
-                    } else {
-                        navController.navigate(Routes.splitResult(id)) {
+                        // It changes files in place, so there is no result page to show
+                        JobType.SET_DEFAULT_TRACKS -> navController.popBackStack(Routes.LIBRARY, false)
+                        else -> navController.navigate(Routes.splitResult(id)) {
                             popUpTo(Routes.LIBRARY) { inclusive = false }
                         }
                     }
@@ -207,12 +223,21 @@ fun AppNav(
             val jobId = backStackEntry.arguments?.getString("jobId") ?: "1"
             SplitResultScreen(
                 jobId = jobId,
-                onMergePartsShortcut = { navController.navigate(Routes.MERGE_ORDER) },
+                onMergePartsShortcut = { navController.navigate(Routes.mergeOrder(fromJob = jobId)) },
                 onNavigateHome = { navController.popBackStack(Routes.LIBRARY, false) }
             )
         }
 
-        composable(Routes.MERGE_ORDER) {
+        composable(
+            route = Routes.MERGE_ORDER,
+            arguments = listOf(
+                navArgument("fromJob") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) {
             val mergeOrderViewModel: com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderViewModel = hiltViewModel()
             com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderScreen(
                 viewModel = mergeOrderViewModel,

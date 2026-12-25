@@ -72,6 +72,10 @@ class RenameVideosViewModel @Inject constructor(
     private val _filesList = MutableStateFlow<List<RenameFileRowState>>(emptyList())
     val filesList: StateFlow<List<RenameFileRowState>> = _filesList.asStateFlow()
 
+    private val _scanNotice = MutableStateFlow<String?>(null)
+    /** What the last folder scan left out, if anything. */
+    val scanNotice: StateFlow<String?> = _scanNotice.asStateFlow()
+
     private val _perRowAutoSuffix = MutableStateFlow<Set<String>>(emptySet())
     val perRowAutoSuffix: StateFlow<Set<String>> = _perRowAutoSuffix.asStateFlow()
 
@@ -228,6 +232,7 @@ class RenameVideosViewModel @Inject constructor(
     fun cancelToIdle() {
         scanJob?.cancel()
         renameJob?.cancel()
+        _scanNotice.value = null
         _filesList.value = emptyList()
         _perRowAutoSuffix.value = emptySet()
         manuallyEditedIds.clear()
@@ -246,6 +251,7 @@ class RenameVideosViewModel @Inject constructor(
             val scanned = withContext(ioDispatcher) {
                 renameRepository.scanPickedFiles(uris)
             }
+            _scanNotice.value = null
             _filesList.value = scanned
             // Auto-opt-in every picked-file row for auto-suffix.
             // Policy: picked-file collisions are ALWAYS resolved via (N) suffix — never skip.
@@ -266,6 +272,7 @@ class RenameVideosViewModel @Inject constructor(
                     _uiState.value = RenameVideosUiState.Scanning(progressCount)
                 }
             }
+            _scanNotice.value = result.notice
             _filesList.value = result.files
             updateFilesWithPatterns(cachedPatterns, _selectedPatternIds.value)
             _uiState.value = RenameVideosUiState.ReadyList()

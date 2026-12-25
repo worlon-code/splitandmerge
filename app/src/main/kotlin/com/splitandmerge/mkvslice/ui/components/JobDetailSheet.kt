@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Refresh
@@ -81,9 +82,17 @@ fun JobDetailSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
-                    imageVector = if (job.status == JobStatus.CANCELLED) Icons.Default.Cancel else Icons.Default.Error,
+                    imageVector = when (job.status) {
+                        JobStatus.CANCELLED -> Icons.Default.Cancel
+                        JobStatus.DONE -> Icons.Default.CheckCircle
+                        else -> Icons.Default.Error
+                    },
                     contentDescription = job.status.name,
-                    tint = if (job.status == JobStatus.CANCELLED) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    tint = when (job.status) {
+                        JobStatus.CANCELLED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        JobStatus.DONE -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.error
+                    },
                     modifier = Modifier.width(32.dp).padding(end = 8.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -100,7 +109,11 @@ fun JobDetailSheet(
                         StatusChip(status = job.status)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (job.type == JobType.SPLIT) "Split Job" else "Merge Job",
+                            text = when (job.type) {
+                                JobType.SPLIT -> "Split Job"
+                                JobType.MERGE -> "Merge Job"
+                                JobType.SET_DEFAULT_TRACKS -> "Set Default Tracks Job"
+                            },
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -113,10 +126,10 @@ fun JobDetailSheet(
             // Subtitle time
             val timeString = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(job.updatedAt))
             val dateString = SimpleDateFormat("MMM dd", Locale.getDefault()).format(Date(job.updatedAt))
-            val relativeText = if (job.status == JobStatus.CANCELLED) {
-                "Cancelled at $timeString on $dateString"
-            } else {
-                "Failed at $timeString on $dateString"
+            val relativeText = when (job.status) {
+                JobStatus.CANCELLED -> "Cancelled at $timeString on $dateString"
+                JobStatus.DONE -> "Finished at $timeString on $dateString"
+                else -> "Failed at $timeString on $dateString"
             }
             Text(
                 text = relativeText,
@@ -191,22 +204,24 @@ fun JobDetailSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Button(
-                    onClick = {
-                        onRetry()
-                        onDismiss()
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Retry")
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Retry", fontWeight = FontWeight.Bold)
+                if (job.status != JobStatus.DONE) {
+                    Button(
+                        onClick = {
+                            onRetry()
+                            onDismiss()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Retry")
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Retry", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
                 }
-                Spacer(modifier = Modifier.width(12.dp))
                 OutlinedButton(
                     onClick = {
                         onDelete()

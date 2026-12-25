@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitandmerge.mkvslice.ui.components.NoticeBar
 import com.splitandmerge.mkvslice.domain.rename.RenameDecision
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +82,7 @@ fun RenameVideosScreenMobile(
         }
     }
     val filesList by viewModel.filesList.collectAsState()
+    val scanNotice by viewModel.scanNotice.collectAsState()
     val autoSuffixSet by viewModel.perRowAutoSuffix.collectAsState()
     val patterns by viewModel.cleanupPatterns.collectAsState(initial = emptyList())
     val selectedPatternIds by viewModel.selectedPatternIds.collectAsState()
@@ -288,6 +290,15 @@ fun RenameVideosScreenMobile(
                             TextButton(onClick = { viewModel.selectNone() }) {
                                 Text("Select None")
                             }
+                        }
+
+                        scanNotice?.let { notice ->
+                            NoticeBar(
+                                text = notice,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
                         }
 
                         LazyColumn(

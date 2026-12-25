@@ -9,7 +9,7 @@ object Routes {
     const val SPLIT_CONFIRM = "split_confirm"
     const val JOB_PROGRESS = "job_progress/{jobId}"
     const val SPLIT_RESULT = "split_result/{jobId}"
-    const val MERGE_ORDER = "merge_order"
+    const val MERGE_ORDER = "merge_order?fromJob={fromJob}"
     const val MERGE_CONFIG = "merge_config?uris={uris}"
     const val MERGE_RESULT = "merge_result/{jobId}"
     const val SETTINGS = "settings"
@@ -23,6 +23,9 @@ object Routes {
     fun splitResult(jobId: String) = "split_result/$jobId"
     fun mergeResult(jobId: String) = "merge_result/$jobId"
     
+    /** Opens the merge list, with the parts of a finished split in it when [fromJob] is given. */
+    fun mergeOrder(fromJob: String? = null) = if (fromJob == null) "merge_order" else "merge_order?fromJob=$fromJob"
+
     fun mergeConfig(uris: String): String {
         return "merge_config?uris=${android.net.Uri.encode(uris)}"
     }

@@ -164,7 +164,9 @@ class ScreenshotTest {
         ffprobeEngine = mockFfprobeEngine,
         mergeValidator = mockMergeValidator,
         partModeDetector = mockPartModeDetector,
-        preFlightEvaluator = mockPreFlightEvaluator
+        preFlightEvaluator = mockPreFlightEvaluator,
+        savedStateHandle = SavedStateHandle(),
+        jobDao = mockJobDao
     )
     private val mockMergeConfigViewModel = MergeConfigViewModel(
         jobDao = mockJobDao,

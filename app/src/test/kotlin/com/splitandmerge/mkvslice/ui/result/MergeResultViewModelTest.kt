@@ -91,7 +91,9 @@ class MergeResultViewModelTest {
         every { subDir.findFile("Bahubali.mkv") } returns expectedFile
         every { expectedFile.name } returns "Bahubali.mkv"
         every { expectedFile.length() } returns 5000L
-        every { expectedFile.uri } returns Uri.parse("content://outdir/Bahubali/Bahubali.mkv")
+        val fileUri = mockk<Uri>()
+        every { fileUri.toString() } returns "content://outdir/Bahubali/Bahubali.mkv"
+        every { expectedFile.uri } returns fileUri
 
         val probeResult = ProbeResult(FormatInfo("video", 1, "mkv", 30.0, 5000L, 0L), emptyList())
         coEvery { ffprobeEngine.probe(any()) } returns probeResult
@@ -101,6 +103,7 @@ class MergeResultViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals("Bahubali.mkv", state.outputFilename)
+        assertEquals("content://outdir/Bahubali/Bahubali.mkv", state.outputUri) // Play and Share use it
         assertEquals(5000L, state.outputSizeBytes)
         assertEquals(null, state.error)
     }

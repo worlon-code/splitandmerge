@@ -39,12 +39,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.splitandmerge.mkvslice.ui.components.shareVideo
+import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +58,7 @@ fun SplitResultScreen(
     viewModel: SplitResultViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -205,7 +209,7 @@ fun SplitResultScreen(
                                                 )
                                                 Text(
                                                     text = if (outputFile.sizeBytes > 0L) {
-                                                        "Size: ${formatSizeResult(outputFile.sizeBytes)}"
+                                                        "Size: ${formatFileSize(outputFile.sizeBytes)}"
                                                     } else {
                                                         "Size: —"
                                                     },
@@ -213,12 +217,15 @@ fun SplitResultScreen(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                            IconButton(onClick = {}) {
-                                                Icon(
-                                                    Icons.Default.Share,
-                                                    contentDescription = "Share",
-                                                    tint = MaterialTheme.colorScheme.secondary
-                                                )
+                                            // Splits from before the addresses were saved can't be shared from here
+                                            if (outputFile.uri.isNotEmpty()) {
+                                                IconButton(onClick = { shareVideo(context, outputFile.uri) }) {
+                                                    Icon(
+                                                        Icons.Default.Share,
+                                                        contentDescription = "Share",
+                                                        tint = MaterialTheme.colorScheme.secondary
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -267,9 +274,4 @@ fun SplitResultScreen(
             }
         }
     }
-}
-
-private fun formatSizeResult(bytes: Long): String {
-    val gb = bytes.toDouble() / (1024 * 1024 * 1024)
-    return String.format("%.2f GB", gb)
 }

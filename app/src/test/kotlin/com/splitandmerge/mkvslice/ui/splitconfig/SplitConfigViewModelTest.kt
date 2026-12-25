@@ -98,6 +98,23 @@ class SplitConfigViewModelTest {
     }
 
     @Test
+    fun `an emptied size field gives no estimate and can't be started`() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        viewModel.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.SIZE_CAP_ONLY)
+        viewModel.updateSizeCap(0f)
+
+        assertEquals(0, viewModel.state.value.predictedPartCount)
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+
+        viewModel.updateSizeCap(1f)
+        assertEquals(2, viewModel.state.value.predictedPartCount)
+        org.junit.Assert.assertTrue(viewModel.isConfigValid())
+    }
+
+    @Test
     fun `split needs a folder and a name`() = runTest {
         val noFolder = SplitConfigViewModel(
             savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context

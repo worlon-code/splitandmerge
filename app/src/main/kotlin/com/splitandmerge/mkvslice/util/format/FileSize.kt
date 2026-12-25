@@ -14,3 +14,6 @@ fun formatFileSize(bytes: Long): String {
         else -> "$bytes bytes"
     }
 }
+
+/** For estimates, which are kept in GB. */
+fun formatSizeGb(gb: Float): String = formatFileSize((gb.toDouble() * 1024 * 1024 * 1024).toLong())

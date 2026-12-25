@@ -33,11 +33,16 @@ import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
 import com.splitandmerge.mkvslice.ui.components.FirstRunDialog
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
+import com.splitandmerge.mkvslice.ui.library.displayNameOf
+import com.splitandmerge.mkvslice.ui.library.keepReadAccess
 import com.splitandmerge.mkvslice.ui.nav.AppNav
+import com.splitandmerge.mkvslice.ui.nav.OpenedVideo
 import com.splitandmerge.mkvslice.ui.nav.Routes
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -66,6 +71,27 @@ class MainActivity : ComponentActivity() {
     // before the splash dismisses and the first frame is shown to the user.
     private var preReadFirstRun by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
 
+    // Set when another app asks to open a video here, until its page is shown
+    private var openedVideo by mutableStateOf<OpenedVideo?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openVideoFrom(intent)
+    }
+
+    private fun openVideoFrom(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data?.takeIf { it.scheme == "content" } ?: return
+        lifecycleScope.launch {
+            // The other app answers these, so they must not hold up the screen
+            val name = withContext(Dispatchers.IO) {
+                keepReadAccess(this@MainActivity, uri)
+                displayNameOf(this@MainActivity, uri)
+            }
+            openedVideo = OpenedVideo(uri.toString(), name)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
 
@@ -86,6 +112,12 @@ class MainActivity : ComponentActivity() {
         // read completes (e.g. immediate back-press during splash).
         lifecycleScope.launch {
             preReadFirstRun = firstRunChecker.isFirstRun()
+        }
+
+        // Not after a rotation or from the recent apps list, where the same intent comes back
+        val isFromRecents = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !isFromRecents) {
+            openVideoFrom(intent)
         }
 
         setContent {
@@ -136,7 +168,11 @@ class MainActivity : ComponentActivity() {
                     // The first-run experience is now handled by FirstRunDialog (overlay).
                     // Start directly at Library — the dialog blocks the UI until a valid
                     // folder is set.
-                    AppNav(startDestination = Routes.LIBRARY)
+                    AppNav(
+                        startDestination = Routes.LIBRARY,
+                        openedVideo = openedVideo,
+                        onOpenedVideoHandled = { openedVideo = null }
+                    )
                 }
 
                 if (firstRun) {

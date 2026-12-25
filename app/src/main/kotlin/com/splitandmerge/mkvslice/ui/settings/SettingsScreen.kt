@@ -64,6 +64,8 @@ import com.splitandmerge.mkvslice.data.settings.ThemeMode
 import com.splitandmerge.mkvslice.data.update.UpdateState
 import androidx.compose.material3.LinearProgressIndicator
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
+import com.splitandmerge.mkvslice.ui.components.SizeField
+import com.splitandmerge.mkvslice.ui.components.rememberFolderName
 import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,12 +171,10 @@ fun SettingsScreen(
             Text("Defaults", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedTextField(
-                value = state.defaultCapGb.toString(),
-                onValueChange = {
-                    it.toFloatOrNull()?.let { cap -> viewModel.updateCapGb(cap) }
-                },
-                label = { Text("Default Size Threshold per Part (GB)") },
+            SizeField(
+                sizeGb = state.defaultCapGb,
+                onSizeChange = { size -> size?.let { viewModel.updateCapGb(it) } },
+                label = "Default Size Threshold per Part (GB)",
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             )
@@ -193,7 +193,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = state.defaultOutputFolder.ifEmpty { "Not Set" }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text(text = rememberFolderName(state.defaultOutputFolder).ifEmpty { "Not Set" }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                     }
                     IconButton(onClick = { folderPicker.launch(null) }) {
                         Icon(Icons.Default.Folder, contentDescription = "Change Folder")

@@ -1,6 +1,9 @@
 package com.splitandmerge.mkvslice.ui.mergeorder
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import com.splitandmerge.mkvslice.data.db.JobDao
+import com.splitandmerge.mkvslice.util.format.naturalOrder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +40,7 @@ data class MergeOrderState(
     val isLoading: Boolean = false,
     val verifying: Boolean = false,
     val error: String? = null,
+    val notice: String? = null,              // something to know that stops nothing
     val isByteMerge: Boolean = false,
     val byteMergeStatusText: String? = null
 )
@@ -47,10 +51,31 @@ class MergeOrderViewModel @Inject constructor(
     private val ffprobeEngine: FfprobeEngine,
     private val mergeValidator: com.splitandmerge.mkvslice.domain.merger.MergeValidator,
     private val partModeDetector: PartModeDetector,
-    private val preFlightEvaluator: PreFlightEvaluator
+    private val preFlightEvaluator: PreFlightEvaluator,
+    private val savedStateHandle: SavedStateHandle,
+    private val jobDao: JobDao
 ) : ViewModel() {
     private val _state = MutableStateFlow(MergeOrderState())
     val state: StateFlow<MergeOrderState> = _state.asStateFlow()
+
+    init {
+        val fromJob = savedStateHandle.get<String>("fromJob")
+        if (!fromJob.isNullOrEmpty()) loadPartsOfSplit(fromJob)
+    }
+
+    /** Starts the list with the parts that a finished split wrote. */
+    private fun loadPartsOfSplit(jobId: String) {
+        viewModelScope.launch {
+            val written = jobDao.getPartsForJob(jobId).map { it.sourceUri }.filter { it.isNotEmpty() }
+            if (written.isEmpty()) {
+                _state.value = _state.value.copy(
+                    notice = "This split was made with an older version of the app. Add its parts yourself with Add Part."
+                )
+            } else {
+                addParts(written)
+            }
+        }
+    }
 
     fun removePart(partId: String) {
         val updatedList = _state.value.parts.filter { it.id != partId }
@@ -66,16 +91,21 @@ class MergeOrderViewModel @Inject constructor(
         }
     }
 
+    /** Adds files at the end of the list, by name, and leaves out the ones that are already there. */
     fun addParts(uris: List<String>) {
-        _state.value = _state.value.copy(verifying = true, error = null)
+        _state.value = _state.value.copy(verifying = true, error = null, notice = null)
         viewModelScope.launch {
             try {
-                val newParts = uris.mapIndexed { index, uriStr ->
+                val alreadyListed = _state.value.parts.map { it.uriString }.toSet()
+                val newUris = uris.distinct().filter { it !in alreadyListed }
+                val repeated = uris.size - newUris.size
+
+                val newParts = newUris.map { uriStr ->
                     val uri = Uri.parse(uriStr)
                     val docFile = DocumentFile.fromSingleUri(context, uri)
                     val name = docFile?.name ?: "Unknown Part"
                     val size = docFile?.length() ?: 0L
-                    
+
                     // Skip ffprobe check for byte-split parts to avoid errors/slowdowns
                     val isByte = partModeDetector.detectMode(uriStr) == PartMode.MKVSLICE
                     val duration = if (isByte) {
@@ -83,19 +113,29 @@ class MergeOrderViewModel @Inject constructor(
                     } else {
                         ffprobeEngine.probe(uriStr).format.durationSeconds
                     }
-                    
+
                     MergePart(
                         id = java.util.UUID.randomUUID().toString(),
-                        index = _state.value.parts.size + index,
+                        index = 0,
                         name = name,
                         uriString = uriStr,
                         sizeBytes = size,
                         durationSec = duration
                     )
+                }.sortedWith(compareBy(naturalOrder) { it.name }) // the picker hands them over in any order
+
+                if (repeated > 0) {
+                    _state.value = _state.value.copy(
+                        notice = if (repeated == 1) {
+                            "1 file was already in the list, so it wasn't added again."
+                        } else {
+                            "$repeated files were already in the list, so they weren't added again."
+                        }
+                    )
                 }
-                
-                val updatedList = _state.value.parts + newParts
-                validateList(updatedList)
+                if (newParts.isNotEmpty()) {
+                    validateList(_state.value.parts + newParts)
+                }
             } catch (e: Exception) {
                 timber.log.Timber.tag("MergeOrder").w(e, "addParts failed")
                 _state.value = _state.value.copy(
@@ -107,7 +147,8 @@ class MergeOrderViewModel @Inject constructor(
         }
     }
 
-    private fun validateList(list: List<MergePart>) {
+    private fun validateList(changedList: List<MergePart>) {
+        val list = changedList.mapIndexed { index, part -> part.copy(index = index) }
         if (list.isEmpty()) {
             _state.value = _state.value.copy(
                 parts = list,

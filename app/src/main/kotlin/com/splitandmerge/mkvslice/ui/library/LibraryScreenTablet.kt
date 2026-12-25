@@ -35,7 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,17 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.FloatingActionButton
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import android.provider.OpenableColumns
-import androidx.compose.ui.platform.LocalContext
-import com.splitandmerge.mkvslice.domain.model.Job
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-import androidx.compose.runtime.LaunchedEffect
-import com.splitandmerge.mkvslice.ui.components.JobDetailSheet
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,38 +59,18 @@ fun LibraryScreenTablet(
 ) {
     val state by viewModel.state.collectAsState()
     val jobs = state.jobs
-    var selectedJob by remember { mutableStateOf<Job?>(null) }
-    var detailSheetJob by remember { mutableStateOf<Job?>(null) }
-    val context = LocalContext.current
+    // The id and not the job, so that the details follow the job while it runs
+    var selectedJobId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedJob = jobs.find { it.id == selectedJobId }
 
-    LaunchedEffect(Unit) {
-        viewModel.navigationEvents.collect { command ->
-            when (command) {
-                is LibraryViewModel.NavCommand.ToProgress -> onNavigateToJobDetail(command.jobId)
-                is LibraryViewModel.NavCommand.ToSplitResult -> onNavigateToSplitResult(command.jobId)
-                is LibraryViewModel.NavCommand.ToMergeResult -> onNavigateToMergeResult(command.jobId)
-                is LibraryViewModel.NavCommand.ToDetailSheet -> {
-                    detailSheetJob = jobs.find { it.id == command.jobId }
-                }
-                LibraryViewModel.NavCommand.DoNothing -> {}
-            }
-        }
-    }
-
-    val splitFilePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            var filename = "Unknown"
-            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (cursor.moveToFirst() && nameIndex >= 0) {
-                    filename = cursor.getString(nameIndex)
-                }
-            }
-            onStartSplitFlow(uri.toString(), filename)
-        }
-    }
+    LibraryNavigation(
+        viewModel = viewModel,
+        jobs = jobs,
+        onNavigateToJobDetail = onNavigateToJobDetail,
+        onNavigateToSplitResult = onNavigateToSplitResult,
+        onNavigateToMergeResult = onNavigateToMergeResult
+    )
+    val pickFileToSplit = rememberSplitFilePicker(onStartSplitFlow)
 
     Row(modifier = Modifier.fillMaxSize()) {
         NavigationRail(
@@ -110,7 +79,7 @@ fun LibraryScreenTablet(
             Spacer(modifier = Modifier.weight(1f))
             NavigationRailItem(
                 selected = true,
-                onClick = {},
+                onClick = { selectedJobId = null },
                 icon = { Icon(Icons.Default.CallSplit, contentDescription = "Home") },
                 label = { Text("Home") }
             )
@@ -126,7 +95,7 @@ fun LibraryScreenTablet(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("MKV Slice (Tablet)", fontWeight = FontWeight.Bold) },
+                    title = { Text("Video Splitter", fontWeight = FontWeight.Bold) },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
@@ -157,7 +126,7 @@ fun LibraryScreenTablet(
                         }
                     }
                     FloatingActionButton(
-                        onClick = { splitFilePicker.launch(arrayOf("video/x-matroska", "video/mp4", "video/*")) },
+                        onClick = pickFileToSplit,
                         containerColor = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -196,7 +165,7 @@ fun LibraryScreenTablet(
                         IconButton(onClick = onStartDefaultTracksFlow) {
                             Icon(Icons.Default.Flag, contentDescription = "Set Default Tracks")
                         }
-                        IconButton(onClick = { splitFilePicker.launch(arrayOf("video/x-matroska", "video/mp4", "video/*")) }) {
+                        IconButton(onClick = pickFileToSplit) {
                             Icon(Icons.Default.CallSplit, contentDescription = "Split")
                         }
                         IconButton(onClick = onStartMergeFlow) {
@@ -211,14 +180,21 @@ fun LibraryScreenTablet(
                             items(3) {
                                 ShimmerJobRow()
                             }
+                        } else if (jobs.isEmpty()) {
+                            item {
+                                Text(
+                                    text = "No recent jobs. Tap Split or Merge to start.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 24.dp)
+                                )
+                            }
                         } else {
-                            items(jobs) { job ->
+                            // A tap shows the job beside the list. The button there opens it.
+                            items(jobs, key = { it.id }) { job ->
                                 JobItemRow(
                                     job = job,
-                                    onClick = {
-                                        selectedJob = job
-                                        viewModel.handleIntent(LibraryIntent.RowTapped(job.id))
-                                    }
+                                    isSelected = job.id == selectedJobId,
+                                    onClick = { selectedJobId = job.id }
                                 )
                             }
                         }
@@ -245,7 +221,7 @@ fun LibraryScreenTablet(
                             )
                         }
                     } else {
-                        val job = selectedJob!!
+                        val job = selectedJob
                         Text(
                             text = "Job Details",
                             fontSize = 22.sp,
@@ -284,7 +260,8 @@ fun LibraryScreenTablet(
                                     Text(
                                         text = when (job.status) {
                                             JobStatus.CANCELLED, JobStatus.FAILED -> "Show details"
-                                            else -> "Open Progress / Result"
+                                            JobStatus.QUEUED, JobStatus.RUNNING -> "Open progress"
+                                            JobStatus.DONE -> "Open result"
                                         }
                                     )
                                 }
@@ -295,18 +272,4 @@ fun LibraryScreenTablet(
             }
         }
     }
-
-    if (detailSheetJob != null) {
-        JobDetailSheet(
-            job = detailSheetJob!!,
-            onRetry = { viewModel.handleIntent(LibraryIntent.RetryJob(detailSheetJob!!.id)) },
-            onDelete = { viewModel.handleIntent(LibraryIntent.DeleteJob(detailSheetJob!!.id)) },
-            onDismiss = { detailSheetJob = null }
-        )
-    }
-}
-
-private fun formatDate(timestamp: Long): String {
-    val sdf = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-    return sdf.format(Date(timestamp))
 }

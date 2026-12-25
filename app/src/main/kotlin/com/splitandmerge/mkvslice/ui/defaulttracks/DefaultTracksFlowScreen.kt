@@ -30,6 +30,7 @@ import com.splitandmerge.mkvslice.domain.defaulttracks.SubChoice
 import com.splitandmerge.mkvslice.domain.defaulttracks.RowState
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.service.JobService
+import com.splitandmerge.mkvslice.ui.components.NoticeBar
 import java.text.DecimalFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -392,20 +393,13 @@ fun FileListBatchScreen(
     val applyHint by viewModel.applyHint.collectAsState()
     
     Column(modifier = Modifier.fillMaxSize()) {
-        if (viewModel.isScanCapped) {
-            Box(
+        viewModel.scanNotice?.let { notice ->
+            NoticeBar(
+                text = notice,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.errorContainer)
-                    .padding(12.dp)
-            ) {
-                Text(
-                    text = "Scan stopped at 1000 files / depth 5 — some files not included.",
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
 
         Row(
@@ -1201,18 +1195,9 @@ fun ResultsContent(
             ResultCountRow(label = "Failed", count = failedCount, color = MaterialTheme.colorScheme.error)
             ResultCountRow(label = "Non-MKV skipped count", count = nonMkvCount, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            if (viewModel.isScanCapped) {
+            viewModel.scanNotice?.let { notice ->
                 Spacer(modifier = Modifier.height(16.dp))
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                ) {
-                    Text(
-                        text = "Folder scan was stopped at 1000 files / depth 5. Some files were not evaluated.",
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(12.dp),
-                        fontSize = 13.sp
-                    )
-                }
+                NoticeBar(notice)
             }
         }
 

@@ -72,6 +72,17 @@ fun CleanupPatternsScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var editingPattern by remember { mutableStateOf<CleanupPatternEntity?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    if (showResetDialog) {
+        ResetPatternsDialog(
+            onConfirm = {
+                viewModel.resetToDefaults()
+                showResetDialog = false
+            },
+            onDismiss = { showResetDialog = false }
+        )
+    }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -149,6 +160,13 @@ fun CleanupPatternsScreen(
                                 onClick = {
                                     showMenu = false
                                     restoreLauncher.launch(arrayOf("application/json"))
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Reset Built-in Patterns") },
+                                onClick = {
+                                    showMenu = false
+                                    showResetDialog = true
                                 }
                             )
                         }

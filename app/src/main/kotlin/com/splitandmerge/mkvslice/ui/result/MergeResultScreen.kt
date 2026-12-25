@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
@@ -36,13 +38,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.merger.MergeFormatters
+import com.splitandmerge.mkvslice.ui.components.playVideo
+import com.splitandmerge.mkvslice.ui.components.shareVideo
 import com.splitandmerge.mkvslice.ui.splitconfirm.DetailRow
+import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +57,7 @@ fun MergeResultScreen(
     onNavigateHome: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -117,7 +124,9 @@ fun MergeResultScreen(
                         .padding(24.dp)
                 ) {
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // Success banner
@@ -188,7 +197,7 @@ fun MergeResultScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 DetailRow(label = "Filename", value = uiState.outputFilename)
-                                DetailRow(label = "Total Size", value = formatSize(uiState.outputSizeBytes))
+                                DetailRow(label = "Total Size", value = formatFileSize(uiState.outputSizeBytes))
                                 DetailRow(label = "Duration", value = MergeFormatters.formatDuration(uiState.durationSeconds))
                                 DetailRow(label = "Container", value = if (uiState.outputFilename.endsWith(".mp4", ignoreCase = true)) "MPEG-4 (MP4)" else "Matroska (MKV)")
                                 DetailRow(label = "Audio Tracks", value = uiState.audioTracks.toString())
@@ -214,7 +223,7 @@ fun MergeResultScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Button(
-                            onClick = {},
+                            onClick = { playVideo(context, uiState.outputUri) },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             modifier = Modifier
@@ -229,7 +238,7 @@ fun MergeResultScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         OutlinedButton(
-                            onClick = {},
+                            onClick = { shareVideo(context, uiState.outputUri) },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -256,15 +265,5 @@ fun MergeResultScreen(
                 }
             }
         }
-    }
-}
-
-private fun formatSize(bytes: Long): String {
-    val gb = bytes.toDouble() / (1024 * 1024 * 1024)
-    return if (gb >= 1.0) {
-        String.format("%.2f GB", gb)
-    } else {
-        val mb = bytes.toDouble() / (1024 * 1024)
-        String.format("%.2f MB", mb)
     }
 }

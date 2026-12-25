@@ -43,6 +43,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.SplitMode
+import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
+import com.splitandmerge.mkvslice.ui.components.SizeField
+import com.splitandmerge.mkvslice.ui.components.rememberFolderName
+import com.splitandmerge.mkvslice.util.format.formatSizeGb
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,12 +56,21 @@ fun SplitConfigScreenTablet(
     onConfirm: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
+    val validationResult by viewModel.validationResult.collectAsState()
     val scrollState = rememberScrollState()
+
+    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.updateOutputFolder(uri.toString())
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Split Configuration (Tablet)", fontWeight = FontWeight.Bold) },
+                title = { Text("Split Configuration", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -223,13 +236,10 @@ fun SplitConfigScreenTablet(
                     }
 
                     if (state.mode == SplitMode.SIZE_CAP_ONLY || state.mode == SplitMode.BOTH) {
-                        OutlinedTextField(
-                            value = state.sizeCapGb.toString(),
-                            onValueChange = {
-                                it.toFloatOrNull()?.let { cap -> viewModel.updateSizeCap(cap) }
-                            },
-                            label = { Text("Size Cap per Part (GB)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        SizeField(
+                            sizeGb = state.sizeCapGb,
+                            onSizeChange = { viewModel.updateSizeCap(it ?: 0f) },
+                            label = "Size Cap per Part (GB)",
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(modifier = Modifier.height(16.dp))
@@ -258,18 +268,11 @@ fun SplitConfigScreenTablet(
                         Icon(Icons.Default.Folder, contentDescription = "Folder")
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = state.outputFolder.ifEmpty { "Select Output Folder" },
+                            text = rememberFolderName(state.outputFolder).ifEmpty { "Select Output Folder" },
                             fontSize = 14.sp,
                             color = if (state.outputFolder.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
-                        val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-                            contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
-                        ) { uri ->
-                            if (uri != null) {
-                                viewModel.updateOutputFolder(uri.toString())
-                            }
-                        }
                         IconButton(onClick = { folderPicker.launch(null) }) {
                             Icon(Icons.Default.Folder, contentDescription = "Change")
                         }
@@ -305,7 +308,7 @@ fun SplitConfigScreenTablet(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = if (viewModel.isConfigValid() && state.predictedPartCount > 0) {
-                                "This will split the video into ${state.predictedPartCount} parts, with each part averaging approximately ${String.format("%.2f", state.predictedPartSizeGb)} GB."
+                                "This will split the video into ${state.predictedPartCount} parts, with each part averaging approximately ${formatSizeGb(state.predictedPartSizeGb)}."
                             } else {
                                 "Invalid or incomplete split configuration."
                             },
@@ -330,5 +333,14 @@ fun SplitConfigScreenTablet(
                 }
             }
         }
+
+        FolderValidationDialog(
+            validation = validationResult,
+            onPickAgain = {
+                viewModel.onPickFolderAgain()
+                folderPicker.launch(null)
+            },
+            onDismiss = { viewModel.dismissValidation() }
+        )
     }
 }

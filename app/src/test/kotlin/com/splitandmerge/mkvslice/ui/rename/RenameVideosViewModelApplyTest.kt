@@ -606,4 +606,18 @@ class RenameVideosViewModelApplyTest {
 
         assertEquals(setOf("a", "c"), viewModel.selectedPatternIds.value)
     }
+
+    @Test
+    fun test_folderScanSaysWhatItLeftOut() = runTest {
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        every { mockRenameRepository.scanFolder(any(), any(), any()) } returns
+            com.splitandmerge.mkvslice.domain.rename.VideoScanner.ScanResult(emptyList(), false, "1 folder couldn't be read.")
+
+        viewModel.processPickedFolder(mockk(relaxed = true), true)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("1 folder couldn't be read.", viewModel.scanNotice.value)
+
+        viewModel.cancelToIdle()
+        assertEquals(null, viewModel.scanNotice.value)
+    }
 }

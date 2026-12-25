@@ -186,17 +186,21 @@ class SplitConfigViewModel @Inject constructor(
         } else {
             val totalSizeGb = fileSizeBytes.toFloat() / (1024f * 1024f * 1024f)
             val actualSizeGb = if (totalSizeGb > 0f) totalSizeGb else 0.1f
-            when (currentMode) {
-                SplitMode.EXACT_PARTS -> {
-                    predCount = parts
-                    predSize = actualSizeGb / parts
+            when {
+                // A field was emptied, so there is nothing to work out yet
+                currentMode != SplitMode.EXACT_PARTS && capGb <= 0f -> {
+                    predCount = 0
                 }
-                SplitMode.SIZE_CAP_ONLY -> {
+                currentMode == SplitMode.EXACT_PARTS -> {
+                    predCount = parts
+                    predSize = if (parts > 0) actualSizeGb / parts else 0f
+                }
+                currentMode == SplitMode.SIZE_CAP_ONLY -> {
                     val count = Math.ceil((actualSizeGb / capGb).toDouble()).toInt().coerceAtLeast(1)
                     predCount = count
                     predSize = actualSizeGb / count
                 }
-                SplitMode.BOTH -> {
+                else -> {
                     val countFromCap = Math.ceil((actualSizeGb / capGb).toDouble()).toInt()
                     val count = Math.max(parts, countFromCap).coerceAtLeast(1)
                     predCount = count

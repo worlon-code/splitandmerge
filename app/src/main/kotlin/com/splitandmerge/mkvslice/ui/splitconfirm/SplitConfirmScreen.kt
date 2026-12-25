@@ -38,6 +38,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.SplitMode
+import com.splitandmerge.mkvslice.ui.components.rememberFolderName
+import com.splitandmerge.mkvslice.util.format.formatSizeGb
+import com.splitandmerge.mkvslice.util.format.sizeInputText
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -135,12 +138,12 @@ fun SplitConfirmScreen(
                             val sizeCap = if (state.isByteSplit) {
                                 "${state.byteSizeCapInput.trim()} ${state.byteSplitSizeUnit.name}"
                             } else {
-                                "${state.sizeCapGb} GB"
+                                "${sizeInputText(state.sizeCapGb)} GB"
                             }
                             DetailRow(label = "Size Threshold", value = sizeCap)
                         }
 
-                        DetailRow(label = "Estimated Part Size", value = "${String.format("%.2f", state.predictedPartSizeGb)} GB")
+                        DetailRow(label = "Estimated Part Size", value = formatSizeGb(state.predictedPartSizeGb))
                         DetailRow(label = "Estimated Outputs", value = "${state.predictedPartCount} files")
                     }
                 }
@@ -166,7 +169,7 @@ fun SplitConfirmScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = state.outputFolder,
+                                text = rememberFolderName(state.outputFolder),
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onBackground
                             )

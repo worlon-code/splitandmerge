@@ -63,6 +63,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -272,7 +273,7 @@ fun FileListSection(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = formatSize(file.sizeBytes),
+                                    text = formatFileSize(file.sizeBytes),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -357,7 +358,7 @@ fun ContentSection(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "Load Full (${formatSize(selected.sizeBytes)})",
+                            text = "Load Full (${formatFileSize(selected.sizeBytes)})",
                             fontSize = 11.sp
                         )
                     }
@@ -418,14 +419,6 @@ fun ContentSection(
                     )
             )
         }
-    }
-}
-
-private fun formatSize(bytes: Long): String {
-    return if (bytes < 1024 * 1024) {
-        String.format(Locale.US, "%.1f KB", bytes / 1024.0)
-    } else {
-        String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
     }
 }
 

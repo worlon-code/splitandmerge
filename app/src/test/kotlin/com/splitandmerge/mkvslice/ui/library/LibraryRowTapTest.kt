@@ -40,9 +40,9 @@ class LibraryRowTapTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private suspend fun commandFor(status: JobStatus): LibraryViewModel.NavCommand {
+    private suspend fun commandFor(status: JobStatus, type: JobType = JobType.SPLIT): LibraryViewModel.NavCommand {
         coEvery { jobDao.getById("j") } returns JobEntity(
-            id = "j", type = JobType.SPLIT, createdAt = 0, updatedAt = 0, status = status, progressPct = 0,
+            id = "j", type = type, createdAt = 0, updatedAt = 0, status = status, progressPct = 0,
             sourceUri = "content://a", outputDirUri = "content://b", outputBaseName = "a", outputContainer = ".mkv"
         )
         val viewModel = LibraryViewModel(jobDao, mockk<DefaultTrackFileResultDao>(relaxed = true), mockk<FileSystem>(relaxed = true), context)
@@ -60,5 +60,16 @@ class LibraryRowTapTest {
         for (status in listOf(JobStatus.FAILED, JobStatus.CANCELLED)) {
             assertEquals(LibraryViewModel.NavCommand.ToDetailSheet("j", status), commandFor(status))
         }
+    }
+
+    @Test
+    fun finishedJobsOpenWhatBelongsToTheirType() = runTest {
+        assertEquals(LibraryViewModel.NavCommand.ToSplitResult("j"), commandFor(JobStatus.DONE, JobType.SPLIT))
+        assertEquals(LibraryViewModel.NavCommand.ToMergeResult("j"), commandFor(JobStatus.DONE, JobType.MERGE))
+        // This one writes no parts, so it must not open the page of a split
+        assertEquals(
+            LibraryViewModel.NavCommand.ToDetailSheet("j", JobStatus.DONE),
+            commandFor(JobStatus.DONE, JobType.SET_DEFAULT_TRACKS)
+        )
     }
 }
