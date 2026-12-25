@@ -166,6 +166,9 @@ def start(clear=False):
         shell(f"pm clear {PKG}")
     shell(f"am start -W -n {PKG}/{ACT}")
     time.sleep(3)
+    if clear and find("Allow"):  # Android 13 and later ask about notifications
+        screen("00_notifications")
+        tap("Allow")
 
 
 def crashed(name):
@@ -737,7 +740,7 @@ def phone():
     shell("wm size 1080x2340; wm density 420")
     SIZE = (1080, 2340)
     time.sleep(2)
-    print("  screen:", " ".join(shell("wm size; wm density").split()))
+    print("  Android", shell("getprop ro.build.version.release").strip(), "screen:", " ".join(shell("wm size; wm density").split()))
 
 
 SIZE = (1080, 2340)
