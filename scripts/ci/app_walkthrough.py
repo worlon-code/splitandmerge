@@ -626,6 +626,41 @@ def library_with_jobs():
 
 
 @step
+def failed_job_and_retry():
+    """The source file disappears before the job starts, then comes back for a Retry."""
+    f = f"{DEV}/gone.mkv"
+    shell(f"cp {DEV}/defaults.mkv {f}")
+    start()
+    tap("Split", last=True)
+    pick_file("AA_In", "gone.mkv")
+    time.sleep(3)
+    tap("Configure Split", scrolls=2)
+    tap("Continue", scrolls=4)
+    time.sleep(1)
+    shell(f"mv {f} {f}.bak")
+    tap("Start Lossless Split", scrolls=3)
+    end = wait_job(["Completed Successfully", "Failed", "Error"], 60)
+    screen("61_failed_progress")
+    check("failed job: says that it failed", end in ("Failed", "Error"), str(end))
+    start()
+    ns = nodes()
+    row = find("gone", ns, contains=True) or find("Failed", ns, contains=True)
+    if not check("failed job: is in the library", bool(row), str(texts(ns))[:300]):
+        return
+    tap_node(row)
+    t = screen("62_failed_details")
+    if not check("failed job: tapping it opens the details", "Job Details" in t, ""):
+        return
+    shell(f"mv {f}.bak {f}")
+    before = set(files_on_device(OUT))
+    tap("Retry", scrolls=1)
+    time.sleep(20)
+    screen("63_after_retry")
+    check("failed job: Retry makes the parts", len(set(files_on_device(OUT)) - before) > 1, "")
+    crashed("failed_job")
+
+
+@step
 def tablet():
     global SIZE
     shell("wm size 1600x2560; wm density 320; settings put system user_rotation 0")
