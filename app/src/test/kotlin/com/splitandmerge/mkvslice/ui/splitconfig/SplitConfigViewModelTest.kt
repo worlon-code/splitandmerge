@@ -84,6 +84,20 @@ class SplitConfigViewModelTest {
     }
 
     @Test
+    fun `parts estimate uses the size limit from Settings`() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultCapGb = 0.5))
+
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        val shownFirst = viewModel.state.value.predictedPartCount
+        viewModel.updateMode(viewModel.state.value.mode)
+
+        assertEquals(viewModel.state.value.predictedPartCount, shownFirst)
+        assertEquals(4, shownFirst)
+    }
+
+    @Test
     fun onFolderPicked_validUri_callsValidator_persistsToDataStore_andClearsDialog() = runTest {
         val folder = "content://valid_folder"
         val needed = 2000000000L
