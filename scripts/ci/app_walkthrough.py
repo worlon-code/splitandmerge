@@ -24,8 +24,9 @@ PKG = "com.splitandmerge.mkvslice.debug"
 ACT = "com.splitandmerge.mkvslice.MainActivity"
 WORK = "walkthrough"
 SHOTS = os.path.join(WORK, "screenshots")
-DEV = "/sdcard/SplitTest"
-OUT = "/sdcard/SplitOut"
+# These names sort first, so the picker shows them without scrolling
+DEV = "/sdcard/AA_In"
+OUT = "/sdcard/AA_Out"
 results = []
 
 
@@ -57,6 +58,7 @@ class Node:
         self.desc = n.get("content-desc") or ""
         self.cls = (n.get("class") or "").split(".")[-1]
         self.pkg = n.get("package") or ""
+        self.rid = n.get("resource-id") or ""
         self.enabled = n.get("enabled") == "true"
         self.checked = n.get("checked") == "true"
         self.clickable = n.get("clickable") == "true"
@@ -182,6 +184,8 @@ def picker_root():
     if n:
         tap_node(n)
     ns = nodes()
+    # The path bar behind the drawer repeats the storage name; the drawer's own entries are titles
+    ns = [n for n in ns if n.rid.endswith("id/title")] or ns
     hit = None
     for key in ("sdk_gphone", "Android SDK built", "Internal storage", "sdk_"):
         hit = find(key, ns, contains=True)
@@ -193,14 +197,25 @@ def picker_root():
     time.sleep(1.2)
 
 
+def in_list(p, secs=6):
+    """A file or folder in the picker's list, not the same name in its path bar."""
+    end = time.time() + secs
+    while True:
+        ns = nodes()
+        n = find(p, [x for x in ns if x.rid.endswith("id/title")])
+        if n or time.time() > end:
+            return n
+        time.sleep(0.6)
+
+
 def picker_open(*path):
     for p in path:
-        n = wait(p, 6)
-        for _ in range(4):
+        n = in_list(p)
+        for _ in range(3):
             if n:
                 break
             scroll()
-            n = find(p)
+            n = in_list(p, 0)
         if not n:
             raise LookupError(f"'{p}' is not in the picker; it shows {texts()[:40]}")
         tap_node(n)
@@ -217,10 +232,10 @@ def pick_files(folder, names):
     picker_root()
     picker_open(folder)
     for i, name in enumerate(names):
-        n = wait(name, 6)
+        n = in_list(name)
         if not n:
             scroll()
-            n = find(name)
+            n = in_list(name, 1)
         if not n:
             raise LookupError(f"'{name}' is not in the picker; it shows {texts()[:40]}")
         x, y = n.xy
@@ -339,7 +354,8 @@ def first_run():
     check("first run asks for a folder", "Pick folder" in t, "")
     tap("Pick folder")
     screen("02_folder_picker")
-    pick_folder("SplitOut")
+    pick_folder("AA_Out")
+    print("  folders", shell("ls -la /sdcard | head -30"))
     t = screen("03_library_empty")
     check("library opens after the folder is chosen", "Recent Jobs" in t, "")
 
@@ -370,7 +386,7 @@ def split_job(tag, byte=False):
     start()
     tap("Split", last=True)
     screen(f"{tag}_1_picker")
-    pick_file("SplitTest", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
+    pick_file("AA_In", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
     time.sleep(3)
     t = screen(f"{tag}_2_after_pick", scrolls=1)
     if "Configure Split" in t:
@@ -444,15 +460,17 @@ def merge_job(tag, names, folder):
     screen(f"{tag}_1_order_empty")
     tap("Add Part")
     picker_root()
-    picker_open("SplitOut")
+    picker_open("AA_Out")
     for f in folder:
         picker_open(f)
     first = True
     for name in names:
-        n = wait(name, 6)
+        n = in_list(name)
         if not n:
             scroll()
-            n = find(name)
+            n = in_list(name, 1)
+        if not n:
+            raise LookupError(f"'{name}' is not in the picker; it shows {texts()[:40]}")
         x, y = n.xy
         shell(f"input swipe {x} {y} {x} {y} 900" if first else f"input tap {x} {y}")
         first = False
@@ -526,38 +544,39 @@ def default_tracks():
     tap("Set defaults", contains=True)
     time.sleep(1)
     t = screen("40_defaults_home")
-    lab = next((x for x in t if "file" in x.lower() and ("pick" in x.lower() or "single" in x.lower() or "select" in x.lower())), None)
-    if not lab:
-        check("default tracks: a file can be picked", False, str(t))
-        return
-    tap(lab)
-    pick_file("SplitTest", "defaults.mkv")
+    tap("Select MKV File")
+    pick_file("AA_In", "defaults.mkv")
     time.sleep(3)
     t = screen("41_defaults_list")
     tap("defaults.mkv", contains=True)
     time.sleep(1)
     screen("42_defaults_editor", scrolls=1)
     ns = nodes()
-    eng = [n for n in ns if re.search(r"\beng?(lish)?\b", n.text, re.I)]
+    eng = [n for n in ns if n.text.startswith("Track ") and "(ENG)" in n.text]
     print("  english rows", [(n.text, n.b) for n in eng])
     if eng:
         tap_node(eng[0])
-    for lbl in ("Save", "Confirm", "Done", "Apply", "OK"):
-        n = find(lbl) or find(lbl, contains=True)
-        if n:
-            tap_node(n)
-            break
-    time.sleep(1)
+    if find("Confirm"):
+        tap("Confirm")
     t = screen("43_defaults_ready", scrolls=1)
     lab = next((x for x in t if x.lower().startswith("apply") and "similar" not in x.lower()), None)
     if lab:
         tap(lab)
-        time.sleep(8)
-    screen("44_defaults_result")
+        time.sleep(3)
+        n = find("Apply") or find("Confirm") or find("Continue")
+        if n:
+            screen("43b_defaults_confirm")
+            tap_node(n)
+        wait("Processing Results Summary", 40)
+    screen("44_defaults_result", scrolls=1)
     dst = f"{WORK}/defaults_after.mkv"
     adb("pull", f"{DEV}/defaults.mkv", dst)
     s, m = probe(f"{WORK}/src.mkv"), probe(dst)
     changed = sha(dst) != sha(f"{WORK}/src.mkv")
+    print(sh("mkvmerge", "-i", dst))
+    head = sh("ffprobe", "-v", "error", "-show_entries", "stream=index:stream_tags=language:stream_disposition=default", "-of", "csv=p=0", dst)
+    print("  default flags after:", head.replace("\n", " "))
+    check("default tracks: the change is written", changed, "")
     check("default tracks: the video still opens", s == m, f"changed={changed} source {s} after {m}")
     crashed("default_tracks")
 
@@ -571,13 +590,9 @@ def rename_videos():
             tap("Rename Videos", 3, scrolls=6)
             time.sleep(1)
         t = screen(f"50_rename_{turn}_home", scrolls=1)
-        lab = next((x for x in t if "folder" in x.lower() and re.search("pick|select|scan|choose", x, re.I) and len(x) < 40), None)
-        if not lab:
-            check("rename: a folder can be picked", False, str(t))
-            return
-        tap(lab)
+        tap("Select Directory")
         picker_root()
-        picker_open("SplitTest", "rename")
+        picker_open("AA_In", "rename")
         n = wait("USE THIS FOLDER", 6, contains=True)
         tap_node(n)
         n = wait("ALLOW", 5)
@@ -586,7 +601,7 @@ def rename_videos():
         time.sleep(3)
         t = screen(f"51_rename_{turn}_preview", scrolls=2)
         if turn == 1:
-            lab = next((x for x in t if re.match(r"(rename|apply)\b", x, re.I) and x != "Rename Videos"), None)
+            lab = next((x for x in t if re.match(r"Rename( Selected)? \(\d", x)), None)
             if lab:
                 tap(lab, scrolls=3, last=True)
                 time.sleep(3)
@@ -594,11 +609,9 @@ def rename_videos():
             print("  names now", files_on_device(f"{DEV}/rename"))
             for i, name in enumerate(("Six.Movie.2026.1080p.BluRay.x264.mkv",)):
                 adb("push", f"{WORK}/s.srt", f"{DEV}/rename/{name}")
-            for lbl in ("Done", "Finish", "Rename More", "Close"):
-                n = find(lbl) or find(lbl, contains=True)
-                if n:
-                    tap_node(n)
-                    break
+            check("rename: the files get their clean names", len(files_on_device(f"{DEV}/rename")) == 2
+                  and not any("1080p" in x or "720p" in x for x in files_on_device(f"{DEV}/rename")), "")
+            tap("Done")
             time.sleep(1)
         else:
             check("rename: a second folder in one visit is cleaned too",
@@ -635,7 +648,7 @@ def tablet():
         start()
         n = find("Split", last=True) or find("New Split", contains=True, last=True)
         tap_node(n)
-        pick_file("SplitTest", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
+        pick_file("AA_In", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
         time.sleep(3)
         t = screen("74_tablet_after_pick")
         if "Configure Split" in t:
@@ -657,6 +670,10 @@ def phone():
 SIZE = (1080, 2340)
 
 
+def results_ok(name):
+    return any(n == name and ok for n, ok, _ in results)
+
+
 def main():
     os.makedirs(SHOTS, exist_ok=True)
     phone()
@@ -665,6 +682,9 @@ def main():
     adb("logcat", "-c", "-b", "crash")
     make_samples()
     for f in STEPS:
+        if f is not first_run and not results_ok("library opens after the folder is chosen"):
+            check(f.__name__ + ": walk completes", False, "the library could not be reached")
+            continue
         print(f"\nSTEP {f.__name__}", flush=True)
         t0 = time.time()
         try:
