@@ -169,6 +169,10 @@ def start(clear=False):
     if clear and find("Allow"):  # Android 13 and later ask about notifications
         screen("00_notifications")
         tap("Allow")
+    n = find("Interrupted Change Detected")
+    if n:
+        screen("00_interrupted_change")
+        tap("Dismiss")
 
 
 def crashed(name):
@@ -424,6 +428,11 @@ def settings_and_sub_screens():
         crashed(name)
 
 
+def app_log(lines):
+    out = shell(f"run-as {PKG} sh -c 'cat cache/logs/* 2>/dev/null' | tail -n {lines}")
+    print("  APPLOG " + "\n  APPLOG ".join(x[:600] for x in out.splitlines()))
+
+
 def split_job(tag, byte=False):
     start()
     tap("Split", last=True)
@@ -449,6 +458,15 @@ def split_job(tag, byte=False):
             lab = find("Transport (byte-exact) split")
             shell(f"input tap {SIZE[0] - 90} {lab.xy[1]}")
             time.sleep(1)
+        # The sample is about 2 MB, so 1 MB a part gives several parts
+        tap("MB")
+        field = next((n for n in nodes() if n.cls == "EditText"), None)
+        if field:
+            tap_node(field)
+            shell("input keyevent 123" + " 67" * 8)
+            shell("input text 1")
+            shell("input keyevent 111")
+            time.sleep(1)
         screen(f"{tag}_3b_config_byte", scrolls=1)
     tap("Continue", scrolls=4)
     time.sleep(1)
@@ -456,6 +474,8 @@ def split_job(tag, byte=False):
     tap("Start Lossless Split", scrolls=3)
     end = wait_job(["Completed Successfully", "Failed", "Error", "couldn't"], 150)
     screen(f"{tag}_5_result", scrolls=1)
+    if end != "Completed Successfully":
+        app_log(12)
     check(f"{tag}: job finishes", end == "Completed Successfully", str(end))
     crashed(tag)
     return end == "Completed Successfully"
@@ -528,6 +548,8 @@ def merge_job(tag, names, folder):
     tap("Start Merge", scrolls=2)
     end = wait_job(["Merging Completed", "Merge Complete", "Failed", "Error", "couldn't"], 150)
     screen(f"{tag}_4_result", scrolls=1)
+    if not end or "Merg" not in end:
+        app_log(12)
     check(f"{tag}: job finishes", bool(end) and "Merg" in end, str(end))
     crashed(tag)
     return end
@@ -603,7 +625,7 @@ def default_tracks():
     time.sleep(1)
     screen("42_defaults_editor", scrolls=1)
     ns = nodes()
-    eng = [n for n in ns if n.text.startswith("Track ") and "(ENG)" in n.text]
+    eng = [n for n in ns if n.text.startswith("Track ") and re.search(r"\(ENG?\)", n.text)]
     print("  english rows", [(n.text, n.b) for n in eng])
     if eng:
         tap_node(eng[0])
@@ -787,7 +809,7 @@ def main():
                 traceback.print_exc(file=sys.stdout)
             crashed(f.__name__)
         print(f"STEP {f.__name__} took {time.time() - t0:.0f}s", flush=True)
-    log = shell(f"run-as {PKG} sh -c 'cat files/logs/* 2>/dev/null' | grep -iE 'error|fail|exception|warn' | tail -n 60")
+    log = shell(f"run-as {PKG} sh -c 'cat cache/logs/* 2>/dev/null' | grep -iE 'error|fail|exception|warn' | tail -n 60")
     print("\nAPP LOG (problems)\n" + log)
     bad = [r for r in results if not r[1]]
     print(f"\nSUMMARY {len(results) - len(bad)} passed, {len(bad)} failed")
