@@ -213,17 +213,27 @@ def in_list(p, secs=6):
 
 
 def picker_open(*path):
+    """Opens each name in turn. A last name with an extension is a file, the others are folders."""
     for p in path:
-        n = in_list(p)
-        for _ in range(3):
-            if n:
+        for attempt in range(4):
+            n = in_list(p)
+            for _ in range(3):
+                if n:
+                    break
+                scroll()
+                n = in_list(p, 0)
+            if not n:
+                raise LookupError(f"'{p}' is not in the picker; it shows {texts()[:40]}")
+            time.sleep(0.8)  # the list moves down when the picker adds its notice on top
+            n = in_list(p, 2) or n
+            tap_node(n)
+            if "." in p:
                 break
-            scroll()
-            n = in_list(p, 0)
-        if not n:
-            raise LookupError(f"'{p}' is not in the picker; it shows {texts()[:40]}")
-        tap_node(n)
-        time.sleep(1.0)
+            time.sleep(1.0)
+            if not in_list(p, 0):
+                break
+        else:
+            raise LookupError(f"'{p}' did not open in the picker; it shows {texts()[:40]}")
 
 
 def pick_file(folder, name):
