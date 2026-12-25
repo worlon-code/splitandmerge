@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +26,11 @@ interface JobDao {
     @Query("SELECT * FROM jobs WHERE status = :status ORDER BY createdAt ASC LIMIT 1")
     suspend fun nextQueued(status: JobStatus = JobStatus.QUEUED): JobEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /**
+     * Must update an existing row in place. REPLACE deletes the row first, and the foreign keys then
+     * delete the job's parts and results with it.
+     */
+    @Upsert
     suspend fun upsert(job: JobEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
