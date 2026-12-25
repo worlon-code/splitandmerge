@@ -61,4 +61,33 @@ class JobDaoTest {
         // Retry copies these rows into the new job, so they must survive
         assertEquals(listOf("part"), dao.getPartsForJob("job").map { it.id })
     }
+
+    @Test
+    fun aNewJobIsNeverSeenWithoutItsFiles() = runBlocking {
+        val job = JobEntity(
+            id = "job", type = JobType.MERGE, createdAt = 1L, updatedAt = 1L, status = JobStatus.QUEUED,
+            progressPct = 0, sourceUri = "", outputDirUri = "content://out", outputBaseName = "out",
+            outputContainer = ".mkv"
+        )
+        val parts = (1..3).map {
+            PartEntity(
+                id = "part$it", jobId = "job", index = it, name = "Part $it", sourceUri = "content://part$it",
+                startSec = 0.0, endSec = 0.0, status = PartStatus.PENDING
+            )
+        }
+
+        dao.insertJobWithFiles(job, parts)
+
+        assertEquals("job", dao.nextQueued()?.id)
+        assertEquals(listOf("part1", "part2", "part3"), dao.getPartsForJob("job").map { it.id })
+
+        // A row that can't be saved takes the whole job with it, instead of leaving half a job behind
+        val orphan = parts[0].copy(id = "orphan", jobId = "no such job")
+        try {
+            dao.insertJobWithFiles(job.copy(id = "job2"), listOf(orphan))
+            org.junit.Assert.fail("the orphan part should have been refused")
+        } catch (expected: android.database.sqlite.SQLiteConstraintException) {
+        }
+        assertEquals(null, dao.getById("job2"))
+    }
 }

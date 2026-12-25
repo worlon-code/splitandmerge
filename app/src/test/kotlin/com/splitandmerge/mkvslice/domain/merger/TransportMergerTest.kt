@@ -259,8 +259,10 @@ class TransportMergerTest {
 
         transportMerger.runMerge("merge_job")
 
+        coVerify { jobDao.setOutputUri("merge_job", "content://mock_out_dir/merged.mkv") }
+
         // Confirm output file was created with originalName "test.mkv"
-        val outStream = outputStreams[Uri.parse("content://mock_out_dir/test.mkv")]
+        val outStream = outputStreams[Uri.parse("content://mock_out_dir/merged.mkv")]
         assertTrue(outStream != null)
         assertArrayEquals(sourceBytes, outStream?.toByteArray())
 
@@ -279,8 +281,8 @@ class TransportMergerTest {
         registerFile("content://part1", createPartBytes(1, 2, 30L, 0L, sourceBytes.sliceArray(0..14), wholeSha = wholeSha))
         registerFile("content://part2", createPartBytes(2, 2, 30L, 15L, sourceBytes.sliceArray(15..29), wholeSha = wholeSha))
         // The original film and an earlier merge are still in the output folder
-        registerFile("content://mock_out_dir/test.mkv", byteArrayOf(1))
-        registerFile("content://mock_out_dir/test (1).mkv", byteArrayOf(2))
+        registerFile("content://mock_out_dir/merged.mkv", byteArrayOf(1))
+        registerFile("content://mock_out_dir/merged (1).mkv", byteArrayOf(2))
 
         val job = JobEntity(
             id = "merge_job",
@@ -304,7 +306,7 @@ class TransportMergerTest {
         transportMerger.runMerge("merge_job")
 
         assertTrue(deletedFiles.isEmpty())
-        val outStream = outputStreams[Uri.parse("content://mock_out_dir/test (2).mkv")]
+        val outStream = outputStreams[Uri.parse("content://mock_out_dir/merged (2).mkv")]
         assertArrayEquals(sourceBytes, outStream?.toByteArray())
     }
 
@@ -346,7 +348,7 @@ class TransportMergerTest {
         transportMerger.runMerge("merge_job")
 
         // Fail policy: mid-stream/pre-completion failure MUST delete output file
-        assertTrue(deletedFiles.contains("content://mock_out_dir/test.mkv"))
+        assertTrue(deletedFiles.contains("content://mock_out_dir/merged.mkv"))
 
         val slotJob = slot<JobEntity>()
         coVerify { jobDao.upsert(capture(slotJob)) }
@@ -393,13 +395,29 @@ class TransportMergerTest {
 
         // Fail policy: complete-write verification FAIL (all bytes written but hash mismatch)
         // MUST keep the output file, mark FAILED, and show specific reason with output path.
-        assertFalse(deletedFiles.contains("content://mock_out_dir/test.mkv"))
+        assertFalse(deletedFiles.contains("content://mock_out_dir/merged.mkv"))
 
         val slotJob = slot<JobEntity>()
         coVerify { jobDao.upsert(capture(slotJob)) }
         assertEquals(JobStatus.FAILED, slotJob.captured.status)
         assertTrue(slotJob.captured.errorMessage?.contains("hash mismatch") == true)
-        assertTrue(slotJob.captured.errorMessage?.contains("content://mock_out_dir/test.mkv") == true)
+        assertTrue(slotJob.captured.errorMessage?.contains("\"merged.mkv\"") == true)
+        assertFalse(slotJob.captured.errorMessage?.contains("content://") == true)
+    }
+
+    @Test
+    fun `the merged file has the chosen name and the original's ending`() {
+        assertEquals("Holiday.mp4", TransportMerger.mergedName("Holiday", "film.mp4"))
+        assertEquals("Holiday.ts", TransportMerger.mergedName(" Holiday ", "film.part001.ts"))
+        assertEquals("Holiday", TransportMerger.mergedName("Holiday", "film"))
+        assertEquals("film.mp4", TransportMerger.mergedName("  ", "film.mp4"))
+    }
+
+    @Test
+    fun `only an mkv is saved as a Matroska video`() {
+        assertEquals("video/x-matroska", TransportMerger.mimeTypeFor("film.MKV"))
+        // Android adds no ending of its own to this type
+        assertEquals("application/octet-stream", TransportMerger.mimeTypeFor("film.mp4"))
     }
 
     @Test
@@ -430,7 +448,7 @@ class TransportMergerTest {
         transportMerger.runMerge("merge_job")
 
         // No output file ever opened or created
-        assertFalse(outputStreams.containsKey(Uri.parse("content://mock_out_dir/test.mkv")))
+        assertFalse(outputStreams.containsKey(Uri.parse("content://mock_out_dir/merged.mkv")))
 
         val slotJob = slot<JobEntity>()
         coVerify { jobDao.upsert(capture(slotJob)) }
@@ -471,7 +489,7 @@ class TransportMergerTest {
 
         transportMerger.runMerge("merge_job_interior")
 
-        assertFalse(outputStreams.containsKey(Uri.parse("content://mock_out_dir/test.mkv")))
+        assertFalse(outputStreams.containsKey(Uri.parse("content://mock_out_dir/merged.mkv")))
         assertFalse(outputStreams.keys.any { it.toString().contains("test.mkv") })
 
         // Clear files / mocks for the next sub-case
@@ -504,7 +522,7 @@ class TransportMergerTest {
 
         transportMerger.runMerge("merge_job_last")
 
-        assertFalse(outputStreams.containsKey(Uri.parse("content://mock_out_dir/test.mkv")))
+        assertFalse(outputStreams.containsKey(Uri.parse("content://mock_out_dir/merged.mkv")))
         assertFalse(outputStreams.keys.any { it.toString().contains("test.mkv") })
 
         val capturedJobs = mutableListOf<JobEntity>()
@@ -527,7 +545,7 @@ class TransportMergerTest {
         val wholeSha = MessageDigest.getInstance("SHA-256").digest(originalBytes)
         val sourceUri = Uri.parse("content://media/source.mkv")
         val outDirUri = Uri.parse("content://media/out")
-        val mergeFileUri = Uri.parse("content://mock_out_dir/source.mkv")
+        val mergeFileUri = Uri.parse("content://mock_out_dir/merged.mkv")
 
         // Split originalBytes using TransportSplitter
         val jobSplitId = "split_job"
@@ -620,7 +638,7 @@ class TransportMergerTest {
             every { uri } returns mergeFileUri
         }
         every { DocumentFile.fromTreeUri(any(), outDirUri) } returns mockMergeTree
-        every { mockMergeTree.createFile(any(), "source.mkv") } returns mockMergeFile
+        every { mockMergeTree.createFile(any(), "merged.mkv") } returns mockMergeFile
 
         val mergeOutStream = ByteArrayOutputStream()
         every { contentResolver.openOutputStream(mergeFileUri) } returns mergeOutStream
@@ -637,7 +655,7 @@ class TransportMergerTest {
         val originalBytes = ByteArray(15) { it.toByte() }
         val sourceUri = Uri.parse("content://media/source.mkv")
         val outDirUri = Uri.parse("content://media/out")
-        val mergeFileUri = Uri.parse("content://mock_out_dir/source.mkv")
+        val mergeFileUri = Uri.parse("content://mock_out_dir/merged.mkv")
 
         // Split single part (targetCap = 30L, size = 15L -> 1 part)
         val jobSplitId = "split_job"
@@ -720,7 +738,7 @@ class TransportMergerTest {
             every { uri } returns mergeFileUri
         }
         every { DocumentFile.fromTreeUri(any(), outDirUri) } returns mockMergeTree
-        every { mockMergeTree.createFile(any(), "source.mkv") } returns mockMergeFile
+        every { mockMergeTree.createFile(any(), "merged.mkv") } returns mockMergeFile
 
         val mergeOutStream = ByteArrayOutputStream()
         every { contentResolver.openOutputStream(mergeFileUri) } returns mergeOutStream
@@ -735,7 +753,7 @@ class TransportMergerTest {
         val originalBytes = ByteArray(0)
         val sourceUri = Uri.parse("content://media/source.mkv")
         val outDirUri = Uri.parse("content://media/out")
-        val mergeFileUri = Uri.parse("content://mock_out_dir/source.mkv")
+        val mergeFileUri = Uri.parse("content://mock_out_dir/merged.mkv")
 
         // Split zero bytes
         val jobSplitId = "split_job"
@@ -818,7 +836,7 @@ class TransportMergerTest {
             every { uri } returns mergeFileUri
         }
         every { DocumentFile.fromTreeUri(any(), outDirUri) } returns mockMergeTree
-        every { mockMergeTree.createFile(any(), "source.mkv") } returns mockMergeFile
+        every { mockMergeTree.createFile(any(), "merged.mkv") } returns mockMergeFile
 
         val mergeOutStream = ByteArrayOutputStream()
         every { contentResolver.openOutputStream(mergeFileUri) } returns mergeOutStream

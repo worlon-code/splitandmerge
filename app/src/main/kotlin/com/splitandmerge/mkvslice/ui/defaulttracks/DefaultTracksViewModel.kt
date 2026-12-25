@@ -592,8 +592,6 @@ class DefaultTracksViewModel @Inject constructor(
                 outputBaseName = if (checkedRows.size == 1) checkedRows.first().displayName else "Batch of ${checkedRows.size} files",
                 outputContainer = ".mkv"
             )
-            jobDao.upsert(jobEntity)
-
             // Pre-write DefaultTrackFileResultEntity entries as source of truth
             val results = checkedRows.mapIndexed { index, row ->
                 val spec = row.chosenSpec ?: row.currentSpec ?: EditSpec(0, null, false)
@@ -609,7 +607,7 @@ class DefaultTracksViewModel @Inject constructor(
                     createdAt = System.currentTimeMillis() + index
                 )
             }
-            defaultTrackFileResultDao.insertAll(results)
+            jobDao.insertJobWithFiles(jobEntity, defaultTrackResults = results)
 
             // Launch service
             val serviceIntent = Intent(context, JobService::class.java)

@@ -13,6 +13,7 @@ import java.io.File
  * Whitelisted patterns (A7):
  *   - staged_part*
  *   - merge_tmp*
+ *   - attached_* (covers and fonts on their way into a new video)
  *   - concat.txt
  *   - *.part.tmp
  *   - *.mkv.tmp
@@ -69,6 +70,7 @@ object MergeCacheSweeper {
     internal fun isWhitelisted(name: String): Boolean =
         name.startsWith("staged_part")   ||
         name.startsWith("merge_tmp")     ||
+        name.startsWith("attached_")     ||
         name == "concat.txt"             ||
         name.endsWith(".part.tmp")       ||
         name.endsWith(".mkv.tmp")        ||

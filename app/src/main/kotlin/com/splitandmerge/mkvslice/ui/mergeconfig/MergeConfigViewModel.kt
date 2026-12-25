@@ -151,10 +151,8 @@ class MergeConfigViewModel @Inject constructor(
                 manifestPath = null // Stop abusing manifestPath, we use Parts table
             )
 
-            jobDao.upsert(jobEntity)
-
-            parts.forEachIndexed { index, uriStr ->
-                val part = PartEntity(
+            val partEntities = parts.mapIndexed { index, uriStr ->
+                PartEntity(
                     id = UUID.randomUUID().toString(),
                     jobId = jobId,
                     index = index + 1,
@@ -164,8 +162,8 @@ class MergeConfigViewModel @Inject constructor(
                     endSec = 0.0,
                     status = PartStatus.PENDING
                 )
-                jobDao.upsertPart(part)
             }
+            jobDao.insertJobWithFiles(jobEntity, parts = partEntities)
 
             val intent = Intent(context, JobService::class.java)
             context.startService(intent)

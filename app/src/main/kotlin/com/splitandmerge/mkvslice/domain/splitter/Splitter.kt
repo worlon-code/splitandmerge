@@ -6,6 +6,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.splitandmerge.mkvslice.BuildConfig
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.PartEntity
+import com.splitandmerge.mkvslice.domain.merger.MergePathResolver
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.Manifest
 import com.splitandmerge.mkvslice.domain.model.ManifestAudio
@@ -14,15 +15,24 @@ import com.splitandmerge.mkvslice.domain.model.ManifestSource
 import com.splitandmerge.mkvslice.domain.model.ManifestSub
 import com.splitandmerge.mkvslice.domain.model.ManifestVideo
 import com.splitandmerge.mkvslice.domain.model.PartStatus
+import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
+import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.freeFileName
+import com.splitandmerge.mkvslice.domain.tracks.AttachedFile
+import com.splitandmerge.mkvslice.domain.tracks.extractAttachedFiles
+import com.splitandmerge.mkvslice.domain.tracks.SubtitleTracks
+import com.splitandmerge.mkvslice.engine.EngineError
 import com.splitandmerge.mkvslice.engine.EngineEvent
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
+import com.splitandmerge.mkvslice.engine.StreamInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
-import com.splitandmerge.mkvslice.util.log.UriRedactor
+import com.splitandmerge.mkvslice.util.format.formatFileSize
+import com.splitandmerge.mkvslice.util.log.jobErrorMessage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
 import java.io.File
@@ -37,7 +47,8 @@ class Splitter @Inject constructor(
     private val cutPlanner: CutPlanner,
     private val manifestWriter: ManifestWriter,
     private val jobProgressTracker: JobProgressTracker,
-    private val transportSplitter: com.splitandmerge.mkvslice.domain.transport.TransportSplitter
+    private val transportSplitter: com.splitandmerge.mkvslice.domain.transport.TransportSplitter,
+    private val outputFolderValidator: OutputFolderValidator
 ) {
 
     suspend fun runSplit(jobId: String) = withContext(Dispatchers.IO) {
@@ -49,6 +60,8 @@ class Splitter @Inject constructor(
             return@withContext
         }
 
+        var covers = emptyList<AttachedFile>()
+        var createdFolder: DocumentFile? = null
         try {
             jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Analyzing)
             jobDao.updateProgress(jobId, JobStatus.RUNNING, 0, null, null, null, System.currentTimeMillis())
@@ -56,6 +69,7 @@ class Splitter @Inject constructor(
             // 1. Probe input
             val uri = Uri.parse(job.sourceUri)
             val probeResult = ffprobeEngine.probe(job.sourceUri)
+            SubtitleTracks.requireSupported(probeResult.streams)
             val keyframes = ffprobeEngine.keyframes(job.sourceUri)
 
             // 2. Decide cut points
@@ -74,6 +88,15 @@ class Splitter @Inject constructor(
             val actualTotalParts = plan.cuts.size + 1
             jobDao.updateProgress(jobId, JobStatus.RUNNING, 0, null, null, actualTotalParts, System.currentTimeMillis())
 
+            // Better to stop here than hours later, with a full phone and half of the parts
+            checkSpace(
+                outputDirUri = job.outputDirUri,
+                totalBytes = probeResult.format.sizeBytes,
+                largestPartBytes = largestPartBytes(
+                    probeResult.format.sizeBytes, probeResult.format.durationSeconds, plan.cuts
+                )
+            )
+
             // 3. Create or resume parts
             val outDirUri = Uri.parse(job.outputDirUri)
             val outDir = if (outDirUri.scheme == "file") {
@@ -85,9 +108,17 @@ class Splitter @Inject constructor(
             val manifestParts = mutableListOf<ManifestPart>()
 
             // Ensure subfolder is created
-            val subfolder = outDir.createDirectory(job.outputBaseName) ?: outDir
+            createdFolder = outDir.createDirectory(job.outputBaseName)
+            val subfolder = createdFolder ?: outDir
 
             jobProgressTracker.setPhaseHint(jobId, null)
+
+            covers = ffmpegEngine.extractAttachedFiles(
+                source = resolveSource(job.sourceUri),
+                streams = probeResult.streams,
+                dir = context.cacheDir,
+                fonts = false // FFmpeg copies fonts by itself
+            )
 
             // Ensure part entities exist
             var lastCut = 0.0
@@ -106,7 +137,9 @@ class Splitter @Inject constructor(
                     manifestParts = manifestParts,
                     ceilingBytes = plan.ceilingBytes,
                     totalDurationSec = probeResult.format.durationSeconds,
-                    totalParts = actualTotalParts
+                    totalParts = actualTotalParts,
+                    streams = probeResult.streams,
+                    covers = covers
                 )
                 lastCut = cut
             }
@@ -123,7 +156,9 @@ class Splitter @Inject constructor(
                 manifestParts = manifestParts,
                 ceilingBytes = plan.ceilingBytes,
                 totalDurationSec = probeResult.format.durationSeconds,
-                totalParts = actualTotalParts
+                totalParts = actualTotalParts,
+                streams = probeResult.streams,
+                covers = covers
             )
 
             // 4. Emit JSON manifest
@@ -158,6 +193,8 @@ class Splitter @Inject constructor(
 
         } catch (e: Exception) {
             Timber.e(e, "Split job failed")
+            // Finished parts stay. A folder without any is only in the way.
+            createdFolder?.let { if (it.listFiles().isEmpty()) it.delete() }
             // Check if cancelled vs actual error
             val currentJob = jobDao.getById(jobId)
             if (currentJob?.status != JobStatus.CANCELLED) {
@@ -167,11 +204,12 @@ class Splitter @Inject constructor(
                     (currentJob ?: job).copy(
                         status = JobStatus.FAILED,
                         progressPct = 0,
-                        errorMessage = UriRedactor.redact(e.message ?: "Split failed")
+                        errorMessage = jobErrorMessage(e, "Split failed")
                     )
                 )
             }
         } finally {
+            covers.forEach { it.file.delete() }
             jobProgressTracker.setPhaseHint(jobId, null)
         }
     }
@@ -187,10 +225,13 @@ class Splitter @Inject constructor(
         manifestParts: MutableList<ManifestPart>,
         ceilingBytes: Long,
         totalDurationSec: Double,
-        totalParts: Int
+        totalParts: Int,
+        streams: List<StreamInfo>,
+        covers: List<AttachedFile>
     ) {
-        val partName = String.format("%s.part%03d.mkv", baseName, index)
-        
+        // A file that is already there may be the user's own, so write next to it
+        val partName = freeFileName(outDir, String.format("%s.part%03d.mkv", baseName, index))
+
         // Find or create PartEntity
         val partId = UUID.randomUUID().toString()
         jobDao.upsertPart(PartEntity(
@@ -203,107 +244,106 @@ class Splitter @Inject constructor(
             status = PartStatus.RUNNING
         ))
 
-        val tmpFileName = "$partName.tmp"
-        
-        // Use com.arthenica.ffmpegkit.FFmpegKitConfig.getSafParameterForWrite if available,
-        // but for now we write to app cache, then move it, as FFmpeg requires a physical file or proper SAF path.
-        // Actually FFmpegKit can write to SAF URIs directly. We will assume FFmpegKit's SAF path logic is used.
-        // For simplicity, we write to a physical temp file and then copy it to the SAF directory using ContentResolver.
-        val tempFile = File(context.cacheDir, tmpFileName)
-        if (tempFile.exists()) tempFile.delete()
+        // FFmpeg writes to a real file, which is then copied to the folder that the user picked
+        val tempFile = File(context.cacheDir, "$partName.tmp")
+        val writtenUri: String
+        val writtenName: String
+        val finalSize: Long
+        try {
+            if (tempFile.exists()) tempFile.delete()
+            val cmd = SplitCommand.build(
+                source = resolveSource(sourceUri),
+                output = tempFile.absolutePath,
+                startSec = startSec,
+                endSec = endSec,
+                isLastPart = index == totalParts,
+                streams = streams,
+                covers = covers
+            )
 
-        // SAF source can be passed as content:// or mapped to pipe.
-        // Resolve SAF URIs using FFmpegKitConfig
-        val resolvedSourceUri = if (sourceUri.startsWith("content://")) {
-            com.antonkarpenko.ffmpegkit.FFmpegKitConfig.getSafParameterForRead(context, Uri.parse(sourceUri)) ?: sourceUri
-        } else {
-            sourceUri
-        }
+            ffmpegEngine.execute(cmd).collect { event ->
+                when (event) {
+                    is EngineEvent.Progress -> {
+                        // Update part progress
+                        val currentTime = startSec + event.timeSeconds
+                        val pct = ((currentTime / totalDurationSec) * 100).toInt().coerceIn(0, 99)
 
-        val cmd = buildPartCommand(
-            source = resolvedSourceUri,
-            output = tempFile.absolutePath,
-            startSec = startSec,
-            endSec = endSec,
-            isLastPart = index == totalParts
-        )
+                        // ETA = (remaining duration in seconds) / speed
+                        val remainingDurationSec = (totalDurationSec - currentTime).coerceAtLeast(0.0)
+                        val speed = if (event.speed > 0) event.speed else 1.0
+                        val etaSeconds = (remainingDurationSec / speed).toInt()
 
-        ffmpegEngine.execute(cmd).collect { event ->
-            when (event) {
-                is EngineEvent.Progress -> {
-                    // Update part progress
-                    val currentTime = startSec + event.timeSeconds
-                    val pct = ((currentTime / totalDurationSec) * 100).toInt().coerceIn(0, 99)
-                    
-                    // ETA = (remaining duration in seconds) / speed
-                    val remainingDurationSec = (totalDurationSec - currentTime).coerceAtLeast(0.0)
-                    val speed = if (event.speed > 0) event.speed else 1.0
-                    val etaSeconds = (remainingDurationSec / speed).toInt()
-
-                    jobDao.updateProgress(
-                        id = jobId,
-                        status = JobStatus.RUNNING,
-                        pct = pct,
-                        speed = event.speed,
-                        eta = etaSeconds,
-                        parts = totalParts,
-                        now = System.currentTimeMillis()
-                    )
+                        jobDao.updateProgress(
+                            id = jobId,
+                            status = JobStatus.RUNNING,
+                            pct = pct,
+                            speed = event.speed,
+                            eta = etaSeconds,
+                            parts = totalParts,
+                            now = System.currentTimeMillis()
+                        )
+                    }
+                    is EngineEvent.Completed -> {
+                        if (event.exitCode != 0) {
+                            Timber.e("FFmpeg part $index error, exit code: ${event.exitCode}")
+                            throw IllegalStateException("FFmpeg part $index failed with exit code ${event.exitCode}")
+                        }
+                    }
+                    else -> {}
                 }
-                is EngineEvent.Completed -> {
-                    if (event.exitCode != 0) {
-                        Timber.e("FFmpeg part $index error, exit code: ${event.exitCode}")
-                        throw IllegalStateException("FFmpeg part $index failed with exit code ${event.exitCode}")
+            }
+
+            // Verify output size against ceiling
+            if (tempFile.length() > ceilingBytes) {
+                // Need re-split (Fallback logic not fully implemented, we will just warn for now)
+                Timber.w("Part $index exceeds ceiling cap! ${tempFile.length()} > $ceilingBytes")
+            }
+
+            // Move temp file to final output directory
+            val outDirUri = outDir.uri
+            if (outDirUri.scheme == "file") {
+                // Direct file operations — avoids DocumentFile.createFile() which mangles filenames
+                val destFile = File(outDirUri.path!!, partName)
+                if (!tempFile.renameTo(destFile)) {
+                    // renameTo can fail across filesystems; fall back to copy
+                    try {
+                        tempFile.inputStream().use { inp -> destFile.outputStream().use { out -> inp.copyTo(out) } }
+                    } catch (e: Exception) {
+                        destFile.delete()
+                        throw e
                     }
                 }
-                else -> {}
-            }
-        }
-
-        // Verify output size against ceiling
-        if (tempFile.length() > ceilingBytes) {
-            // Need re-split (Fallback logic not fully implemented, we will just warn for now)
-            Timber.w("Part $index exceeds ceiling cap! ${tempFile.length()} > $ceilingBytes")
-        }
-
-        // Move temp file to final output directory
-        val outDirUri = outDir.uri
-        val finalSize: Long
-        if (outDirUri.scheme == "file") {
-            // Direct file operations — avoids DocumentFile.createFile() which mangles filenames
-            val destFile = File(outDirUri.path!!, partName)
-            if (destFile.exists()) destFile.delete()
-            if (!tempFile.renameTo(destFile)) {
-                // renameTo can fail across filesystems; fall back to copy
-                tempFile.inputStream().use { inp ->
-                    destFile.outputStream().use { out -> inp.copyTo(out) }
+                writtenUri = Uri.fromFile(destFile).toString()
+                writtenName = partName
+                finalSize = destFile.length()
+            } else {
+                // SAF (content://) path — use DocumentFile + ContentResolver
+                val destDocFile = outDir.createFile("video/x-matroska", partName)
+                    ?: throw IllegalStateException("Could not create output file for part $index")
+                try {
+                    val outStream = context.contentResolver.openOutputStream(destDocFile.uri)
+                        ?: throw IllegalStateException("Could not write output file for part $index")
+                    outStream.use { out -> tempFile.inputStream().use { it.copyTo(out) } }
+                } catch (e: Exception) {
+                    destDocFile.delete()
+                    throw e
                 }
-                tempFile.delete()
+                writtenUri = destDocFile.uri.toString()
+                writtenName = destDocFile.name?.ifBlank { null } ?: partName
+                finalSize = destDocFile.length()
             }
-            finalSize = destFile.length()
-        } else {
-            // SAF (content://) path — use DocumentFile + ContentResolver
-            outDir.findFile(partName)?.delete()
-            val destDocFile = outDir.createFile("video/x-matroska", partName)
-                ?: throw IllegalStateException("Could not create output file for part $index")
-            val outStream = context.contentResolver.openOutputStream(destDocFile.uri)
-                ?: throw IllegalStateException("Could not write output file for part $index")
-            outStream.use { out ->
-                tempFile.inputStream().use { inStream ->
-                    inStream.copyTo(out)
-                }
-            }
+        } finally {
             tempFile.delete()
-            finalSize = destDocFile.length()
         }
 
-        manifestParts.add(ManifestPart(index, partName, startSec, endSec, finalSize))
+        manifestParts.add(ManifestPart(index, writtenName, startSec, endSec, finalSize))
 
         jobDao.upsertPart(PartEntity(
             id = partId,
             jobId = jobId,
             index = index,
-            name = partName,
+            name = writtenName,
+            sourceUri = writtenUri,
             startSec = startSec,
             endSec = endSec,
             sizeBytes = finalSize,
@@ -311,43 +351,40 @@ class Splitter @Inject constructor(
         ))
     }
 
+    /** A path that FFmpeg can open. For a file behind a content address it works only once. */
+    private fun resolveSource(uri: String): String =
+        if (uri.startsWith("content://")) {
+            com.antonkarpenko.ffmpegkit.FFmpegKitConfig.getSafParameterForRead(context, Uri.parse(uri)) ?: uri
+        } else {
+            uri
+        }
+
+    /** Each part is first written to the phone's own storage, then copied to the output folder. */
+    private fun checkSpace(outputDirUri: String, totalBytes: Long, largestPartBytes: Long) {
+        val onPhone = MergePathResolver.resolveUriToPath(context, outputDirUri) != null
+        val needed = largestPartBytes + if (onPhone) totalBytes else 0L
+        val free = context.cacheDir.usableSpace
+        if (free < needed) throw EngineError.InsufficientStorage(needed, free)
+
+        if (!onPhone) {
+            // A memory card or another app's storage. A folder that doesn't tell is given a try.
+            val result = outputFolderValidator.validate(outputDirUri, totalBytes, assumePermissionPersisted = false)
+            if (result is OutputFolderValidation.InsufficientSpace) {
+                throw IllegalStateException(
+                    "Insufficient storage: the parts need ${formatFileSize(result.needed)} in the output folder, " +
+                        "and only ${formatFileSize(result.have)} is free there."
+                )
+            }
+        }
+    }
+
     companion object {
-        /**
-         * FFmpeg command that copies one part, from [startSec] to [endSec], without re-encoding.
-         * Both times are timestamps as stored in the source, and [startSec] is on a keyframe.
-         */
-        internal fun buildPartCommand(
-            source: String,
-            output: String,
-            startSec: Double,
-            endSec: Double,
-            isLastPart: Boolean
-        ): List<String> = buildList {
-            add("-hide_banner"); add("-y")
-            // Keyframe times are absolute. Without this, FFmpeg adds the file's own start time to
-            // them, and a source that doesn't start at 0 (.ts, a part made by this app) is cut in
-            // the wrong place.
-            add("-seek_timestamp"); add("1")
-            add("-ss"); add(startSec.toString())
-            add("-i"); add(source)
-            // The last part runs to the end of the file: the reported duration can fall short of it.
-            if (!isLastPart) {
-                add("-t"); add((endSec - startSec).toString())
-            }
-            // Every track but data tracks, which Matroska can't hold (MP4 keeps chapters in one).
-            add("-map"); add("0")
-            add("-map"); add("-0:d?")
-            add("-c"); add("copy")
-            // FFmpeg seeks to the keyframe before the one asked for when a video has B-frames, and
-            // would copy that whole extra stretch, which then plays twice after a merge.
-            if (startSec > 0.0) {
-                add("-copypriorss"); add("0")
-            }
-            add("-avoid_negative_ts"); add("make_zero")
-            add("-map_metadata"); add("0")
-            add("-map_chapters"); add("0")
-            add("-f"); add("matroska")
-            add(output)
+        /** About how big the largest part gets, with some room to spare. */
+        internal fun largestPartBytes(totalBytes: Long, durationSeconds: Double, cuts: List<Double>): Long {
+            if (durationSeconds <= 0) return totalBytes
+            val edges = listOf(0.0) + cuts + durationSeconds
+            val longest = edges.zipWithNext { start, end -> end - start }.max()
+            return (totalBytes * (longest / durationSeconds) * 1.1).toLong().coerceIn(0L, totalBytes)
         }
     }
 }

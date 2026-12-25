@@ -1,11 +1,17 @@
 package com.splitandmerge.mkvslice.engine.impl
 
+import com.antonkarpenko.ffmpegkit.FFmpegKit
 import com.antonkarpenko.ffmpegkit.FFprobeKit
+import com.antonkarpenko.ffmpegkit.FFprobeSession
+import com.splitandmerge.mkvslice.engine.ChapterInfo
+import com.splitandmerge.mkvslice.engine.EngineError
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.FormatInfo
 import com.splitandmerge.mkvslice.engine.ProbeResult
 import com.splitandmerge.mkvslice.engine.StreamInfo
+import com.splitandmerge.mkvslice.util.log.UriRedactor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -17,6 +23,7 @@ import timber.log.Timber
 
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 import android.content.Context
 import android.net.Uri
@@ -35,6 +42,20 @@ class ProcessFfprobeEngine @Inject constructor(
         }
     }
 
+    /**
+     * Runs ffprobe and waits for it. Reading the keyframes of a large file takes minutes, so the
+     * wait has to end when the job is cancelled.
+     */
+    private suspend fun run(vararg args: String): FFprobeSession = suspendCancellableCoroutine { cont ->
+        val session = FFprobeKit.executeWithArgumentsAsync(arrayOf(*args)) { finished ->
+            if (cont.isActive) cont.resume(finished)
+        }
+        cont.invokeOnCancellation {
+            Timber.tag("ENGINE").d("cancel ffprobe sessionId=%d", session.sessionId)
+            FFmpegKit.cancel(session.sessionId)
+        }
+    }
+
     override suspend fun probe(uri: String): ProbeResult = withContext(Dispatchers.IO) {
         val resolvedUri = resolveUri(uri)
         // Read ffprobe's JSON straight from the session output. We deliberately do NOT use
@@ -42,22 +63,27 @@ class ProcessFfprobeEngine @Inject constructor(
         // split job, making the write silently fail and yield no JSON. parseFfprobeJson()
         // strips any interleaved libav log lines (e.g. "[eac3 @ 0x...]"), so reading the
         // possibly log-polluted session output is sufficient and no disk dependency.
-        val args = "-v error -hide_banner -show_format -show_streams -print_format json \"${resolvedUri}\""
-        Timber.tag("ENGINE").d("ffprobe probe: %s (resolved: %s)", uri, resolvedUri)
-        val session = FFprobeKit.execute(args)
+        Timber.tag("ENGINE").d("ffprobe probe: %s", UriRedactor.redact(uri))
+        val session = run(
+            "-v", "error", "-hide_banner",
+            "-show_format", "-show_streams", "-show_chapters",
+            "-print_format", "json",
+            resolvedUri
+        )
         val output = session.output?.trim()?.ifEmpty { null }
             ?: session.allLogsAsString?.trim()?.ifEmpty { null }
-            ?: error("ffprobe returned no output for $uri")
+            ?: throw EngineError.NotAVideo()
         try {
             parseFfprobeJson(output)
-        } catch (e: IllegalArgumentException) {
-            // No JSON in the output usually means ffprobe could not read the file. Log the
+        } catch (e: RuntimeException) {
+            // No usable JSON in the output means that ffprobe could not read the file. Log the
             // real ffprobe return code + output head so the underlying cause is visible.
             Timber.tag("ENGINE").e(
                 "ffprobe produced no JSON for %s (rc=%s). Output head: %s",
-                uri, session.returnCode, session.allLogsAsString?.take(800)?.trim()
+                UriRedactor.redact(uri), session.returnCode,
+                UriRedactor.redact(session.allLogsAsString?.take(800)?.trim().orEmpty())
             )
-            throw e
+            throw EngineError.NotAVideo()
         }
     }
 
@@ -68,16 +94,18 @@ class ProcessFfprobeEngine @Inject constructor(
         // -show_frames requires full frame decoding which hangs on large files (4.5GB+).
         // -show_packets reads packet headers only — instant even for 50GB files.
         // Output format: "pts_time,flags" — keyframes have 'K' in the flags field.
-        val args = "-v error -hide_banner " +
-                "-select_streams v:0 " +
-                "-show_packets -show_entries packet=pts_time,flags " +
-                "-of csv=p=0 \"$resolvedUri\""
-        Timber.tag("ENGINE").d("ffprobe keyframes: %s", uri)
-        val session = FFprobeKit.execute(args)
+        Timber.tag("ENGINE").d("ffprobe keyframes: %s", UriRedactor.redact(uri))
+        val session = run(
+            "-v", "error", "-hide_banner",
+            "-select_streams", "v:0",
+            "-show_packets", "-show_entries", "packet=pts_time,flags",
+            "-of", "csv=p=0",
+            resolvedUri
+        )
         val output = session.output?.trim()?.ifEmpty { null }
                 ?: session.allLogsAsString?.trim()?.ifEmpty { null }
         if (output.isNullOrBlank()) {
-            Timber.tag("ENGINE").e("ffprobe keyframes returned empty output for %s", uri)
+            Timber.tag("ENGINE").e("ffprobe keyframes returned empty output for %s", UriRedactor.redact(uri))
             return@withContext emptyList()
         }
         // Filter for keyframe packets (flags contain 'K') and extract timestamps.
@@ -89,7 +117,7 @@ class ProcessFfprobeEngine @Inject constructor(
                 }
                 .sorted()
                 .toList()
-        Timber.tag("ENGINE").d("ffprobe found %d keyframes for %s", keyframes.size, uri)
+        Timber.tag("ENGINE").d("ffprobe found %d keyframes for %s", keyframes.size, UriRedactor.redact(uri))
         keyframes
     }
 }
@@ -103,8 +131,7 @@ private val probeJson = Json { ignoreUnknownKeys = true }
  * Matches a single ffmpeg/libav log line, e.g.
  *   "[eac3 @ 0xb400007193dd5800] incomplete frame"
  *   "[matroska,webm @ 0xb400007219e000] Could not find codec parameters"
- * The line must START with '[' (after optional whitespace) and contain "@
-0x<hex>]",
+ * The line must START with '[' (after optional whitespace) and contain "@ 0x<hex>]",
  * so it never matches a real ffprobe JSON line (those start with '"' or '{').
  */
 private val FFMPEG_LOG_LINE = Regex("""^\s*\[.*@\s*0x[0-9a-fA-F]+].*$""")
@@ -143,9 +170,31 @@ internal fun parseFfprobeJson(raw: String): ProbeResult {
                 fmt["duration"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0,
         sizeBytes   = fmt["size"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
         bitRate     =
-                fmt["bit_rate"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L
+                fmt["bit_rate"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
+        startTime   = fmt["start_time"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: 0.0,
+        tags        = tagsOf(fmt)
     )
-    return ProbeResult(format = format, streams = streams)
+    val chapters = root["chapters"]?.jsonArray?.mapNotNull { parseChapter(it.jsonObject) } ?: emptyList()
+    return ProbeResult(format = format, streams = streams, chapters = chapters)
+}
+
+private fun tagsOf(o: JsonObject): Map<String, String> =
+    o["tags"]?.jsonObject?.entries?.associate { (k, v) -> k to v.jsonPrimitive.content } ?: emptyMap()
+
+private fun parseChapter(c: JsonObject): ChapterInfo? {
+    val start = c["start_time"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: return null
+    val end = c["end_time"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: return null
+    return ChapterInfo(start, end, tagsOf(c)["title"])
+}
+
+/** "00:01:02.345000000", the way Matroska writes a track's length, in seconds. */
+private fun parseClock(value: String): Double? {
+    val fields = value.trim().split(":")
+    if (fields.size != 3) return null
+    val h = fields[0].toIntOrNull() ?: return null
+    val m = fields[1].toIntOrNull() ?: return null
+    val sec = fields[2].toDoubleOrNull() ?: return null
+    return h * 3600 + m * 60 + sec
 }
 
 private fun parseStream(s: JsonObject): StreamInfo {
@@ -154,7 +203,14 @@ private fun parseStream(s: JsonObject): StreamInfo {
             ?.associate { (k, v) -> k to (v.jsonPrimitive.content.toIntOrNull() ?: 0) }
             ?: emptyMap()
 
-    val tags = s["tags"]?.jsonObject
+    val tags = tagsOf(s)
+    fun tag(name: String) = tags.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+    fun seconds(name: String) = s[name]?.jsonPrimitive?.content?.toDoubleOrNull()
+
+    val startTime = seconds("start_time")
+    // Matroska has no length per track, only a tag with the time at which the track ends
+    val endTime = seconds("duration")?.let { (startTime ?: 0.0) + it }
+            ?: tag("DURATION")?.let { parseClock(it) }
     return StreamInfo(
         index      = s["index"]?.jsonPrimitive?.int ?: 0,
         codecType  = s["codec_type"]?.jsonPrimitive?.content ?: "",
@@ -164,8 +220,12 @@ private fun parseStream(s: JsonObject): StreamInfo {
         height     = s["height"]?.jsonPrimitive?.content?.toIntOrNull(),
         channels   = s["channels"]?.jsonPrimitive?.content?.toIntOrNull(),
         sampleRate = s["sample_rate"]?.jsonPrimitive?.content,
-        language   = tags?.get("language")?.jsonPrimitive?.content,
-        title      = tags?.get("title")?.jsonPrimitive?.content,
-        disposition = disposition
+        language   = tag("language"),
+        title      = tag("title"),
+        disposition = disposition,
+        startTime  = startTime,
+        endTime    = endTime,
+        attachmentName     = tag("filename"),
+        attachmentMimeType = tag("mimetype")
     )
 }

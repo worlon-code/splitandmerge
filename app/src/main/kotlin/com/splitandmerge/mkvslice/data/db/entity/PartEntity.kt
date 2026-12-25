@@ -23,7 +23,7 @@ data class PartEntity(
     val jobId: String,
     val index: Int,                     // 1-based for display
     val name: String,
-    val sourceUri: String? = null,      // Added for MERGE parts
+    val sourceUri: String? = null,      // MERGE: the part to read. SPLIT: the part that was written
     val startSec: Double,
     val endSec: Double,
     val sizeBytes: Long? = null,        // null until written

@@ -1,36 +1,43 @@
 package com.splitandmerge.mkvslice.engine
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.antonkarpenko.ffmpegkit.FFmpegKit
+import com.antonkarpenko.ffmpegkit.FFprobeKit
 import com.antonkarpenko.ffmpegkit.ReturnCode
-import com.splitandmerge.mkvslice.data.db.AppDatabase
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.data.db.entity.PartEntity
+import com.splitandmerge.mkvslice.data.settings.SettingsRepository
+import com.splitandmerge.mkvslice.domain.merger.Merger
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.splitter.Splitter
-import com.splitandmerge.mkvslice.domain.merger.Merger
-import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import timber.log.Timber
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.UUID
 import javax.inject.Inject
-import kotlin.math.abs
+import kotlin.math.PI
+import kotlin.math.sin
 
+/** Splits a video that has a bit of everything, merges the parts and compares the two. */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class SplitMergeRoundTripTest {
@@ -38,137 +45,214 @@ class SplitMergeRoundTripTest {
     @get:Rule
     val hiltRule = HiltAndroidRule(this)
 
-    @Inject lateinit var db: AppDatabase
     @Inject lateinit var jobDao: JobDao
     @Inject lateinit var splitter: Splitter
     @Inject lateinit var merger: Merger
     @Inject lateinit var ffprobeEngine: FfprobeEngine
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     private lateinit var workingDir: File
-    private lateinit var sourceMp4: File
-    private lateinit var subtitleAss: File
-    private lateinit var fixtureMkv: File
 
     @Before
     fun setUp() {
         hiltRule.inject()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        workingDir = File(context.cacheDir, "round-trip-smoke").apply { mkdirs() }
-        sourceMp4 = copyAsset("fixture_source_hevc.mp4")
-        subtitleAss = copyAsset("fixture_subtitle.ass")
-        fixtureMkv = File(workingDir, "fixture.mkv")
+        workingDir = File(context.cacheDir, "round-trip").apply { deleteRecursively(); mkdirs() }
+    }
 
-        if (!fixtureMkv.exists() || fixtureMkv.length() == 0L) {
-            val muxCommand = "-y -i \"${sourceMp4.absolutePath}\" -i \"${subtitleAss.absolutePath}\" -map 0:v -map 0:a? -map 1:0 -c:v copy -c:a copy -c:s ass -f matroska \"${fixtureMkv.absolutePath}\""
-            val session = FFmpegKit.execute(muxCommand)
-            assertTrue("fixture mux failed: ${session.allLogsAsString}", ReturnCode.isSuccess(session.returnCode))
-        }
+    @After
+    fun tearDown() {
+        runBlocking { settingsRepository.setImproveReliability(true) }
+        workingDir.deleteRecursively()
     }
 
     @Test
-    fun splitIntoThreePartsMergeBackPreservesDuration() = runTest(timeout = kotlin.time.Duration.parse("15m")) {
-        org.junit.Assume.assumeTrue("skipped: content provider URIs not provisioned for cache files on device", false)
-        val splitJobId = UUID.randomUUID().toString()
-        
-        // 1. Run split into 3 parts
-        jobDao.upsert(
-            JobEntity(
-                id = splitJobId,
-                type = JobType.SPLIT,
-                createdAt = System.currentTimeMillis(),
-                updatedAt = System.currentTimeMillis(),
-                status = JobStatus.QUEUED,
-                progressPct = 0,
-                sourceUri = fixtureMkv.absolutePath,
-                outputDirUri = Uri.fromFile(workingDir).toString(),
-                outputBaseName = "roundtrip",
-                outputContainer = ".mkv",
-                mode = SplitMode.EXACT_PARTS,
-                requestedParts = 3
-            )
-        )
-
-        splitter.runSplit(splitJobId)
-        
-        // Verify split done
-        val splitJob = jobDao.getById(splitJobId)
-        assertEquals(JobStatus.DONE, splitJob?.status)
-
-        // Find the generated parts (Splitter creates them inside subfolder job.outputBaseName)
-        val part1 = File(workingDir, "roundtrip/roundtrip.part001.mkv")
-        val part2 = File(workingDir, "roundtrip/roundtrip.part002.mkv")
-        val part3 = File(workingDir, "roundtrip/roundtrip.part003.mkv")
-        
-        assertTrue("Part 1 not found", part1.exists() && part1.length() > 0L)
-        assertTrue("Part 2 not found", part2.exists() && part2.length() > 0L)
-        assertTrue("Part 3 not found", part3.exists() && part3.length() > 0L)
-
-        // 2. Run merge on the parts
-        val mergeJobId = UUID.randomUUID().toString()
-        jobDao.upsert(
-            JobEntity(
-                id = mergeJobId,
-                type = JobType.MERGE,
-                createdAt = System.currentTimeMillis(),
-                updatedAt = System.currentTimeMillis(),
-                status = JobStatus.QUEUED,
-                progressPct = 0,
-                sourceUri = "content://mock",
-                outputDirUri = Uri.fromFile(workingDir).toString(),
-                outputBaseName = "roundtrip_merged",
-                outputContainer = ".mkv"
-            )
-        )
-
-        // Insert part entities for the merge job
-        val partUris = listOf(part1.absolutePath, part2.absolutePath, part3.absolutePath)
-        partUris.forEachIndexed { index, uriStr ->
-            jobDao.upsertPart(
-                PartEntity(
-                    id = UUID.randomUUID().toString(),
-                    jobId = mergeJobId,
-                    index = index + 1,
-                    name = "roundtrip.part${index + 1}.mkv",
-                    sourceUri = uriStr,
-                    startSec = 0.0,
-                    endSec = 0.0,
-                    status = PartStatus.PENDING
-                )
-            )
-        }
-
-        merger.runMerge(mergeJobId)
-
-        // Verify merge done
-        val mergeJob = jobDao.getById(mergeJobId)
-        assertEquals(JobStatus.DONE, mergeJob?.status)
-
-        // Verify merged file exists
-        val mergedFile = File(workingDir, "roundtrip_merged/roundtrip_merged.mkv")
-        assertTrue("Merged file does not exist", mergedFile.exists())
-        
-        // Probe duration
-        val sourceProbe = ffprobeEngine.probe(fixtureMkv.absolutePath)
-        val mergedProbe = ffprobeEngine.probe(mergedFile.absolutePath)
-        
-        val sourceDuration = sourceProbe.format.durationSeconds
-        val mergedDuration = mergedProbe.format.durationSeconds
-        
-        val drift = abs(mergedDuration - sourceDuration)
-        Timber.tag("TEST").i("Source duration: $sourceDuration, Merged duration: $mergedDuration, Drift: $drift")
-
-        // Max acceptable drift: (1/fps) * 3. Usually for 24fps this is 0.125s. Checking drift < 0.15s is very safe.
-        assertTrue("Duration drift $drift is too large", drift < 0.15)
+    fun nothingIsLostWhenPartsAreCopiedFirst() = runTest(timeout = TIMEOUT) {
+        settingsRepository.setImproveReliability(true)
+        checkRoundTrip(createRichMkv())
     }
 
-    private fun copyAsset(assetName: String): File {
-        val testContext = InstrumentationRegistry.getInstrumentation().context
-        val outFile = File(workingDir, assetName)
-        if (!outFile.exists()) {
-            testContext.assets.open(assetName).use { input ->
-                outFile.outputStream().use { output -> input.copyTo(output) }
-            }
+    @Test
+    fun nothingIsLostWhenPartsAreReadInPlace() = runTest(timeout = TIMEOUT) {
+        settingsRepository.setImproveReliability(false)
+        checkRoundTrip(createRichMkv())
+    }
+
+    @Test
+    fun mp4SubtitlesBecomeTextAndTheRestIsUntouched() = runTest(timeout = TIMEOUT) {
+        val source = File(workingDir, "film.mp4")
+        ffmpeg(
+            "-y", "-i", asset("fixture_source_hevc.mp4").path, "-i", tone(440).path, "-i", srt().path,
+            "-map", "0:v", "-map", "1:a", "-map", "2:s",
+            "-c:v", "copy", "-c:a", "aac", "-c:s", "mov_text", source.path
+        )
+        val merged = splitAndMerge(source)
+
+        val tracks = ffprobeEngine.probe(merged.path).streams
+        assertEquals(listOf("hevc", "aac", "subrip"), tracks.map { it.codecName })
+        assertPacketsKept(source, merged)
+    }
+
+    private suspend fun checkRoundTrip(source: File) {
+        val merged = splitAndMerge(source)
+        val before = ffprobeEngine.probe(source.path)
+        val after = ffprobeEngine.probe(merged.path)
+
+        fun describe(probe: ProbeResult) = probe.streams.map {
+            listOf(
+                it.codecType, it.codecName, it.language, it.title, it.disposition["default"],
+                it.disposition["forced"], it.isCover, it.attachmentName, it.attachmentMimeType
+            )
         }
-        return outFile
+        assertEquals("tracks", describe(before).joinToString("\n"), describe(after).joinToString("\n"))
+        assertEquals("title", "Round trip", after.format.tags.entries.first { it.key.equals("title", true) }.value)
+
+        assertEquals("chapter titles", before.chapters.map { it.title }, after.chapters.map { it.title })
+        before.chapters.zip(after.chapters).forEach { (a, b) ->
+            assertEquals("start of ${a.title}", a.startSeconds, b.startSeconds, 0.02)
+            assertEquals("end of ${a.title}", a.endSeconds, b.endSeconds, 0.02)
+        }
+        assertEquals("length", before.format.durationSeconds, after.format.durationSeconds, 0.05)
+        assertPacketsKept(source, merged)
+    }
+
+    /** Every packet has to be there. The keyframe at each cut is in both parts, so in the video twice. */
+    private fun assertPacketsKept(source: File, merged: File) {
+        val before = packetCounts(source)
+        val after = packetCounts(merged)
+        assertEquals("number of tracks", before.size, after.size)
+        assertEquals("video packets", before[0] + PARTS - 1, after[0])
+        assertEquals("packets of the other tracks", before.drop(1), after.drop(1))
+    }
+
+    private suspend fun splitAndMerge(source: File): File {
+        val split = job(JobType.SPLIT, "split").copy(
+            sourceUri = source.path, mode = SplitMode.EXACT_PARTS, requestedParts = PARTS
+        )
+        jobDao.upsert(split)
+        splitter.runSplit(split.id)
+        assertDone(split.id)
+
+        // The addresses that were saved with the job, as "Merge these parts back" uses them
+        val parts = jobDao.getPartsForJob(split.id)
+        assertEquals(PARTS, parts.size)
+
+        val merge = job(JobType.MERGE, "merged")
+        jobDao.insertJobWithFiles(merge, parts.map {
+            PartEntity(
+                id = UUID.randomUUID().toString(), jobId = merge.id, index = it.index, name = it.name,
+                sourceUri = it.sourceUri, startSec = 0.0, endSec = 0.0, status = PartStatus.PENDING
+            )
+        })
+        merger.runMerge(merge.id)
+        assertDone(merge.id)
+
+        val left = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.list().orEmpty()
+            .filter { it.startsWith("staged_") || it.startsWith("merge_tmp") || it.startsWith("attached_") || it.endsWith(".tmp") }
+        assertTrue("temporary files left: $left", left.isEmpty())
+
+        return File(Uri.parse(jobDao.getById(merge.id)!!.outputUri).path!!)
+    }
+
+    private suspend fun assertDone(jobId: String) {
+        val job = jobDao.getById(jobId)
+        assertEquals("job failed: ${job?.errorMessage}", JobStatus.DONE, job?.status)
+    }
+
+    private fun job(type: JobType, name: String) = JobEntity(
+        id = UUID.randomUUID().toString(),
+        type = type,
+        createdAt = System.currentTimeMillis(),
+        updatedAt = System.currentTimeMillis(),
+        status = JobStatus.QUEUED,
+        progressPct = 0,
+        sourceUri = "",
+        outputDirUri = Uri.fromFile(workingDir).toString(),
+        outputBaseName = name,
+        outputContainer = ".mkv"
+    )
+
+    private fun createRichMkv(): File {
+        val chapters = File(workingDir, "chapters.txt").apply {
+            writeText(
+                ";FFMETADATA1\ntitle=Round trip\n" +
+                    listOf(Triple(0, 2500, "One"), Triple(2500, 7000, "Two"), Triple(7000, 9900, "Three"))
+                        .joinToString("") { (start, end, title) ->
+                            "[CHAPTER]\nTIMEBASE=1/1000\nSTART=$start\nEND=$end\ntitle=$title\n"
+                        }
+            )
+        }
+        val font = File(workingDir, "film.ttf").apply { writeBytes(ByteArray(5000) { it.toByte() }) }
+        val cover = File(workingDir, "cover.jpg").apply {
+            val picture = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+            outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }
+        val source = File(workingDir, "film.mkv")
+        ffmpeg(
+            "-y",
+            "-i", asset("fixture_source_hevc.mp4").path,
+            "-i", tone(440).path, "-i", tone(880).path,
+            "-i", srt().path, "-i", asset("fixture_subtitle.ass").path,
+            "-f", "ffmetadata", "-i", chapters.path,
+            "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s", "-map", "4:s",
+            "-map_metadata", "5", "-map_chapters", "5",
+            "-c:v", "copy", "-c:a:0", "ac3", "-c:a:1", "aac", "-c:s:0", "subrip", "-c:s:1", "ass",
+            "-metadata:s:a:0", "language=tel", "-metadata:s:a:0", "title=Telugu",
+            "-metadata:s:a:1", "language=eng",
+            "-metadata:s:s:0", "language=eng",
+            "-metadata:s:s:1", "language=hin", "-metadata:s:s:1", "title=Signs",
+            "-disposition:a:0", "default", "-disposition:a:1", "0",
+            "-disposition:s:0", "0", "-disposition:s:1", "default+forced",
+            "-attach", font.path, "-attach", cover.path,
+            "-metadata:s:t:0", "mimetype=font/ttf", "-metadata:s:t:0", "filename=film.ttf",
+            "-metadata:s:t:1", "mimetype=image/jpeg", "-metadata:s:t:1", "filename=cover.jpg",
+            source.path
+        )
+        return source
+    }
+
+    /** Ten seconds of a tone, as a WAV file. */
+    private fun tone(hertz: Int): File {
+        val rate = 48_000
+        val samples = rate * 10
+        val data = ByteBuffer.allocate(44 + samples * 2).order(ByteOrder.LITTLE_ENDIAN)
+        data.put("RIFF".toByteArray()).putInt(36 + samples * 2).put("WAVEfmt ".toByteArray())
+        data.putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
+        data.put("data".toByteArray()).putInt(samples * 2)
+        repeat(samples) { data.putShort((8000 * sin(2 * PI * hertz * it / rate)).toInt().toShort()) }
+        return File(workingDir, "tone$hertz.wav").apply { writeBytes(data.array()) }
+    }
+
+    private fun srt() = File(workingDir, "words.srt").apply {
+        writeText("1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:07,000 --> 00:00:09,000\nAnd goodbye\n")
+    }
+
+    private fun asset(name: String): File = File(workingDir, name).apply {
+        InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
+            outputStream().use { input.copyTo(it) }
+        }
+    }
+
+    private fun ffmpeg(vararg arguments: String) {
+        val session = FFmpegKit.executeWithArguments(arguments)
+        assertTrue("making the video failed: ${session.allLogsAsString}", ReturnCode.isSuccess(session.returnCode))
+    }
+
+    private fun packetCounts(file: File): List<Int> {
+        val session = FFprobeKit.executeWithArguments(
+            arrayOf(
+                "-v", "error", "-count_packets", "-show_entries", "stream=codec_type,nb_read_packets",
+                "-of", "csv=p=0", file.path
+            )
+        )
+        // Attached files have no packets
+        return session.output.trim().lines().map { it.split(",") }
+            .filter { it[0] in listOf("video", "audio", "subtitle") }
+            .map { it[1].toInt() }
+    }
+
+    private companion object {
+        const val PARTS = 3
+        val TIMEOUT = kotlin.time.Duration.parse("10m")
     }
 }

@@ -4,8 +4,11 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
+import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
+import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -21,7 +24,7 @@ interface JobDao {
     fun observeById(id: String): Flow<JobEntity?>
 
     @Query("SELECT * FROM parts WHERE jobId = :jobId ORDER BY `index` ASC")
-    suspend fun getPartsForJob(jobId: String): List<com.splitandmerge.mkvslice.data.db.entity.PartEntity>
+    suspend fun getPartsForJob(jobId: String): List<PartEntity>
 
     @Query("SELECT * FROM jobs WHERE status = :status ORDER BY createdAt ASC LIMIT 1")
     suspend fun nextQueued(status: JobStatus = JobStatus.QUEUED): JobEntity?
@@ -34,7 +37,31 @@ interface JobDao {
     suspend fun upsert(job: JobEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertPart(part: com.splitandmerge.mkvslice.data.db.entity.PartEntity)
+    suspend fun upsertPart(part: PartEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertParts(parts: List<PartEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDefaultTrackResults(results: List<DefaultTrackFileResultEntity>)
+
+    /**
+     * Saves a new job together with its list of files. The service starts a job as soon as it sees
+     * the row, so a job saved ahead of its files could run with an empty or half-saved list.
+     */
+    @Transaction
+    suspend fun insertJobWithFiles(
+        job: JobEntity,
+        parts: List<PartEntity> = emptyList(),
+        defaultTrackResults: List<DefaultTrackFileResultEntity> = emptyList()
+    ) {
+        upsert(job)
+        insertParts(parts)
+        insertDefaultTrackResults(defaultTrackResults)
+    }
+
+    @Query("UPDATE jobs SET outputUri = :outputUri WHERE id = :id")
+    suspend fun setOutputUri(id: String, outputUri: String?)
 
     @Query("UPDATE jobs SET status = :status, progressPct = :pct, speedMbs = :speed, etaSeconds = :eta, totalParts = :parts, updatedAt = :now WHERE id = :id")
     suspend fun updateProgress(id: String, status: JobStatus, pct: Int, speed: Double?, eta: Int?, parts: Int?, now: Long)

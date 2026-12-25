@@ -10,6 +10,8 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
+import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
+import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.ProbeResult
@@ -41,10 +43,15 @@ class SplitterTest {
     private val jobProgressTracker = mockk<JobProgressTracker>(relaxed = true)
     private val transportSplitter = mockk<com.splitandmerge.mkvslice.domain.transport.TransportSplitter>(relaxed = true)
 
+    private val outputFolderValidator = mockk<OutputFolderValidator>(relaxed = true) {
+        every { validate(any(), any(), any()) } returns OutputFolderValidation.Ok
+    }
+
     private lateinit var splitter: Splitter
 
     @Before
     fun setup() {
+        every { context.cacheDir } returns java.io.File(System.getProperty("java.io.tmpdir")!!)
         splitter = Splitter(
             context = context,
             jobDao = jobDao,
@@ -53,7 +60,8 @@ class SplitterTest {
             cutPlanner = cutPlanner,
             manifestWriter = manifestWriter,
             jobProgressTracker = jobProgressTracker,
-            transportSplitter = transportSplitter
+            transportSplitter = transportSplitter,
+            outputFolderValidator = outputFolderValidator
         )
     }
 
@@ -147,37 +155,11 @@ class SplitterTest {
     }
 
     @Test
-    fun `part command cuts at the exact keyframe and keeps every track Matroska can hold`() {
-        val middle = Splitter.buildPartCommand("in.mkv", "out.mkv", startSec = 10.0, endSec = 25.5, isLastPart = false)
-        assertEquals(
-            listOf(
-                "-hide_banner", "-y",
-                "-seek_timestamp", "1",
-                "-ss", "10.0",
-                "-i", "in.mkv",
-                "-t", "15.5",
-                "-map", "0", "-map", "-0:d?",
-                "-c", "copy",
-                "-copypriorss", "0",
-                "-avoid_negative_ts", "make_zero",
-                "-map_metadata", "0",
-                "-map_chapters", "0",
-                "-f", "matroska",
-                "out.mkv"
-            ),
-            middle
-        )
-    }
-
-    @Test
-    fun `first part has nothing before it to skip and last part runs to the end`() {
-        val first = Splitter.buildPartCommand("in.mkv", "out.mkv", startSec = 0.0, endSec = 10.0, isLastPart = false)
-        assertFalse("-copypriorss" in first)
-        assertTrue("-t" in first)
-
-        val last = Splitter.buildPartCommand("in.mkv", "out.mkv", startSec = 25.5, endSec = 40.0, isLastPart = true)
-        assertTrue("-copypriorss" in last)
-        assertFalse("-t" in last)
+    fun `the largest part is estimated from the longest stretch, with room to spare`() {
+        assertEquals(550L, Splitter.largestPartBytes(1000L, 100.0, listOf(50.0)))
+        assertEquals(880L, Splitter.largestPartBytes(1000L, 100.0, listOf(10.0, 90.0)))
+        assertEquals(1000L, Splitter.largestPartBytes(1000L, 100.0, emptyList()))
+        assertEquals(1000L, Splitter.largestPartBytes(1000L, 0.0, listOf(50.0)))
     }
 
     @Test

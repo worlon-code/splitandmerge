@@ -10,6 +10,7 @@ import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
 import com.splitandmerge.mkvslice.platform.io.FileSystem
+import com.splitandmerge.mkvslice.util.format.formatFileSize
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -136,7 +137,8 @@ class TransportSplitter @Inject constructor(
                 is OutputFolderValidation.NotWritable -> "Output folder is not writable: ${(validation as OutputFolderValidation.NotWritable).reason}"
                 is OutputFolderValidation.InsufficientSpace -> {
                     val v = validation as OutputFolderValidation.InsufficientSpace
-                    "Insufficient storage space: needed ${v.needed} bytes, but only ${v.have} bytes are available"
+                    "Insufficient storage space: the parts need ${formatFileSize(v.needed)}, " +
+                        "and only ${formatFileSize(v.have)} is free in the output folder."
                 }
             }
             jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = msg))
@@ -312,6 +314,7 @@ class TransportSplitter @Inject constructor(
                         jobId = jobId,
                         index = i,
                         name = partName,
+                        sourceUri = finalFile.uri.toString(),
                         startSec = 0.0,
                         endSec = 0.0,
                         sizeBytes = header.headerLen + payloadLen + trailerLen,

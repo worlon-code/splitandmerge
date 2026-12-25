@@ -11,6 +11,7 @@ import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.data.db.migrations.Migration_3_4
 import com.splitandmerge.mkvslice.data.db.migrations.Migration_4_5
 import com.splitandmerge.mkvslice.data.db.migrations.Migration_5_6
+import com.splitandmerge.mkvslice.data.db.migrations.Migration_6_7
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -30,7 +31,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "mkvslice_db"
         )
-        .addMigrations(Migration_3_4, Migration_4_5, Migration_5_6)
+        .addMigrations(Migration_3_4, Migration_4_5, Migration_5_6, Migration_6_7)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)

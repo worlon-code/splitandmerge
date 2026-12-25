@@ -1,5 +1,6 @@
 package com.splitandmerge.mkvslice.domain.defaulttracks
 
+import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.WriteStrategy
 import com.splitandmerge.mkvslice.platform.io.FileSystem
@@ -223,3 +224,7 @@ class DefaultTracksEngine @Inject constructor(
         }
     }
 }
+
+/** A job that was to change files and changed none of them did not succeed. */
+internal fun defaultTracksJobStatus(outcomes: List<String>): JobStatus =
+    if (outcomes.isEmpty() || "DONE" in outcomes) JobStatus.DONE else JobStatus.FAILED

@@ -1,5 +1,6 @@
 package com.splitandmerge.mkvslice.domain.defaulttracks
 
+import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.ParsedMkv
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.WriteStrategy
@@ -1135,5 +1136,12 @@ class DefaultTracksEngineTest {
         assertEquals(16L, postVoid!!.payloadSize)
         // Header size should be preserved as 9 bytes (1 byte ID + 8 bytes size-VINT)
         assertEquals(9, postVoid.headerSize)
+    }
+
+    @Test
+    fun `a job that changed none of its files has failed`() {
+        assertEquals(JobStatus.FAILED, defaultTracksJobStatus(listOf("FAILED", "SKIPPED")))
+        assertEquals(JobStatus.DONE, defaultTracksJobStatus(listOf("FAILED", "DONE")))
+        assertEquals(JobStatus.DONE, defaultTracksJobStatus(emptyList()))
     }
 }

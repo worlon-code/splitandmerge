@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
 import com.splitandmerge.mkvslice.domain.defaulttracks.DefaultTracksEngine
+import com.splitandmerge.mkvslice.domain.defaulttracks.defaultTracksJobStatus
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
@@ -163,6 +164,8 @@ class JobService : Service() {
 
         jobDao.updateProgress(jobId, com.splitandmerge.mkvslice.domain.model.JobStatus.RUNNING, 0, null, null, totalRows, System.currentTimeMillis())
 
+        // How it went for the files that this job was to change
+        val outcomes = mutableListOf<String>()
         try {
             rows.forEachIndexed { index, row ->
                 if (!kotlin.coroutines.coroutineContext.isActive) {
@@ -170,6 +173,7 @@ class JobService : Service() {
                 }
 
                 if (row.status != "PENDING") {
+                    if (row.status == "DONE") outcomes += row.status
                     return@forEachIndexed
                 }
 
@@ -191,9 +195,14 @@ class JobService : Service() {
                     writeStrategy = result.writeStrategy
                 )
                 defaultTrackFileResultDao.insert(updatedRow)
+                outcomes += result.status
             }
 
-            jobDao.updateProgress(jobId, com.splitandmerge.mkvslice.domain.model.JobStatus.DONE, 100, null, null, totalRows, System.currentTimeMillis())
+            val finished = defaultTracksJobStatus(outcomes)
+            if (finished == JobStatus.FAILED) {
+                jobDao.getById(jobId)?.let { jobDao.upsert(it.copy(errorMessage = "None of the files could be changed.")) }
+            }
+            jobDao.updateProgress(jobId, finished, 100, null, null, totalRows, System.currentTimeMillis())
             jobProgressTracker.clearFileProgress()
         } catch (e: CancellationException) {
             withContext(NonCancellable) {

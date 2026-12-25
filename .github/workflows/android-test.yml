@@ -38,6 +38,13 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --warning-mode=summary
 
+      # The build writes the database layout to app/schemas. The migration tests need every version of it.
+      - name: Check that the database layout is committed
+        if: always()
+        run: |
+          git add -N app/schemas
+          git diff --exit-code app/schemas
+
       - name: Print unit test summary
         if: always()
         run: python3 scripts/ci/junit_summary.py app/build/test-results

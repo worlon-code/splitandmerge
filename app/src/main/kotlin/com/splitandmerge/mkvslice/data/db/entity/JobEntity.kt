@@ -29,4 +29,5 @@ data class JobEntity(
     val etaSeconds: Int? = null,        // Estimated time remaining
     val totalParts: Int? = null,        // Actual calculated parts by CutPlanner
     @ColumnInfo(defaultValue = "STRUCTURAL") val splitFormat: String = "STRUCTURAL",
+    val outputUri: String? = null,      // The merged file, once written. Split parts keep theirs in PartEntity
 )

@@ -14,7 +14,24 @@ data class StreamInfo(
     val sampleRate: String? = null,
     val language: String? = null,
     val title: String? = null,
-    val disposition: Map<String, Int> = emptyMap()
+    val disposition: Map<String, Int> = emptyMap(),
+    /** Time of the first packet, in seconds, as stored in the file. */
+    val startTime: Double? = null,
+    /** Time at which the track ends, in seconds, as stored in the file. Null if the file doesn't say. */
+    val endTime: Double? = null,
+    /** Attached files only: their name and type, for example "font.ttf" and "font/ttf". */
+    val attachmentName: String? = null,
+    val attachmentMimeType: String? = null
+) {
+    /** A cover picture. FFmpeg reports it as a video track, and it must not be handled as one. */
+    val isCover: Boolean get() = codecType == "video" && disposition["attached_pic"] == 1
+}
+
+@Serializable
+data class ChapterInfo(
+    val startSeconds: Double,
+    val endSeconds: Double,
+    val title: String? = null
 )
 
 @Serializable
@@ -24,13 +41,18 @@ data class FormatInfo(
     val formatName: String,
     val durationSeconds: Double,
     val sizeBytes: Long,
-    val bitRate: Long
+    val bitRate: Long,
+    /** Earliest time of any track, in seconds. */
+    val startTime: Double = 0.0,
+    /** The file's own tags, such as its title. */
+    val tags: Map<String, String> = emptyMap()
 )
 
 @Serializable
 data class ProbeResult(
     val format: FormatInfo,
-    val streams: List<StreamInfo>
+    val streams: List<StreamInfo>,
+    val chapters: List<ChapterInfo> = emptyList()
 )
 
 interface FfprobeEngine {
