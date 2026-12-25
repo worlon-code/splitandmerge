@@ -139,6 +139,9 @@ class MergerArgvTest {
             "-f", "concat",
             "-safe", "0",
             "-i", concatFile.absolutePath,
+            "-map", "0:v?",
+            "-map", "0:a?",
+            "-map", "0:s?",
             "-c", "copy",
             tempFile.absolutePath
         )
