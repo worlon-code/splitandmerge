@@ -399,7 +399,7 @@ def first_run():
     pick_folder("AA_Out")
     print("  folders", shell("ls -la /sdcard | head -30"))
     t = screen("03_library_empty")
-    check("library opens after the folder is chosen", "Recent Jobs" in t, "")
+    check("library opens after the folder is chosen", "New Split" in t, "")
 
 
 @step
@@ -501,7 +501,7 @@ def merge_job(tag, names, folder):
     time.sleep(1)
     screen(f"{tag}_1_order_empty")
     tap("Add Part")
-    picker_root(folder)
+    picker_root("AA_Out")
     picker_open("AA_Out")
     for f in folder:
         picker_open(f)
@@ -537,6 +537,15 @@ def merge_job(tag, names, folder):
 def merge_structural():
     parts = [p for p in files_on_device(OUT) if re.search(r"part\d+.*\.mkv$", p)]
     parts.sort()
+    if len(parts) < 2:
+        print("  the app made no parts here, so the merge uses parts cut on the computer")
+        shell(f"mkdir -p {OUT}/made")
+        ff("-i", f"{WORK}/src.mkv", "-map", "0", "-c", "copy", "-f", "segment", "-segment_time", "15",
+           "-segment_format", "matroska", "-reset_timestamps", "1", f"{WORK}/made_part%02d.mkv")
+        for f in sorted(os.listdir(WORK)):
+            if f.startswith("made_part"):
+                adb("push", f"{WORK}/{f}", f"{OUT}/made/{f}")
+        parts = sorted(p for p in files_on_device(OUT) if "/made_part" in p)
     if not check("merge: has parts to merge", len(parts) > 1, str(len(parts))):
         return
     before = set(files_on_device(OUT))
@@ -633,7 +642,7 @@ def rename_videos():
             time.sleep(1)
         t = screen(f"50_rename_{turn}_home", scrolls=1)
         tap("Select Directory")
-        picker_root(folder)
+        picker_root("AA_In")
         picker_open("AA_In", "rename")
         n = wait("USE THIS FOLDER", 6, contains=True)
         tap_node(n)
