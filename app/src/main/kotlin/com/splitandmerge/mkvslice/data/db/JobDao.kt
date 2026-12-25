@@ -9,7 +9,9 @@ import androidx.room.Upsert
 import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.data.db.entity.PartEntity
+import com.splitandmerge.mkvslice.data.db.entity.queuedAgain
 import com.splitandmerge.mkvslice.domain.model.JobStatus
+import com.splitandmerge.mkvslice.domain.model.JobType
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -58,6 +60,36 @@ interface JobDao {
         upsert(job)
         insertParts(parts)
         insertDefaultTrackResults(defaultTrackResults)
+    }
+
+    @Query("DELETE FROM parts WHERE jobId = :jobId")
+    suspend fun deletePartsForJob(jobId: String)
+
+    @Query("UPDATE parts SET status = 'PENDING' WHERE jobId = :jobId")
+    suspend fun resetPartsForJob(jobId: String)
+
+    /** Files that were changed already, or needed no change, are left alone the next time. */
+    @Query(
+        "UPDATE default_track_file_results SET status = 'PENDING', reason = '' " +
+            "WHERE jobId = :jobId AND status NOT IN ('DONE', 'UNCHANGED')"
+    )
+    suspend fun resetDefaultTrackResultsForJob(jobId: String)
+
+    /**
+     * Puts a job that failed or was cancelled back in the queue. It is one step, because the service
+     * starts a job as soon as it sees the row.
+     */
+    @Transaction
+    suspend fun requeueJob(id: String, now: Long) {
+        val job = getById(id) ?: return
+        if (job.status != JobStatus.FAILED && job.status != JobStatus.CANCELLED) return
+        when (job.type) {
+            // A split writes its list of parts anew
+            JobType.SPLIT -> deletePartsForJob(id)
+            JobType.MERGE -> resetPartsForJob(id)
+            JobType.SET_DEFAULT_TRACKS -> resetDefaultTrackResultsForJob(id)
+        }
+        upsert(job.queuedAgain(now))
     }
 
     @Query("UPDATE jobs SET outputUri = :outputUri WHERE id = :id")

@@ -1144,4 +1144,47 @@ class DefaultTracksEngineTest {
         assertEquals(JobStatus.DONE, defaultTracksJobStatus(listOf("FAILED", "DONE")))
         assertEquals(JobStatus.DONE, defaultTracksJobStatus(emptyList()))
     }
+
+    @Test
+    fun `an interrupted change is undone before the file is changed again`() {
+        val original = makeValidMkv(
+            tracksPayload = makeElement(0x1654AE6BL, makeTrackEntry(1, 2, 1) + makeTrackEntry(2, 2, 1))
+        )
+        val uri = "mkv_file"
+        val file = FakeFileDescriptor(original.copyOf())
+        fakeFileSystem.files[uri] = file
+        // The last run saved four bytes, overwrote them, and was closed before it could finish
+        val offset = original.size - 6L
+        val saved = original.copyOfRange(offset.toInt(), offset.toInt() + 4)
+        FlagJournal(cacheDir, "job1", 0).writeJournal(file, original.size.toLong(), offset, saved)
+        file.seek(offset, 0)
+        file.write(ByteArray(4) { 0x55 }, 0, 4)
+
+        val spec = EditSpec(defaultAudioTrackNumber = 2L, defaultSubtitleTrackNumber = null, forcedSubtitle = false)
+        val res = DefaultTracksEngine(fakeFileSystem).processFile(uri, spec, "job1", 0)
+
+        assertEquals("DONE", res.status)
+        val updated = fakeFileSystem.files[uri]!!.data
+        assertArrayEquals(saved, updated.copyOfRange(offset.toInt(), offset.toInt() + 4))
+        assertEquals(0, EbmlReader().parse(FakeFileDescriptor(updated)).tracks[0].flagDefault)
+    }
+
+    @Test
+    fun `a file is left alone when an interrupted change cannot be undone`() {
+        val original = makeValidMkv(
+            tracksPayload = makeElement(0x1654AE6BL, makeTrackEntry(1, 2, 1) + makeTrackEntry(2, 2, 1))
+        )
+        val uri = "mkv_file"
+        // Someone has changed the file since, so it is longer than the saved bytes expect
+        FlagJournal(cacheDir, "job1", 0).writeJournal(FakeFileDescriptor(original), original.size.toLong(), 0L, original.copyOf(4))
+        val changed = original + byteArrayOf(1)
+        fakeFileSystem.files[uri] = FakeFileDescriptor(changed.copyOf())
+
+        val spec = EditSpec(defaultAudioTrackNumber = 2L, defaultSubtitleTrackNumber = null, forcedSubtitle = false)
+        val res = DefaultTracksEngine(fakeFileSystem).processFile(uri, spec, "job1", 0)
+
+        assertEquals("NEEDS_MANUAL_REVIEW", res.status)
+        assertArrayEquals(changed, fakeFileSystem.files[uri]!!.data)
+        assertTrue(FlagJournal(cacheDir, "job1", 0).exists())
+    }
 }

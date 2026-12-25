@@ -38,6 +38,11 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --warning-mode=summary
 
+      # The device tests are built here too, so that a mistake in them shows without an emulator
+      - name: Build the device tests
+        if: success() || failure()
+        run: ./gradlew :app:compileDebugAndroidTestKotlin --no-daemon --warning-mode=summary
+
       # The build writes the database layout to app/schemas. The migration tests need every version of it.
       - name: Check that the database layout is committed
         if: always()

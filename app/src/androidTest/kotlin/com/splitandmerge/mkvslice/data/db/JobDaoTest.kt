@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.PartStatus
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -58,7 +60,7 @@ class JobDaoTest {
 
         assertEquals(JobStatus.FAILED, dao.getById("job")?.status)
         assertEquals("no space", dao.getById("job")?.errorMessage)
-        // Retry copies these rows into the new job, so they must survive
+        // Retry reads these rows again, so they must survive
         assertEquals(listOf("part"), dao.getPartsForJob("job").map { it.id })
     }
 
@@ -89,5 +91,67 @@ class JobDaoTest {
         } catch (expected: android.database.sqlite.SQLiteConstraintException) {
         }
         assertEquals(null, dao.getById("job2"))
+    }
+
+    private fun failedJob(type: JobType) = JobEntity(
+        id = "job", type = type, createdAt = 1L, updatedAt = 1L, status = JobStatus.FAILED, progressPct = 40,
+        errorMessage = "no space", sourceUri = "", outputDirUri = "content://out", outputBaseName = "out",
+        outputContainer = ".mkv"
+    )
+
+    private fun part(id: String) = PartEntity(
+        id = id, jobId = "job", index = 1, name = "$id.mkv", sourceUri = "content://$id",
+        startSec = 0.0, endSec = 0.0, status = PartStatus.FAILED
+    )
+
+    @Test
+    fun retryingAMergeKeepsTheSameJobAndItsParts() = runBlocking {
+        dao.insertJobWithFiles(failedJob(JobType.MERGE), parts = listOf(part("a")))
+
+        dao.requeueJob("job", now = 5L)
+
+        val job = dao.nextQueued()
+        assertEquals("job", job?.id)
+        assertEquals(0, job?.progressPct)
+        assertEquals(null, job?.errorMessage)
+        assertEquals(1, dao.observeAll().first().size)
+        assertEquals(listOf(PartStatus.PENDING), dao.getPartsForJob("job").map { it.status })
+    }
+
+    @Test
+    fun retryingASplitDropsThePartsOfTheLastRun() = runBlocking {
+        dao.insertJobWithFiles(failedJob(JobType.SPLIT), parts = listOf(part("a")))
+
+        dao.requeueJob("job", now = 5L)
+
+        assertEquals(JobStatus.QUEUED, dao.getById("job")?.status)
+        assertEquals(0, dao.getPartsForJob("job").size)
+    }
+
+    @Test
+    fun retryingDefaultTracksLeavesFinishedFilesAlone() = runBlocking {
+        fun file(id: String, status: String, at: Long) = DefaultTrackFileResultEntity(
+            id = id, jobId = "job", uri = "content://$id", displayName = id, status = status, reason = "r", createdAt = at
+        )
+        dao.insertJobWithFiles(
+            failedJob(JobType.SET_DEFAULT_TRACKS),
+            defaultTrackResults = listOf(
+                file("a", "DONE", 1), file("b", "SKIPPED", 2), file("c", "UNCHANGED", 3), file("d", "FAILED", 4)
+            )
+        )
+
+        dao.requeueJob("job", now = 5L)
+
+        val rows = db.defaultTrackFileResultDao().getResultsForJob("job")
+        assertEquals(listOf("DONE", "PENDING", "UNCHANGED", "PENDING"), rows.map { it.status })
+    }
+
+    @Test
+    fun aJobThatIsNotOverCannotBeRetried() = runBlocking {
+        dao.upsert(failedJob(JobType.SPLIT).copy(status = JobStatus.RUNNING))
+
+        dao.requeueJob("job", now = 5L)
+
+        assertEquals(JobStatus.RUNNING, dao.getById("job")?.status)
     }
 }

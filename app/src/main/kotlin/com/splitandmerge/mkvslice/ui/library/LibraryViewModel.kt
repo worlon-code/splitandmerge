@@ -10,7 +10,6 @@ import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
-import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.domain.defaulttracks.FlagJournal
@@ -28,7 +27,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 
 sealed interface LibraryIntent {
@@ -194,34 +192,8 @@ class LibraryViewModel @Inject constructor(
                     _navigationEvents.send(command)
                 }
                 is LibraryIntent.RetryJob -> {
-                    val oldJob = jobDao.getById(intent.jobId) ?: return@launch
-                    val newJobId = UUID.randomUUID().toString()
-                    val newJob = oldJob.copy(
-                        id = newJobId,
-                        status = JobStatus.QUEUED,
-                        progressPct = 0,
-                        errorMessage = null,
-                        createdAt = System.currentTimeMillis(),
-                        updatedAt = System.currentTimeMillis(),
-                        speedMbs = null,
-                        etaSeconds = null
-                    )
-                    
-                    jobDao.upsert(newJob)
+                    jobDao.requeueJob(intent.jobId, System.currentTimeMillis())
 
-                    // A1: Retry part duplication for MERGE jobs
-                    if (oldJob.type == JobType.MERGE) {
-                        val oldParts = jobDao.getPartsForJob(oldJob.id)
-                        oldParts.forEach { oldPart ->
-                            val newPart = oldPart.copy(
-                                id = UUID.randomUUID().toString(),
-                                jobId = newJobId,
-                                status = PartStatus.PENDING
-                            )
-                            jobDao.upsertPart(newPart)
-                        }
-                    }
-                    
                     // Trigger JobService queue pick-up
                     val serviceIntent = Intent(context, JobService::class.java)
                     try {

@@ -30,6 +30,7 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.onboarding.FirstRunChecker
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
 import com.splitandmerge.mkvslice.ui.components.FirstRunDialog
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
@@ -73,6 +74,20 @@ class MainActivity : ComponentActivity() {
 
     // Set when another app asks to open a video here, until its page is shown
     private var openedVideo by mutableStateOf<OpenedVideo?>(null)
+
+    override fun onStart() {
+        super.onStart()
+        // Jobs still wait when Android ended the background work before their turn
+        lifecycleScope.launch {
+            (application as App).startupReadyDeferred.await()
+            if (withContext(Dispatchers.IO) { jobDao.nextQueued() } == null) return@launch
+            try {
+                startForegroundService(Intent(this@MainActivity, JobService::class.java))
+            } catch (e: IllegalStateException) {
+                timber.log.Timber.w(e, "Could not go on with the waiting jobs")
+            }
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

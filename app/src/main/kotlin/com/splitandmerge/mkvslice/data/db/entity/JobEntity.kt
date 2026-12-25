@@ -31,3 +31,33 @@ data class JobEntity(
     @ColumnInfo(defaultValue = "STRUCTURAL") val splitFormat: String = "STRUCTURAL",
     val outputUri: String? = null,      // The merged file, once written. Split parts keep theirs in PartEntity
 )
+
+/**
+ * The same job, ready to run again. It joins the end of the queue, and nothing of the last run stays
+ * on its row.
+ */
+fun JobEntity.queuedAgain(now: Long): JobEntity = copy(
+    status = JobStatus.QUEUED,
+    progressPct = 0,
+    errorMessage = null,
+    createdAt = now,
+    updatedAt = now,
+    speedMbs = null,
+    etaSeconds = null,
+    outputUri = null
+)
+
+/** The same job after Android ended the background work. */
+fun JobEntity.stoppedByTimeLimit(now: Long): JobEntity = copy(
+    status = JobStatus.FAILED,
+    progressPct = 0,
+    errorMessage = TIME_LIMIT_MESSAGE,
+    updatedAt = now,
+    speedMbs = null,
+    etaSeconds = null
+)
+
+/** Android 15 and later give an app 6 hours of this kind of background work a day. */
+const val TIME_LIMIT_MESSAGE =
+    "Android allows 6 hours of background work a day, and this job reached that limit. " +
+        "Keep the app open and tap Retry to start it again."

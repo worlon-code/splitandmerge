@@ -29,6 +29,13 @@ class DefaultTracksEngine @Inject constructor(
         fileIndex: Int,
         onProgress: (Int) -> Unit = {}
     ): DefaultTracksEngineResult {
+        // An earlier run of this job was interrupted in the middle of this file. Its saved bytes are the
+        // only way back, so they go back before anything else is written.
+        val leftOver = FlagJournal(fileSystem.cacheDir(), jobId, fileIndex)
+        if (leftOver.exists() && !undo(leftOver, uri)) {
+            return DefaultTracksEngineResult("NEEDS_MANUAL_REVIEW", "earlier-change-not-undone")
+        }
+
         onProgress(5)
         // 1. Analyse phase (read-only)
         val readFd = fileSystem.openFileDescriptor(uri, "r")
@@ -222,6 +229,12 @@ class DefaultTracksEngine @Inject constructor(
                 try { rwFd.close() } catch (ignored: Exception) {}
             }
         }
+    }
+
+    private fun undo(journal: FlagJournal, uri: String): Boolean = try {
+        fileSystem.openFileDescriptor(uri, "rw")?.use { journal.rollback(it) } is RollbackResult.SUCCESS
+    } catch (e: Exception) {
+        false
     }
 }
 

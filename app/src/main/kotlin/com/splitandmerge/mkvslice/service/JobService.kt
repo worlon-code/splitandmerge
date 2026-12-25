@@ -28,6 +28,7 @@ import com.splitandmerge.mkvslice.domain.defaulttracks.defaultTracksJobStatus
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
+import com.splitandmerge.mkvslice.data.db.entity.stoppedByTimeLimit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -38,9 +39,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -60,6 +61,9 @@ class JobService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var isProcessing = false
+
+    /** Set when Android ends the background work, so that the queue doesn't go on to the next job. */
+    @Volatile private var timeLimitReached = false
 
     /** Id of the newest start request. Only touched on the main thread. */
     private var lastStartId = 0
@@ -97,9 +101,20 @@ class JobService : Service() {
 
     private fun startProcessing() {
         isProcessing = true
+        timeLimitReached = false
         acquireWakeLock()
 
-        startForeground(NOTIFICATION_ID, buildNotification("Checking for jobs...", 0))
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification("Checking for jobs...", 0))
+        } catch (e: IllegalStateException) {
+            // Android refuses this when the app is in the background, or has used up its hours for
+            // the day. The jobs stay in the queue until the app starts the service again.
+            Timber.w(e, "Not allowed to start background work")
+            isProcessing = false
+            releaseWakeLock()
+            stopSelf()
+            return
+        }
 
         serviceScope.launch {
             // A6: wait for App.onCreate() startup sweep to complete before touching the queue.
@@ -147,6 +162,7 @@ class JobService : Service() {
                 }
 
                 currentJobCoroutine?.join()
+                if (timeLimitReached) break
                 currentJobId = null
                 currentJobType = null
                 currentJobCoroutine = null
@@ -252,6 +268,32 @@ class JobService : Service() {
     }
 
     /**
+     * Android 15 and later call this after 6 hours of background work in a day. The service has a
+     * few seconds to stop, or Android closes the app with an error.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Timber.w("Background time limit reached, stopping job $currentJobId")
+        timeLimitReached = true
+        serviceScope.launch {
+            val jobId = currentJobId
+            // Copying a large file can take longer to let go than Android waits
+            withTimeoutOrNull(TIME_LIMIT_STOP_MS) { cancelCurrentJob() }
+            if (jobId != null) {
+                val job = jobDao.getById(jobId)
+                if (job != null && job.status != JobStatus.DONE) {
+                    jobDao.upsert(job.stoppedByTimeLimit(System.currentTimeMillis()))
+                }
+            }
+            withContext(Dispatchers.Main) {
+                isProcessing = false
+                releaseWakeLock()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+    }
+
+    /**
      * Cancels the running job coroutine and waits for its [finally] block to complete
      * before allowing the queue loop to advance (A3). Also kills FFmpeg.
      */
@@ -264,10 +306,17 @@ class JobService : Service() {
         jobDao.updateProgress(
             jobId, JobStatus.CANCELLED, job?.progressPct ?: 0, null, null, job?.totalParts, System.currentTimeMillis()
         )
-        // cancelAndJoin() blocks until finally{} in Merger.runMerge() completes (A3).
-        currentJobCoroutine?.cancelAndJoin()
-        // Belt-and-suspenders: also signal the FFmpeg engine.
+        val running = currentJobCoroutine
+        running?.cancel()
+        // This stops every FFmpeg run, so it has to come before the queue moves on to the next job.
         ffmpegEngine.cancel("all")
+        // Waits until finally{} in Merger.runMerge() completes (A3).
+        running?.join()
+        // A last progress update may have landed on top of the status written above
+        val after = jobDao.getById(jobId)
+        if (after?.status == JobStatus.RUNNING || after?.status == JobStatus.FAILED) {
+            jobDao.upsert(after.copy(status = JobStatus.CANCELLED, errorMessage = null))
+        }
     }
 
     private fun acquireWakeLock() {
@@ -349,5 +398,8 @@ class JobService : Service() {
         const val NOTIFICATION_ID = 1001
         const val ACTION_CANCEL = "com.splitandmerge.mkvslice.CANCEL_JOB"
         const val EXTRA_JOB_ID = "extra_job_id"
+
+        /** How long a job may take to let go when Android ends the background work. */
+        private const val TIME_LIMIT_STOP_MS = 3_000L
     }
 }

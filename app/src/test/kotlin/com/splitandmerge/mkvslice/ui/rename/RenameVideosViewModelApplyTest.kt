@@ -620,4 +620,76 @@ class RenameVideosViewModelApplyTest {
         viewModel.cancelToIdle()
         assertEquals(null, viewModel.scanNotice.value)
     }
+
+    private fun folderRow(n: Int) = RenameFileRowState(
+        id = "row-$n",
+        uri = "content://folder/file$n.mkv",
+        displayName = "file$n.mkv",
+        sizeBytes = 100L,
+        parentKey = "parent-1",
+        parentKnown = true,
+        supportsRename = true,
+        existingNamesInParent = emptyList(),
+        isChecked = true,
+        originalBaseName = "file$n",
+        extension = ".mkv",
+        newBaseName = "file$n",
+        decision = RenameDecision.NO_CHANGE,
+        targetName = "file$n.mkv",
+        isPickedFile = false
+    )
+
+    private fun viewModelWithRows(vararg numbers: Int): RenameVideosViewModel {
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        every { mockRenameRepository.scanFolder(any(), any(), any()) } returns
+            com.splitandmerge.mkvslice.domain.rename.VideoScanner.ScanResult(numbers.map { folderRow(it) }, false)
+        viewModel.processPickedFolder(mockk(relaxed = true), false)
+        testDispatcher.scheduler.advanceUntilIdle()
+        numbers.forEach { viewModel.updateManualName("row-$it", "new$it") }
+        testDispatcher.scheduler.advanceUntilIdle()
+        return viewModel
+    }
+
+    @Test
+    fun test_cancelledRenameStaysCancelled() = runTest {
+        val viewModel = viewModelWithRows(1, 2, 3)
+        val renamer = FakeDocumentRenamer(
+            renameHandler = { _, name ->
+                // The user taps Cancel while the first file is being renamed
+                viewModel.cancelToIdle()
+                RenameOutcome.Success(name)
+            }
+        )
+
+        viewModel.executeRename(renamer)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(RenameVideosUiState.Idle, viewModel.uiState.value)
+        assertEquals(1, renamer.renameCalls.size)
+    }
+
+    @Test
+    fun test_renamedRowGetsItsNewAddress() = runTest {
+        val viewModel = viewModelWithRows(1)
+
+        viewModel.executeRename(
+            FakeDocumentRenamer(renameHandler = { _, name -> RenameOutcome.Success(name, "content://folder/$name") })
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("content://folder/new1.mkv", viewModel.filesList.value.single().uri)
+    }
+
+    @Test
+    fun test_nameThatTheStorageAdjustedCountsAsRenamed() = runTest {
+        val viewModel = viewModelWithRows(1)
+
+        viewModel.executeRename(FakeDocumentRenamer(renameHandler = { _, _ -> RenameOutcome.Success("new1 (1).mkv") }))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val result = (viewModel.uiState.value as RenameVideosUiState.Results).batchResult
+        assertEquals(1, result.successCount)
+        assertEquals("new1 (1).mkv", result.results.single().newName)
+        assertEquals("new1 (1).mkv", viewModel.filesList.value.single().displayName)
+    }
 }

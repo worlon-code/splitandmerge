@@ -44,7 +44,7 @@ class RenameRepository @Inject constructor(
                         }
                     }
                     ?: newName
-                RenameOutcome.Success(actualName)
+                RenameOutcome.Success(actualName, newUri.toString())
             } else {
                 RenameOutcome.Failure("renameDocument returned null URI")
             }

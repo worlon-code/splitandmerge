@@ -3,10 +3,8 @@ package com.splitandmerge.mkvslice.ui
 import android.content.Context
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
-import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
-import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.ui.library.LibraryIntent
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
 import io.mockk.coEvery
@@ -114,30 +112,15 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun testRetryJobIntentReplicatesMergeParts() = runTest {
-        val oldMergeJob = JobEntity(
-            id = "old-merge", type = JobType.MERGE, 
-            createdAt = 100L, updatedAt = 100L, 
-            status = JobStatus.FAILED, 
-            progressPct = 40, sourceUri = "", outputDirUri = "", 
-            outputBaseName = "Test Merge", outputContainer = ".mkv",
-            errorMessage = "Something failed"
-        )
-        val oldPart = PartEntity(
-            id = "old-part-1", jobId = "old-merge", index = 1,
-            name = "part1.mkv", sourceUri = "content://parts/1",
-            startSec = 0.0, endSec = 10.0, status = PartStatus.FAILED
-        )
-
-        coEvery { mockDao.getById("old-merge") } returns oldMergeJob
-        coEvery { mockDao.getPartsForJob("old-merge") } returns listOf(oldPart)
+    fun testRetryRunsTheSameJobAgain() = runTest {
         every { mockDao.observeAll() } returns flowOf(emptyList())
 
         val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
         viewModel.handleIntent(LibraryIntent.RetryJob("old-merge"))
 
-        coVerify { mockDao.upsert(any()) }
-        coVerify { mockDao.upsertPart(any()) }
+        coVerify { mockDao.requeueJob("old-merge", any()) }
+        // No second job next to the failed one
+        coVerify(exactly = 0) { mockDao.upsert(any()) }
     }
 
     @Test

@@ -125,7 +125,6 @@ class DefaultTracksViewModel @Inject constructor(
     /** What the last folder scan left out, if anything. */
     var scanNotice: String? = null
         private set
-        private set
 
     private var activeJob: CoroutineJob? = null
     private var applyingJobObserver: CoroutineJob? = null

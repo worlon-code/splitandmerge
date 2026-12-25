@@ -99,6 +99,9 @@ class RenameVideosViewModel @Inject constructor(
     private val manuallyEditedIds = mutableSetOf<String>()
     private var cachedPatterns: List<CleanupPatternEntity> = emptyList()
     private var renameJob: Job? = null
+
+    /** The rename whose result may still be shown. Null once the user has cancelled it. */
+    @Volatile private var currentRename: Any? = null
     private var scanJob: Job? = null
 
     init {
@@ -232,6 +235,7 @@ class RenameVideosViewModel @Inject constructor(
     fun cancelToIdle() {
         scanJob?.cancel()
         renameJob?.cancel()
+        currentRename = null
         _scanNotice.value = null
         _filesList.value = emptyList()
         _perRowAutoSuffix.value = emptySet()
@@ -329,6 +333,8 @@ class RenameVideosViewModel @Inject constructor(
         if (targetRows.isEmpty()) return
 
         renameJob?.cancel()
+        val thisRename = Any()
+        currentRename = thisRename
         renameJob = viewModelScope.launch {
             _uiState.value = RenameVideosUiState.Processing(0, targetRows.size)
             val resultsList = mutableListOf<RenameResult>()
@@ -339,140 +345,151 @@ class RenameVideosViewModel @Inject constructor(
 
             val succeededRowIds = mutableSetOf<String>()
             val succeededRowNewNames = mutableMapOf<String, String>()
+            val succeededRowNewUris = mutableMapOf<String, String>()
 
             try {
-                for ((index, item) in targetRows.withIndex()) {
-                    if (!isActive) break
+                // Each rename waits for the storage. On the main thread the screen would freeze, and
+                // Cancel with it.
+                withContext(ioDispatcher) {
+                    for ((index, item) in targetRows.withIndex()) {
+                        if (!isActive || currentRename !== thisRename) break
 
-                    _uiState.value = RenameVideosUiState.Processing(index, targetRows.size)
+                        _uiState.value = RenameVideosUiState.Processing(index, targetRows.size)
 
-                    val oldName = item.displayName
-                    val target = item.targetName
+                        val oldName = item.displayName
+                        val target = item.targetName
 
-                    // Map pre-planned non-RENAME decisions directly
-                    when (item.decision) {
-                        RenameDecision.SKIP_COLLISION -> {
-                            resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Skipped("Collision detected in preview")))
-                            skippedCount++
-                            continue
-                        }
-                        RenameDecision.EXCLUDED_INVALID -> {
-                            resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Excluded("Invalid target name")))
-                            excludedCount++
-                            continue
-                        }
-                        RenameDecision.EXCLUDED_UNRENAMABLE -> {
-                            resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Excluded("Document does not support rename")))
-                            excludedCount++
-                            continue
-                        }
-                        RenameDecision.EXCLUDED_UNVERIFIABLE -> {
-                            resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Excluded("Metadata unverifiable")))
-                            excludedCount++
-                            continue
-                        }
-                        RenameDecision.NO_CHANGE -> {
-                            // NO_CHANGE checked rows are skipped silently without status logging
-                            continue
-                        }
-                        RenameDecision.RENAME -> {
-                            // Proceed to rename execution
-                        }
-                    }
-
-                    // 1. Re-assert FLAG_SUPPORTS_RENAME immediately before rename (TOCTOU check)
-                    if (!renamer.supportsRename(item.uri)) {
-                        resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Excluded("Document does not support rename (TOCTOU)")))
-                        excludedCount++
-                        continue
-                    }
-
-                    if (item.isPickedFile) {
-                        // Picked rows retry logic (deferred collision resolution)
-                        var finalOutcome: RenameResult? = null
-                        var lastError = "Unknown failure"
-                        var isPermissionDenied = false
-
-                        // Try first with raw target name
-                        when (val outcome = renamer.rename(item.uri, target)) {
-                            is RenameOutcome.Success -> {
-                                val resultName = outcome.actualName
-                                if (resultName == target) {
-                                    finalOutcome = RenameResult(item.uri, oldName, target, RenameStatus.Success)
-                                } else if (resultName != oldName) {
-                                    // Accept provider auto-named/auto-suffixed result
-                                    finalOutcome = RenameResult(item.uri, oldName, resultName, RenameStatus.Success)
-                                } else {
-                                    // Result == oldName means rename silently no-oped; treat as conflict
-                                    lastError = "Rename silently no-oped (name unchanged)"
-                                }
+                        // Map pre-planned non-RENAME decisions directly
+                        when (item.decision) {
+                            RenameDecision.SKIP_COLLISION -> {
+                                resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Skipped("Collision detected in preview")))
+                                skippedCount++
+                                continue
                             }
-                            is RenameOutcome.Failure -> {
-                                lastError = outcome.errorMessage
-                                if (outcome.isPermissionError) {
-                                    isPermissionDenied = true
-                                }
+                            RenameDecision.EXCLUDED_INVALID -> {
+                                resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Excluded("Invalid target name")))
+                                excludedCount++
+                                continue
+                            }
+                            RenameDecision.EXCLUDED_UNRENAMABLE -> {
+                                resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Excluded("Document does not support rename")))
+                                excludedCount++
+                                continue
+                            }
+                            RenameDecision.EXCLUDED_UNVERIFIABLE -> {
+                                resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Excluded("Metadata unverifiable")))
+                                excludedCount++
+                                continue
+                            }
+                            RenameDecision.NO_CHANGE -> {
+                                // NO_CHANGE checked rows are skipped silently without status logging
+                                continue
+                            }
+                            RenameDecision.RENAME -> {
+                                // Proceed to rename execution
                             }
                         }
 
-                        if (finalOutcome == null && !isPermissionDenied) {
-                            // Retry with "base (N).ext" for N = 1..50
-                            for (n in 1..50) {
-                                if (!isActive) break
-                                val suffixName = "${item.newBaseName} ($n)${item.extension}"
-                                when (val outcome = renamer.rename(item.uri, suffixName)) {
-                                    is RenameOutcome.Success -> {
-                                        val resultName = outcome.actualName
-                                        if (resultName == suffixName) {
-                                            finalOutcome = RenameResult(item.uri, oldName, suffixName, RenameStatus.Success)
-                                            break
-                                        } else if (resultName != oldName) {
-                                            finalOutcome = RenameResult(item.uri, oldName, resultName, RenameStatus.Success)
-                                            break
-                                        } else {
-                                            lastError = "Rename silently no-oped for suffix ($n)"
-                                        }
+                        // 1. Re-assert FLAG_SUPPORTS_RENAME immediately before rename (TOCTOU check)
+                        if (!renamer.supportsRename(item.uri)) {
+                            resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Excluded("Document does not support rename (TOCTOU)")))
+                            excludedCount++
+                            continue
+                        }
+
+                        if (item.isPickedFile) {
+                            // Picked rows retry logic (deferred collision resolution)
+                            var finalOutcome: RenameResult? = null
+                            var lastError = "Unknown failure"
+                            var isPermissionDenied = false
+                            var newUri: String? = null
+
+                            // Try first with raw target name
+                            when (val outcome = renamer.rename(item.uri, target)) {
+                                is RenameOutcome.Success -> {
+                                    val resultName = outcome.actualName
+                                    newUri = outcome.newUri
+                                    if (resultName == target) {
+                                        finalOutcome = RenameResult(item.uri, oldName, target, RenameStatus.Success)
+                                    } else if (resultName != oldName) {
+                                        // Accept provider auto-named/auto-suffixed result
+                                        finalOutcome = RenameResult(item.uri, oldName, resultName, RenameStatus.Success)
+                                    } else {
+                                        // Result == oldName means rename silently no-oped; treat as conflict
+                                        lastError = "Rename silently no-oped (name unchanged)"
                                     }
-                                    is RenameOutcome.Failure -> {
-                                        lastError = outcome.errorMessage
-                                        if (outcome.isPermissionError) {
-                                            isPermissionDenied = true
-                                            break
-                                        }
+                                }
+                                is RenameOutcome.Failure -> {
+                                    lastError = outcome.errorMessage
+                                    if (outcome.isPermissionError) {
+                                        isPermissionDenied = true
                                     }
                                 }
                             }
-                        }
 
-                        if (finalOutcome != null) {
-                            resultsList.add(finalOutcome)
-                            successCount++
-                            succeededRowIds.add(item.id)
-                            succeededRowNewNames[item.id] = finalOutcome.newName
+                            if (finalOutcome == null && !isPermissionDenied) {
+                                // Retry with "base (N).ext" for N = 1..50
+                                for (n in 1..50) {
+                                    if (!isActive) break
+                                    val suffixName = "${item.newBaseName} ($n)${item.extension}"
+                                    when (val outcome = renamer.rename(item.uri, suffixName)) {
+                                        is RenameOutcome.Success -> {
+                                            val resultName = outcome.actualName
+                                            newUri = outcome.newUri
+                                            if (resultName == suffixName) {
+                                                finalOutcome = RenameResult(item.uri, oldName, suffixName, RenameStatus.Success)
+                                                break
+                                            } else if (resultName != oldName) {
+                                                finalOutcome = RenameResult(item.uri, oldName, resultName, RenameStatus.Success)
+                                                break
+                                            } else {
+                                                lastError = "Rename silently no-oped for suffix ($n)"
+                                            }
+                                        }
+                                        is RenameOutcome.Failure -> {
+                                            lastError = outcome.errorMessage
+                                            if (outcome.isPermissionError) {
+                                                isPermissionDenied = true
+                                                break
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (finalOutcome != null) {
+                                resultsList.add(finalOutcome)
+                                successCount++
+                                succeededRowIds.add(item.id)
+                                succeededRowNewNames[item.id] = finalOutcome.newName
+                                newUri?.let { succeededRowNewUris[item.id] = it }
+                            } else {
+                                val failureReason = if (isPermissionDenied) lastError else "Max retries exceeded / $lastError"
+                                resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Failed(failureReason)))
+                                failedCount++
+                            }
+
                         } else {
-                            val failureReason = if (isPermissionDenied) lastError else "Max retries exceeded / $lastError"
-                            resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Failed(failureReason)))
-                            failedCount++
-                        }
-
-                    } else {
-                        // Folder rows logic (no retries)
-                        when (val outcome = renamer.rename(item.uri, target)) {
-                            is RenameOutcome.Success -> {
-                                val resultName = outcome.actualName
-                                if (resultName == target) {
-                                    resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Success))
-                                    successCount++
-                                    succeededRowIds.add(item.id)
-                                    succeededRowNewNames[item.id] = target
-                                } else {
-                                    resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Failed("Actual name $resultName did not match target $target")))
+                            // Folder rows logic (no retries)
+                            when (val outcome = renamer.rename(item.uri, target)) {
+                                is RenameOutcome.Success -> {
+                                    val resultName = outcome.actualName
+                                    if (resultName == target || resultName != oldName) {
+                                        // Storage may pick a slightly different name. The file is renamed all the same.
+                                        resultsList.add(RenameResult(item.uri, oldName, resultName, RenameStatus.Success))
+                                        successCount++
+                                        succeededRowIds.add(item.id)
+                                        succeededRowNewNames[item.id] = resultName
+                                        outcome.newUri?.let { succeededRowNewUris[item.id] = it }
+                                    } else {
+                                        resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Failed("The name did not change")))
+                                        failedCount++
+                                    }
+                                }
+                                is RenameOutcome.Failure -> {
+                                    resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Failed(outcome.errorMessage)))
                                     failedCount++
                                 }
-                            }
-                            is RenameOutcome.Failure -> {
-                                resultsList.add(RenameResult(item.uri, oldName, target, RenameStatus.Failed(outcome.errorMessage)))
-                                failedCount++
                             }
                         }
                     }
@@ -483,10 +500,19 @@ class RenameVideosViewModel @Inject constructor(
             } finally {
                 // Ensure in-memory rows and Results UI are updated even if job was cancelled
                 withContext(NonCancellable) {
+                    // The user cancelled, and may be on the next batch already
+                    if (currentRename !== thisRename) {
+                        if (currentRename == null && _uiState.value is RenameVideosUiState.Processing) {
+                            _uiState.value = RenameVideosUiState.Idle
+                        }
+                        return@withContext
+                    }
+
                     _filesList.value = _filesList.value.map { file ->
                         if (file.id in succeededRowIds) {
                             val newName = succeededRowNewNames[file.id] ?: file.targetName
                             file.copy(
+                                uri = succeededRowNewUris[file.id] ?: file.uri,
                                 displayName = newName,
                                 originalBaseName = newName.substringBeforeLast(".", newName),
                                 extension = if (newName.contains(".")) "." + newName.substringAfterLast(".") else "",
