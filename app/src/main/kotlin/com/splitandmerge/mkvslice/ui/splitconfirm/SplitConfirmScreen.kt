@@ -132,7 +132,12 @@ fun SplitConfirmScreen(
                             DetailRow(label = "Target Parts", value = "${state.partsCount}")
                         }
                         if (state.mode == SplitMode.SIZE_CAP_ONLY || state.mode == SplitMode.BOTH) {
-                            DetailRow(label = "Size Threshold", value = "${state.sizeCapGb} GB")
+                            val sizeCap = if (state.isByteSplit) {
+                                "${state.byteSizeCapInput.trim()} ${state.byteSplitSizeUnit.name}"
+                            } else {
+                                "${state.sizeCapGb} GB"
+                            }
+                            DetailRow(label = "Size Threshold", value = sizeCap)
                         }
 
                         DetailRow(label = "Estimated Part Size", value = "${String.format("%.2f", state.predictedPartSizeGb)} GB")
@@ -183,7 +188,11 @@ fun SplitConfirmScreen(
                         Icon(Icons.Default.Info, contentDescription = "Lossless Warning", tint = MaterialTheme.colorScheme.onTertiaryContainer)
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Lossless copy splits at the nearest keyframe (I-frame). The split times may vary slightly to ensure zero quality degradation.",
+                            text = if (state.isByteSplit) {
+                                "The parts can't be played on their own. Merge them all with this app to get back an exact copy of the original file."
+                            } else {
+                                "Lossless copy splits at the nearest keyframe (I-frame). The split times may vary slightly to ensure zero quality degradation."
+                            },
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onTertiaryContainer
