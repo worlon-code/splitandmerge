@@ -84,14 +84,16 @@ class SplitConfigViewModel @Inject constructor(
         viewModelScope.launch {
             var firstEmission = true
             settingsRepository.settingsFlow.collect { settings ->
-                _state.value = if (firstEmission) {
+                if (firstEmission) {
                     firstEmission = false
-                    _state.value.copy(
+                    _state.value = _state.value.copy(
                         outputFolder = settings.defaultOutputFolderUri,
                         sizeCapGb    = settings.defaultCapGb.toFloat()
-                    ).also { recalculatePredictions() }
+                    )
+                    // Reads the state, so the new cap has to be in it first
+                    recalculatePredictions()
                 } else {
-                    _state.value.copy(outputFolder = settings.defaultOutputFolderUri)
+                    _state.value = _state.value.copy(outputFolder = settings.defaultOutputFolderUri)
                 }
             }
         }
