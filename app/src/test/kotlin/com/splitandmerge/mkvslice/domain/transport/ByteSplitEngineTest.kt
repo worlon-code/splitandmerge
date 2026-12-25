@@ -394,6 +394,10 @@ class ByteSplitEngineTest {
             assertTrue("Should delete temp part $i", deletedUriStrings.contains("content://mock_part/$partName.tmp"))
             assertTrue("Should delete final part $i", deletedUriStrings.contains("content://mock_part/$partName"))
         }
+        // The unfinished part goes even when storage gave it another name
+        io.mockk.verify { createdFiles.last().delete() }
+        // and the job stays cancelled
+        coVerify(exactly = 0) { jobDao.upsert(match { it.status == JobStatus.FAILED }) }
     }
 
     @Test
