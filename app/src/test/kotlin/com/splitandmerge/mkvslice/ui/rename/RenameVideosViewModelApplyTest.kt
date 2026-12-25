@@ -1,5 +1,6 @@
 package com.splitandmerge.mkvslice.ui.rename
 
+import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.data.repository.CleanupRepository
 import com.splitandmerge.mkvslice.data.repository.RenameRepository
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
@@ -570,5 +571,39 @@ class RenameVideosViewModelApplyTest {
         assertEquals(RenameStatus.Failed("Permission Denial"), batch.results[0].status)
         // Assert rename was called exactly once (no 50x suffix retry)
         assertEquals(1, fakeRenamer.renameCalls.size)
+    }
+
+    private fun pattern(id: String) = CleanupPatternEntity(
+        id = id, regex = id, replacement = "", enabled = true, isBuiltIn = false,
+        orderIndex = 0, label = id, createdAt = 0L
+    )
+
+    @Test
+    fun test9_secondBatchKeepsCleanupPatternsSelected() = runTest {
+        every { mockCleanupRepository.observePatterns() } returns MutableStateFlow(listOf(pattern("a"), pattern("b")))
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(setOf("a", "b"), viewModel.selectedPatternIds.value)
+
+        // "Done" on the results screen, then a second batch on the same visit
+        viewModel.togglePatternSelection("b")
+        viewModel.cancelToIdle()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(setOf("a", "b"), viewModel.selectedPatternIds.value)
+    }
+
+    @Test
+    fun test10_newPatternDoesNotTickTheOnesTheUserUnticked() = runTest {
+        val patterns = MutableStateFlow(listOf(pattern("a"), pattern("b")))
+        every { mockCleanupRepository.observePatterns() } returns patterns
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.togglePatternSelection("b")
+        patterns.value = patterns.value + pattern("c")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(setOf("a", "c"), viewModel.selectedPatternIds.value)
     }
 }

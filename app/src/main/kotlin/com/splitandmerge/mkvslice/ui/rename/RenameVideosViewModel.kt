@@ -100,6 +100,7 @@ class RenameVideosViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             cleanupRepository.observePatterns().collectLatest { patterns ->
+                val previousIds = cachedPatterns.map { it.id }.toSet()
                 cachedPatterns = patterns
 
                 // Seed selectedPatternIds to all IDs on first non-empty load only.
@@ -108,12 +109,11 @@ class RenameVideosViewModel @Inject constructor(
                     _selectedPatternIds.value = patterns.map { it.id }.toSet()
                     patternIdsSeeded = true
                 } else if (patternIdsSeeded) {
-                    // Auto-select any newly-added patterns (e.g., from inline-create)
-                    val known = _selectedPatternIds.value
-                    val incoming = patterns.map { it.id }.toSet()
-                    val newIds = incoming - known
+                    // Auto-select any newly-added patterns (e.g., from inline-create), and leave the
+                    // ones the user has unticked alone
+                    val newIds = patterns.map { it.id }.toSet() - previousIds
                     if (newIds.isNotEmpty()) {
-                        _selectedPatternIds.value = known + newIds
+                        _selectedPatternIds.value = _selectedPatternIds.value + newIds
                     }
                 }
 
@@ -232,8 +232,10 @@ class RenameVideosViewModel @Inject constructor(
         _perRowAutoSuffix.value = emptySet()
         manuallyEditedIds.clear()
         _inlineCreateState.value = InlineCreateState()
-        _selectedPatternIds.value = emptySet()
-        patternIdsSeeded = false
+        // The pattern list only arrives again when it changes, so the next batch has to be seeded
+        // from the list that is already here
+        _selectedPatternIds.value = cachedPatterns.map { it.id }.toSet()
+        patternIdsSeeded = cachedPatterns.isNotEmpty()
         _uiState.value = RenameVideosUiState.Idle
     }
 
