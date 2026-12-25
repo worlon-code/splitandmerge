@@ -51,7 +51,8 @@ class FileDetailsViewModel @Inject constructor(
         .map { it.details }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            // Only read through .value when moving on, so nothing ever subscribes to it
+            started = SharingStarted.Eagerly,
             initialValue = null
         )
 
