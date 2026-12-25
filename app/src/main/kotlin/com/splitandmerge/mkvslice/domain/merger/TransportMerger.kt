@@ -142,10 +142,11 @@ class TransportMerger @Inject constructor(
             return@withContext
         }
 
-        // Delete existing file with target name to avoid SAF naming collisions
-        baseOutDir.findFile(originalName)?.delete()
+        // The file that is there may be the user's own original, and nothing has been checked yet.
+        // Never replace it: write next to it under a free name.
+        val outputName = freeFileName(baseOutDir, originalName)
 
-        val outputDocFile = baseOutDir.createFile("video/x-matroska", originalName)
+        val outputDocFile = baseOutDir.createFile("video/x-matroska", outputName)
             ?: run {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Could not create output file"))
                 return@withContext
@@ -265,5 +266,17 @@ class TransportMerger @Inject constructor(
                 jobDao.upsert(currentJob!!.copy(status = JobStatus.FAILED, errorMessage = errorMsg))
             }
         }
+    }
+
+    /** Returns [name], or "name (1).ext", "name (2).ext" and so on when it is already taken. */
+    private fun freeFileName(dir: DocumentFile, name: String): String {
+        fun taken(candidate: String) = dir.findFile(candidate)?.exists() == true
+        if (!taken(name)) return name
+
+        val base = name.substringBeforeLast('.', name)
+        val extension = if (name.contains('.')) "." + name.substringAfterLast('.') else ""
+        var n = 1
+        while (taken("$base ($n)$extension")) n++
+        return "$base ($n)$extension"
     }
 }

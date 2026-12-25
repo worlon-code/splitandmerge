@@ -133,6 +133,7 @@ class TransportMergerTest {
                 if (fileStreams.containsKey(fileUriStr) && !deletedFiles.contains(fileUriStr)) {
                     mockk<DocumentFile>(relaxed = true) {
                         every { uri } returns Uri.parse(fileUriStr)
+                        every { exists() } returns true
                         every { delete() } answers {
                             deletedFiles.add(fileUriStr)
                             true
@@ -269,6 +270,42 @@ class TransportMergerTest {
         coVerify { jobDao.updateProgress("merge_job", capture(listStatus), capture(listPct), any(), any(), any(), any()) }
         assertEquals(JobStatus.DONE, listStatus.last())
         assertEquals(100, listPct.last())
+    }
+
+    @Test
+    fun testMergeKeepsExistingFileWithTheOriginalName() = runTest {
+        val sourceBytes = ByteArray(30) { it.toByte() }
+        val wholeSha = MessageDigest.getInstance("SHA-256").digest(sourceBytes)
+        registerFile("content://part1", createPartBytes(1, 2, 30L, 0L, sourceBytes.sliceArray(0..14), wholeSha = wholeSha))
+        registerFile("content://part2", createPartBytes(2, 2, 30L, 15L, sourceBytes.sliceArray(15..29), wholeSha = wholeSha))
+        // The original film and an earlier merge are still in the output folder
+        registerFile("content://mock_out_dir/test.mkv", byteArrayOf(1))
+        registerFile("content://mock_out_dir/test (1).mkv", byteArrayOf(2))
+
+        val job = JobEntity(
+            id = "merge_job",
+            type = JobType.MERGE,
+            status = JobStatus.QUEUED,
+            sourceUri = "content://mock",
+            outputDirUri = "content://media/out",
+            outputBaseName = "merged",
+            outputContainer = ".mkv",
+            progressPct = 0,
+            createdAt = 1000L,
+            updatedAt = 1000L
+        )
+        coEvery { jobDao.getById("merge_job") } returns job
+        coEvery { jobDao.getPartsForJob("merge_job") } returns listOf(
+            PartEntity("p1", "merge_job", 1, "p1", "content://part1", 0.0, 0.0, status = PartStatus.PENDING),
+            PartEntity("p2", "merge_job", 2, "p2", "content://part2", 0.0, 0.0, status = PartStatus.PENDING)
+        )
+        every { outputFolderValidator.validate(any(), any(), any()) } returns OutputFolderValidation.Ok
+
+        transportMerger.runMerge("merge_job")
+
+        assertTrue(deletedFiles.isEmpty())
+        val outStream = outputStreams[Uri.parse("content://mock_out_dir/test (2).mkv")]
+        assertArrayEquals(sourceBytes, outStream?.toByteArray())
     }
 
     @Test
