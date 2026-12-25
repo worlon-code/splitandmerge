@@ -196,6 +196,12 @@ def picker_root(folder):
         n = find("Show roots")
         if n:
             tap_node(n)
+        else:  # opened inside a folder: go up through the path bar
+            n = next((x for x in nodes() if x.rid.endswith("breadcrumb_text") and "sdk_" in x.label), None)
+            if n:
+                shell(f"input swipe {n.xy[0]} {n.xy[1]} {n.xy[0]} {n.xy[1]} 60")
+                if in_list(folder, 5):
+                    return
         end = time.time() + 6
         while time.time() < end:
             # The path bar behind the drawer repeats the storage name; the drawer's own entries are titles
@@ -722,7 +728,7 @@ def failed_job_and_retry():
         return
     tap_node(row)
     t = screen("62_failed_details")
-    if not check("failed job: tapping it opens the details", "Job Details" in t, ""):
+    if not check("failed job: tapping it opens the details", "Error Message" in t, ""):
         return
     shell(f"mv {f}.bak {f}")
     before = set(files_on_device(OUT))
