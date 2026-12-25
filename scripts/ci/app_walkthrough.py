@@ -435,8 +435,14 @@ def settings_and_sub_screens():
 
 
 def app_log(lines):
-    out = shell(f"run-as {PKG} sh -c 'cat cache/logs/* 2>/dev/null' | tail -n {lines}")
-    print("  APPLOG " + "\n  APPLOG ".join(x[:600] for x in out.splitlines()))
+    """The end of the app's own log, without stack frames and FFmpeg's track listing, and the video
+    library's own messages."""
+    out = shell(f"run-as {PKG} sh -c 'cat cache/logs/* 2>/dev/null' | tail -n 900")
+    skip = re.compile(r"^\s+at |stderr\s*$|\(copy\)|Metadata:|Stream #|^\s+(BPS|DURATION|NUMBER_OF|_STAT|ENCODER)|configuration:|  lib(av|sw)")
+    kept = [x for x in out.splitlines() if x.strip() and not skip.search(x)]
+    print("  APPLOG " + "\n  APPLOG ".join(x[:400] for x in kept[-lines:]))
+    out = shell("logcat -d -v brief ffmpeg-kit:V AndroidRuntime:E System.err:W '*:S' | tail -n 60")
+    print("  LOGCAT " + "\n  LOGCAT ".join(x[:300] for x in out.splitlines() if not skip.search(x)))
 
 
 def split_job(tag, byte=False):
@@ -471,7 +477,9 @@ def split_job(tag, byte=False):
             tap_node(field)
             shell("input keyevent 123" + " 67" * 8)
             shell("input text 1")
-            shell("input keyevent 111")
+            time.sleep(0.5)
+            if "mInputShown=true" in shell("dumpsys input_method"):
+                back()
             time.sleep(1)
         screen(f"{tag}_3b_config_byte", scrolls=1)
     tap("Continue", scrolls=4)
@@ -481,7 +489,7 @@ def split_job(tag, byte=False):
     end = wait_job(["Completed Successfully", "Failed", "Error", "couldn't"], 150)
     screen(f"{tag}_5_result", scrolls=1)
     if end != "Completed Successfully":
-        app_log(12)
+        app_log(70)
     check(f"{tag}: job finishes", end == "Completed Successfully", str(end))
     crashed(tag)
     return end == "Completed Successfully"
@@ -555,7 +563,7 @@ def merge_job(tag, names, folder):
     end = wait_job(["Merging Completed", "Merge Complete", "Failed", "Error", "couldn't"], 150)
     screen(f"{tag}_4_result", scrolls=1)
     if not end or "Merg" not in end:
-        app_log(12)
+        app_log(70)
     check(f"{tag}: job finishes", bool(end) and "Merg" in end, str(end))
     crashed(tag)
     return end
@@ -679,6 +687,13 @@ def rename_videos():
             tap_node(n)
         time.sleep(3)
         t = screen(f"51_rename_{turn}_preview", scrolls=2)
+        if turn == 1:
+            check("rename: the file list and its buttons are on the screen",
+                  any(re.match(r"Rename \(\d", x) for x in t), "")
+        if not any(re.match(r"Rename \(\d", x) for x in t) and find("Collapse"):
+            tap("Collapse")
+            time.sleep(1)
+            t = screen(f"51_rename_{turn}_preview_collapsed", scrolls=1)
         if turn == 1:
             lab = next((x for x in t if re.match(r"Rename( Selected)? \(\d", x)), None)
             if lab:

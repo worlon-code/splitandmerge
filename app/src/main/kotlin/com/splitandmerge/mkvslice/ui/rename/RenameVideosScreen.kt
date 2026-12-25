@@ -630,7 +630,14 @@ fun PatternSubsetPanel(
                 enter = expandVertically(),
                 exit = shrinkVertically()
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                // The rules scroll in their own space: at full height the default twelve push the
+                // file list and the Rename button off a phone's screen.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.35f).dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     HorizontalDivider()
 
                     if (patterns.isEmpty()) {
