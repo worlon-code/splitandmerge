@@ -3,7 +3,6 @@ package com.splitandmerge.mkvslice.domain.defaulttracks
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.ParsedMkv
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.WriteStrategy
-import com.splitandmerge.mkvslice.domain.defaulttracks.model.TrackInfo
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.VoidDonor
 import com.splitandmerge.mkvslice.platform.io.FileDescriptorWrapper
 import com.splitandmerge.mkvslice.platform.io.FileSystem
@@ -255,7 +254,9 @@ class DefaultTracksEngineTest {
         // Test decoding of sizes with widths 1..8
         // Width 1
         assertEquals(1, FlagEditor.getVintWidth(0L))
-        assertEquals(1, FlagEditor.getVintWidth(127L))
+        assertEquals(1, FlagEditor.getVintWidth(126L))
+        // 127 in one byte is 0xFF, which EBML reserves for "unknown size"
+        assertEquals(2, FlagEditor.getVintWidth(127L))
         // Width 8
         assertEquals(8, FlagEditor.getVintWidth(0x0FFFFFFFFFFFFFFFL))
         
@@ -785,33 +786,107 @@ class DefaultTracksEngineTest {
         assertTrue(plan.skipReason!!.contains("zero-length"))
     }
 
+    /** Runs the engine on a file and checks the flags, the file length and everything after Tracks. */
+    private fun assertEditKeepsRestOfFile(data: ByteArray, spec: EditSpec) {
+        val uri = "shared_void_file"
+        fakeFileSystem.files[uri] = FakeFileDescriptor(data)
+        val res = DefaultTracksEngine(fakeFileSystem).processFile(uri, spec, "job1", 0)
+        assertEquals("Reason: ${res.reason}", "DONE", res.status)
+
+        val updated = fakeFileSystem.files[uri]!!.data
+        assertEquals(data.size, updated.size)
+        val before = EbmlReader().parse(FakeFileDescriptor(data))
+        val after = EbmlReader().parse(FakeFileDescriptor(updated))
+        assertEquals(before.firstClusterOffset, after.firstClusterOffset)
+        val clusterStart = before.firstClusterOffset!!.toInt()
+        assertArrayEquals(
+            data.copyOfRange(clusterStart, data.size),
+            updated.copyOfRange(clusterStart, updated.size)
+        )
+        assertEquals(before.tracks.map { it.trackNumber }, after.tracks.map { it.trackNumber })
+        for (track in after.tracks) {
+            val expected = track.trackNumber == spec.defaultAudioTrackNumber ||
+                track.trackNumber == spec.defaultSubtitleTrackNumber
+            assertEquals("Track ${track.trackNumber}", if (expected) 1 else 0, track.flagDefault)
+        }
+    }
+
+    private fun fourTracksWithoutFlags() =
+        makeTrackEntry(1, 2, null) + makeTrackEntry(2, 2, null) +
+            makeTrackEntry(3, 17, null) + makeTrackEntry(4, 17, null)
+
     @Test
-    fun testFlagEditorLcaVintGrowth() {
-        val voidTypeI = makeElement(0xECL, ByteArray(10))
-        val track = TrackInfo(
-            trackNumber = 1,
-            trackType = 2,
-            language = "eng",
-            flagDefault = 1,
-            flagForced = 0,
-            name = null,
-            codec = "",
-            byteOffset = 100,
-            flagDefaultOffset = null,
-            flagForcedOffset = null,
-            trackEntryEnd = 200,
-            voidDonors = listOf(VoidDonor(150, 2, 10, 2))
+    fun testEngineSeveralInsertsShareVoidAfterTracks() {
+        val data = makeValidMkv(
+            tracksPayload = makeElement(0x1654AE6BL, fourTracksWithoutFlags()),
+            segmentPostTracksPayload = makeElement(0xECL, ByteArray(60))
         )
-        val plan = FlagEditor()
-        val calculateNeedMethod = plan.javaClass.getDeclaredMethod(
-            "calculateNeed",
-            java.lang.Integer.TYPE as Class<*>,
-            VoidDonor::class.java as Class<*>,
-            TrackInfo::class.java as Class<*>
+        assertEditKeepsRestOfFile(data, EditSpec(2L, null, false))
+        assertEditKeepsRestOfFile(data, EditSpec(1L, 4L, true))
+    }
+
+    @Test
+    fun testEngineSeveralInsertsShareVoidInsideTracks() {
+        val data = makeValidMkv(
+            tracksPayload = makeElement(0x1654AE6BL, fourTracksWithoutFlags() + makeElement(0xECL, ByteArray(60)))
         )
-        calculateNeedMethod.isAccessible = true
-        val need = calculateNeedMethod.invoke(plan, 3, VoidDonor(150, 2, 10, 2), track) as Long
-        assertEquals(3L, need)
+        assertEditKeepsRestOfFile(data, EditSpec(2L, null, false))
+        assertEditKeepsRestOfFile(data, EditSpec(1L, 4L, true))
+    }
+
+    @Test
+    fun testEngineInsertsAndFlipsTogether() {
+        val data = makeValidMkv(
+            tracksPayload = makeElement(
+                0x1654AE6BL,
+                makeTrackEntry(1, 2, null) + makeTrackEntry(2, 2, 0) +
+                    makeTrackEntry(3, 17, 1) + makeTrackEntry(4, 17, null)
+            ),
+            segmentPostTracksPayload = makeElement(0xECL, ByteArray(60))
+        )
+        assertEditKeepsRestOfFile(data, EditSpec(2L, null, false))
+    }
+
+    @Test
+    fun testEngineGrowsSizeFieldsWhenNeeded() {
+        // Every length around the point where a size field needs a second byte, for the TrackEntry
+        // and for Tracks.
+        for (padding in 90..125) {
+            val filler = makeElement(0x536EL, ByteArray(padding) { 'a'.code.toByte() })
+            val data = makeValidMkv(
+                tracksPayload = makeElement(
+                    0x1654AE6BL,
+                    makeTrackEntry(1, 2, null, extra = filler) + makeTrackEntry(2, 2, null)
+                ),
+                segmentPostTracksPayload = makeElement(0xECL, ByteArray(60))
+            )
+            assertEditKeepsRestOfFile(data, EditSpec(2L, null, false))
+        }
+    }
+
+    @Test
+    fun testFlagEditorDoesNotUsePaddingOfAnotherTrack() {
+        // The only padding is inside track 2, so a flag for track 1 cannot be written there.
+        val data = makeValidMkv(
+            tracksPayload = makeElement(
+                0x1654AE6BL,
+                makeTrackEntry(1, 2, null) + makeTrackEntry(2, 2, 1, extra = makeElement(0xECL, ByteArray(20)))
+            )
+        )
+        val plan = FlagEditor().planEdits(EbmlReader().parse(FakeFileDescriptor(data)), EditSpec(2L, null, false))
+        assertEquals(WriteStrategy.SKIPPED, plan.writeStrategy)
+        assertEquals("no-void-for-insert", plan.skipReason)
+    }
+
+    @Test
+    fun testFlagEditorSkipsWhenSharedVoidIsTooSmall() {
+        // Three inserts need 9 bytes; the padding has room for two of them.
+        val data = makeValidMkv(
+            tracksPayload = makeElement(0x1654AE6BL, fourTracksWithoutFlags()),
+            segmentPostTracksPayload = makeElement(0xECL, ByteArray(8))
+        )
+        val plan = FlagEditor().planEdits(EbmlReader().parse(FakeFileDescriptor(data)), EditSpec(2L, null, false))
+        assertEquals(WriteStrategy.SKIPPED, plan.writeStrategy)
     }
 
     private fun recomputeContentEncodingsOffset(data: ByteArray, trackEntryOffset: Int): Int {
