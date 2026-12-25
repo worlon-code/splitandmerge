@@ -181,8 +181,8 @@ class LibraryViewModel @Inject constructor(
                 is LibraryIntent.RowTapped -> {
                     val job = jobDao.getById(intent.jobId) ?: return@launch
                     val command = when (job.status) {
-                        JobStatus.QUEUED -> NavCommand.DoNothing
-                        JobStatus.RUNNING -> NavCommand.ToProgress(job.id)
+                        // A waiting job opens too, so that it can be cancelled there
+                        JobStatus.QUEUED, JobStatus.RUNNING -> NavCommand.ToProgress(job.id)
                         JobStatus.DONE -> {
                             if (job.type == JobType.MERGE) {
                                 NavCommand.ToMergeResult(job.id)
