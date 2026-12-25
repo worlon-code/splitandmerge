@@ -212,6 +212,23 @@ def in_list(p, secs=6):
         time.sleep(0.6)
 
 
+def open_item(n, attempt):
+    """Opens a row of the picker. The picker of some Android versions ignores a very short tap on the name."""
+    x, y = n.xy
+    if attempt % 3 == 0:
+        shell(f"input tap {x} {y}")
+    elif attempt % 3 == 1:
+        shell(f"input swipe {x} {y} {x} {y} 90")
+    else:
+        # The whole row or tile that holds the name
+        boxes = [r for r in nodes() if r.rid.endswith("id/item_root")
+                 and r.b[0] <= x <= r.b[2] and r.b[1] <= y <= r.b[3]]
+        r = boxes[0].b if boxes else n.b
+        shell(f"input swipe {(r[0] + r[2]) // 2} {(r[1] + r[3]) // 2} {(r[0] + r[2]) // 2} {(r[1] + r[3]) // 2} 90")
+    time.sleep(1.2)
+    print("  tapped", n.label, n.b, "attempt", attempt + 1)
+
+
 def picker_open(*path):
     """Opens each name in turn. A last name with an extension is a file, the others are folders."""
     for p in path:
@@ -226,13 +243,16 @@ def picker_open(*path):
                 raise LookupError(f"'{p}' is not in the picker; it shows {texts()[:40]}")
             time.sleep(0.8)  # the list moves down when the picker adds its notice on top
             n = in_list(p, 2) or n
-            tap_node(n)
+            open_item(n, attempt)
             if "." in p:
                 break
             time.sleep(1.0)
             if not in_list(p, 0):
                 break
         else:
+            for x in nodes():
+                print("  NODE", x.rid.split("/")[-1], x.cls, repr(x.label), x.b, "clickable" if x.clickable else "")
+            print("  WINDOW", shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"), SIZE)
             raise LookupError(f"'{p}' did not open in the picker; it shows {texts()[:40]}")
 
 

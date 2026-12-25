@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      only:
+        description: Which jobs to run
+        type: choice
+        options: [all, walkthrough, unit, instrumented]
+        default: all
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -14,6 +20,7 @@ concurrency:
 jobs:
   unit-tests:
     name: JVM unit tests
+    if: contains(fromJSON('[null, \"\", \"all\", \"unit\"]'), inputs.only)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -44,6 +51,7 @@ jobs:
 
   instrumented-tests:
     name: Instrumented tests (emulator)
+    if: contains(fromJSON('[null, \"\", \"all\", \"instrumented\"]'), inputs.only)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -144,6 +152,7 @@ jobs:
 
   app-walkthrough:
     name: App walkthrough (${{ matrix.app }})
+    if: contains(fromJSON('[null, \"\", \"all\", \"walkthrough\"]'), inputs.only)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
