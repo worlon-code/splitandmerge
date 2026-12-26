@@ -154,4 +154,26 @@ class JobDaoTest {
 
         assertEquals(JobStatus.RUNNING, dao.getById("job")?.status)
     }
+
+    @Test
+    fun filesOfAJobThatIsDoneAreNotNeededAnyMore() = runBlocking {
+        val result = DefaultTrackFileResultEntity(
+            id = "r", jobId = "tracks", uri = "content://tracks", displayName = "tracks.mkv", createdAt = 1L
+        )
+        dao.insertJobWithFiles(failedJob(JobType.MERGE), parts = listOf(part("a")))
+        dao.insertJobWithFiles(failedJob(JobType.SPLIT).copy(id = "split", sourceUri = "content://film"))
+        dao.insertJobWithFiles(
+            failedJob(JobType.MERGE).copy(id = "done", status = JobStatus.DONE), parts = listOf(part("b").copy(jobId = "done"))
+        )
+        // A change of the default tracks can be rolled back after it is done
+        dao.insertJobWithFiles(
+            failedJob(JobType.SET_DEFAULT_TRACKS).copy(id = "tracks", status = JobStatus.DONE),
+            defaultTrackResults = listOf(result)
+        )
+
+        assertEquals(
+            setOf("content://a", "content://film", "content://tracks"),
+            dao.filesStillNeeded().filter { it.isNotEmpty() }.toSet()
+        )
+    }
 }
