@@ -185,7 +185,6 @@ class MergeOrderViewModel @Inject constructor(
                             compatibilityError = null,
                             isLoading = false,
                             checking = false,
-                        checking = false,
                             isByteMerge = true,
                             byteMergeStatusText = "Completeness check passed"
                         )
@@ -197,7 +196,6 @@ class MergeOrderViewModel @Inject constructor(
                             compatibilityError = preFlight.reason,
                             isLoading = false,
                             checking = false,
-                        checking = false,
                             isByteMerge = true,
                             byteMergeStatusText = null
                         )
