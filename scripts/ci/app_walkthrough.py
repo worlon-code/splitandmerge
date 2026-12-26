@@ -1483,6 +1483,9 @@ def tablet_problems():
             check("tablet: the split goes on when the folder is back", wait("Confirm Split", 10) is not None)
 
         start(clear=True)
+        # After its data is cleared, the app can stay on its opening logo for a while on a slow emulator
+        if not wait("Pick folder", 40):
+            start()
         tap("Pick folder")
         pick_folder("AA_Out")
         t = screen("79_tablet_empty")
