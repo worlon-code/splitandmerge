@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.splitandmerge.mkvslice.data.db.AppDatabase
+import com.splitandmerge.mkvslice.data.db.CleanupRuleUpdates
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.CleanupPatternDao
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
@@ -36,6 +37,11 @@ object DatabaseModule {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
                 Migration_3_4.seedDatabasePatterns(db)
+            }
+
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                super.onOpen(db)
+                CleanupRuleUpdates.apply(db)
             }
         })
         .build()
