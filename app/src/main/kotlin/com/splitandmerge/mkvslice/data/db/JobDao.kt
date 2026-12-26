@@ -123,4 +123,16 @@ interface JobDao {
      */
     @Query("UPDATE parts SET status = 'FAILED' WHERE status = 'RUNNING'")
     suspend fun recoverStuckParts()
+
+    /**
+     * The files that a job may still read: those of every job that is not done, because it can be
+     * retried, and those whose default tracks were changed, because that can be rolled back.
+     */
+    @Query(
+        "SELECT sourceUri FROM jobs WHERE status != 'DONE' " +
+            "UNION SELECT parts.sourceUri FROM parts JOIN jobs ON jobs.id = parts.jobId " +
+            "WHERE jobs.status != 'DONE' AND parts.sourceUri IS NOT NULL " +
+            "UNION SELECT uri FROM default_track_file_results"
+    )
+    suspend fun filesStillNeeded(): List<String>
 }

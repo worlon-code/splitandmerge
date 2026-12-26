@@ -54,14 +54,13 @@ interface FfmpegEngine {
 sealed class EngineEvent {
     data class Started(val token: String) : EngineEvent()
     data class Progress(val timeSeconds: Double, val speed: Double) : EngineEvent()
-    data class Stderr(val line: String) : EngineEvent()
     data class Completed(val exitCode: Int) : EngineEvent()
 }
 
 // engine/FfprobeEngine.kt
 interface FfprobeEngine {
     suspend fun probe(uri: String): ProbeResult
-    suspend fun keyframes(uri: String): List<Double>
+    suspend fun keyframes(uri: String): List<Keyframe>
 }
 
 // engine/ProgressParser.kt — pure Kotlin, fully unit-tested
@@ -71,7 +70,8 @@ object ProgressParser {
 ```
 
 `FfmpegEngine.execute(args)` returns a cold `Flow` that emits
-`Started → many Stderr/Progress → Completed`. Cancellation of the flow's
+`Started → many Progress → Completed`. Progress may be dropped when the collector is
+slow, but `Completed` always arrives (K-056). Cancellation of the flow's
 collector triggers `cancel(token)` which sends `SIGINT` to the child process.
 
 Implementation lives in `engine/impl/`. There is one implementation today,
@@ -166,20 +166,24 @@ ffprobe -v error -hide_banner \
   -of json <input>
 ```
 
-Then parses the JSON via `kotlinx.serialization`. We deliberately avoid
-`-show_packets` here — too much output on multi-hour HEVC files. Instead:
+Then parses the JSON via `kotlinx.serialization`.
 
 `FfprobeEngine.keyframes(uri)` runs:
 
 ```bash
 ffprobe -v error -hide_banner \
-  -select_streams v:0 -skip_frame nokey \
-  -show_frames -show_entries frame=pkt_pts_time \
-  -of csv=p=0 <input>
+  -select_streams v:0 \
+  -show_packets -show_entries packet=pts_time,pos,flags \
+  -of csv=p=0 -o <pipe> <input>
 ```
 
-Output is one timestamp per line. We parse to `List<Double>` and cache it
-along with the probe result for the duration of the screen.
+This reads packet headers and decodes nothing. The output is one line per packet, and `KeyframeReader`
+keeps those whose flags start with `K`, with their time and place in the file.
+
+The output must not go through FFmpegKit's session log. FFmpegKit makes several log entries of each
+line and keeps them for its last ten sessions, so a video of a few hours used up the app's memory
+(K-054). `FfprobePipe` gives ffprobe a named pipe in the cache folder as its output file and reads it
+while ffprobe works. That needs no free space either.
 
 ## 6. Cut planner
 
@@ -243,11 +247,10 @@ override fun execute(args: List<String>): Flow<EngineEvent> = callbackFlow {
     val process = startNative(token, args)              // implementation-specific
     val collector = launch { process.stderr.lineFlow().collect { line ->
         ProgressParser.parseLine(line)?.let { trySend(it) }
-        trySend(EngineEvent.Stderr(line))
     }}
     val exit = process.awaitExit()
     collector.cancel()
-    trySend(EngineEvent.Completed(exit))
+    trySendBlocking(EngineEvent.Completed(exit))
     awaitClose { runCatching { process.signalInt() } } // SIGINT on flow cancel
 }
 ```

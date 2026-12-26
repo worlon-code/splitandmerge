@@ -6,6 +6,7 @@ import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.di.ApplicationScope
 import com.splitandmerge.mkvslice.domain.merger.MergeCacheSweeper
+import com.splitandmerge.mkvslice.domain.storage.FileAccess
 import com.splitandmerge.mkvslice.util.log.FileLoggingTree
 import com.splitandmerge.mkvslice.util.log.LogPurger
 import com.splitandmerge.mkvslice.util.migration.FolderUriMigration
@@ -68,6 +69,8 @@ class App : Application() {
 
                 // Fix 3: delete orphaned merge cache artefacts (A7).
                 MergeCacheSweeper.sweep(cacheDir)
+
+                FileAccess.tidy(this@App, jobDao.filesStillNeeded().toSet())
             } catch (e: Exception) {
                 Timber.tag("STARTUP").e(e, "Startup sweep failed (non-fatal)")
             } finally {

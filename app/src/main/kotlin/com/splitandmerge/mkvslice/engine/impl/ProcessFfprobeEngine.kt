@@ -86,20 +86,25 @@ class ProcessFfprobeEngine @Inject constructor(
         // -show_packets reads packet headers only — instant even for 50GB files.
         // Output format: "pts_time,pos,flags" — keyframes have 'K' in the flags field.
         Timber.tag("ENGINE").d("ffprobe keyframes: %s", UriRedactor.redact(uri))
-        val session = run(
-            "-v", "error", "-hide_banner",
-            "-select_streams", "v:0",
-            "-show_packets", "-show_entries", "packet=pts_time,pos,flags",
-            "-of", "csv=p=0",
-            resolvedUri
-        )
-        val output = session.output?.trim()?.ifEmpty { null }
-                ?: session.allLogsAsString?.trim()?.ifEmpty { null }
-        if (output.isNullOrBlank()) {
-            Timber.tag("ENGINE").e("ffprobe keyframes returned empty output for %s", UriRedactor.redact(uri))
-            return@withContext emptyList()
+        // A long video has hundreds of thousands of lines, so they don't go through the session's log.
+        val reader = KeyframeReader()
+        val session = FfprobePipe.read(context, reader::accept) { pipe ->
+            run(
+                "-v", "error", "-hide_banner",
+                "-select_streams", "v:0",
+                "-show_packets", "-show_entries", "packet=pts_time,pos,flags",
+                "-of", "csv=p=0",
+                "-o", pipe,
+                resolvedUri
+            )
         }
-        val keyframes = parseKeyframes(output)
+        val keyframes = reader.keyframes()
+        if (keyframes.isEmpty()) {
+            Timber.tag("ENGINE").e(
+                "ffprobe found no keyframes in %s (rc=%s): %s", UriRedactor.redact(uri), session.returnCode,
+                UriRedactor.redact(session.allLogsAsString?.take(800)?.trim().orEmpty())
+            )
+        }
         Timber.tag("ENGINE").d("ffprobe found %d keyframes for %s", keyframes.size, UriRedactor.redact(uri))
         keyframes
     }
@@ -107,20 +112,6 @@ class ProcessFfprobeEngine @Inject constructor(
 
 // ??? JSON parsing (pure, no Android deps — unit-testable)
 /////////////////
-
-/**
- * Reads ffprobe's "time,position,flags" lines and keeps those of keyframes. Log lines that got in
- * between don't have this shape, so they are ignored.
- */
-internal fun parseKeyframes(output: String): List<Keyframe> = output.lineSequence()
-    .mapNotNull { line ->
-        val fields = line.split(",")
-        val time = fields[0].trim().toDoubleOrNull()
-        if (time == null || fields.size < 3 || !fields[2].startsWith("K")) null
-        else Keyframe(time, fields[1].trim().toLongOrNull())
-    }
-    .sortedBy { it.time }
-    .toList()
 
 private val probeJson = Json { ignoreUnknownKeys = true }
 
