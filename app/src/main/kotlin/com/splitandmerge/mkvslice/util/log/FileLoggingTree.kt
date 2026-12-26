@@ -8,6 +8,7 @@ import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class FileLoggingTree(
     private val logsDir: File,
@@ -110,7 +111,7 @@ class FileLoggingTree(
 
         var seq = 1
         while (true) {
-            val seqStr = String.format("%03d", seq)
+            val seqStr = String.format(Locale.US, "%03d", seq)
             val candidate = File(logsDir, "app-$dateStr-$seqStr.log")
             if (!candidate.exists() || (candidate.length() + nextWriteSize) <= 10L * 1024 * 1024) {
                 return candidate

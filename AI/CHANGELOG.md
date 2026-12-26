@@ -30,6 +30,7 @@
 - Set Default Tracks: "Apply to all similar" now tells every language apart, such as Telugu, Tamil and Malayalam, also when a file writes them with two letters. (K-043)
 - Set Default Tracks: files that already have the right tracks no longer make the job fail. (K-044)
 - Set Default Tracks: Cancel really forgets your choices, and a file that a second "Apply to all similar" leaves out no longer keeps the track of the first one. (K-045)
+- Parts are numbered with the digits 0 to 9 in every phone language. (K-046)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.
