@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.SplitMode
+import com.splitandmerge.mkvslice.util.log.jobErrorMessage
 
 @Entity(tableName = "jobs")
 data class JobEntity(
@@ -57,6 +58,25 @@ fun JobEntity.stoppedByTimeLimit(now: Long): JobEntity = copy(
     speedMbs = null,
     etaSeconds = null
 )
+
+/**
+ * The same job as failed, or null when it has an end already. For a job whose work is over although its
+ * row still says that it runs or, after an [error], that it waits. The service would start that one
+ * again and again.
+ */
+fun JobEntity.failedIfNotEnded(error: Throwable?, now: Long): JobEntity? {
+    val open = status == JobStatus.RUNNING || (status == JobStatus.QUEUED && error != null)
+    if (!open) return null
+    val fallback = "The job stopped unexpectedly"
+    return copy(
+        status = JobStatus.FAILED,
+        progressPct = 0,
+        errorMessage = error?.let { jobErrorMessage(it, fallback) } ?: fallback,
+        updatedAt = now,
+        speedMbs = null,
+        etaSeconds = null
+    )
+}
 
 /** Android 15 and later give an app 6 hours of this kind of background work a day. */
 const val TIME_LIMIT_MESSAGE =

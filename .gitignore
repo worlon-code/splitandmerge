@@ -45,3 +45,4 @@ scripts/release-*.ps1
 # Kotlin compiler daemon logs
 .kotlin/
 
+__pycache__/
