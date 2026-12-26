@@ -59,7 +59,8 @@ class FlagEditor {
         val audioTracks = parsed.tracks.filter { it.trackType == 2 }
         val subTracks = parsed.tracks.filter { it.trackType == 17 }
 
-        val chosenAudioExists = audioTracks.any { it.trackNumber == spec.defaultAudioTrackNumber }
+        // A video without sound has no audio track to choose, but its subtitles can still be set
+        val chosenAudioExists = audioTracks.isEmpty() || audioTracks.any { it.trackNumber == spec.defaultAudioTrackNumber }
         if (!chosenAudioExists) {
             return EditPlan(emptyList(), WriteStrategy.SKIPPED, "chosen-track-not-found")
         }
@@ -94,9 +95,16 @@ class FlagEditor {
         }
 
         // Process subtitle tracks
+        val currentSub = subTracks.find { it.flagDefault == 1 }?.trackNumber
         for (track in subTracks) {
             val desiredDefault = if (spec.defaultSubtitleTrackNumber != null && track.trackNumber == spec.defaultSubtitleTrackNumber) 1 else 0
-            val desiredForced = if (spec.defaultSubtitleTrackNumber != null && track.trackNumber == spec.defaultSubtitleTrackNumber && spec.forcedSubtitle) 1 else 0
+            // Only the chosen subtitle, and the one it takes over from, get another forced flag. A video
+            // often has a separate forced track for signs, which is no part of the choice.
+            val desiredForced = when (track.trackNumber) {
+                spec.defaultSubtitleTrackNumber -> if (spec.forcedSubtitle) 1 else 0
+                currentSub -> 0
+                else -> track.flagForced
+            }
 
             val defaultGate = checkFlagGates(track.flagDefault, track.flagDefaultOffset, "FlagDefault")
             if (defaultGate != null) return EditPlan(emptyList(), WriteStrategy.SKIPPED, defaultGate)

@@ -121,6 +121,39 @@ class DefaultTracksUiTest {
     }
 
     @Test
+    fun theResultsNameAFileThatNeedsALook() {
+        val files = listOf(
+            FileRowState("uri1", "good.mkv", 100L, true, status = "DONE"),
+            FileRowState("uri2", "half changed.mkv", 100L, true, status = "NEEDS_MANUAL_REVIEW", reason = "earlier-change-not-undone")
+        )
+        val mockViewModel = mockk<DefaultTracksViewModel>(relaxed = true)
+        every { mockViewModel.filesList } returns MutableStateFlow(files)
+        every { mockViewModel.scanNotice } returns null
+        composeTestRule.setContent { ResultsContent(jobId = "job", viewModel = mockViewModel, onDone = {}) }
+
+        composeTestRule.onNodeWithText("Need a look").assertExists()
+        composeTestRule.onNodeWithText("half changed.mkv").assertExists()
+        composeTestRule.onNodeWithText("still plays", substring = true).assertExists()
+        composeTestRule.onNodeWithText("good.mkv").assertDoesNotExist()
+    }
+
+    @Test
+    fun theEditorShowsTheTitleOfATrack() {
+        val file = FileRowState(
+            "uri1", "film.mkv", 100L, true,
+            audioTracks = listOf(
+                TrackInfo(1L, 2, "eng", 1, 0, "Surround", "A_AC3", 0L, null, null, 0L, emptyList()),
+                TrackInfo(2L, 2, "eng", 0, 0, "Director's commentary", "A_AC3", 0L, null, null, 0L, emptyList())
+            )
+        )
+        composeTestRule.setContent {
+            TrackEditorScreen(file, AudioChoice.KeepCurrent, SubChoice.KeepCurrent, false, { _, _, _ -> }, {}, { _, _, _ -> })
+        }
+        composeTestRule.onNodeWithText("Director's commentary").assertExists()
+        composeTestRule.onNodeWithText("Surround").assertExists()
+    }
+
+    @Test
     fun testFileListBatchScreenToggles() {
         val files = listOf(
             FileRowState("uri1", "file1.mkv", 100L, true, isChecked = true, status = "WILL_CHANGE"),
