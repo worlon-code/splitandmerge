@@ -664,4 +664,37 @@ class UpdateRepositoryTest {
         assertEquals(12, fakeSettingsRepo.settingsFlow.value.lastOfferedVersionCode)
         assertEquals(UpdateState.Installed, repo.state.value)
     }
+
+    @Test
+    fun test_cancelledInstall_canBePressedAgain() = runTest(testDispatcher) {
+        val repo = createRepository()
+        val content = "APK payload data"
+        val manifestJson = """
+            {
+                "versionName": "0.0.12",
+                "versionCode": 12,
+                "apkUrl": "${mockWebServer.url("/app.apk")}",
+                "sha256": "${sha256(content)}",
+                "sizeBytes": ${content.length}
+            }
+        """.trimIndent()
+        mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(manifestJson))
+        mockWebServer.enqueue(MockResponse().setResponseCode(200).setBody(content))
+        repo.checkForUpdate()
+        repo.downloadUpdate(repo.state.value as UpdateState.Available)
+        repo.installUpdate()
+
+        // The user pressed Cancel in Android's own dialog
+        val intent = mockk<android.content.Intent>()
+        every { intent.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, any()) } returns android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED
+        val receiver = repo.javaClass.getDeclaredField("installReceiver").let {
+            it.isAccessible = true
+            it.get(repo) as android.content.BroadcastReceiver
+        }
+        receiver.onReceive(context, intent)
+
+        assertEquals(UpdateState.ReadyToInstall, repo.state.value)
+        repo.installUpdate()
+        assertEquals(UpdateState.Installing, repo.state.value) // the downloaded file is still there
+    }
 }

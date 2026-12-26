@@ -23,6 +23,9 @@
 - Byte-exact parts stay within the size limit to the byte. (K-038)
 - The progress screen names the part that is being made and shows the real speed. (K-037)
 - The `.split.json` file is always inside the parts folder. (K-036)
+- Moving or removing several parts quickly in the merge list keeps every change. (K-039)
+- An update that you cancel in Android's own dialog can be installed again without a new download. (K-040)
+- The update text no longer shows garbled symbols, and a cover picture is no longer taken for the video in File Details. (K-041)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.

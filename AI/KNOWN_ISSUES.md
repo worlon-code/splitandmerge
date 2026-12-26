@@ -52,6 +52,9 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-036 | MINOR | FIXED, not released | The `.split.json` file could land next to the parts folder instead of in it. |
 | K-037 | MINOR | FIXED, not released | Progress showed the part before the one being made, and FFmpeg's speed factor as MB/s. |
 | K-038 | MINOR | FIXED, not released | Byte-exact parts were about 100 bytes over the size limit, and a failed byte-exact split left an empty folder. |
+| K-039 | MAJOR | FIXED, not released | Merge: moving or removing several parts quickly lost some of the changes, because each one waited for all files to be read again. |
+| K-040 | MINOR | FIXED, not released | Pressing Cancel in Android's install dialog showed "Installation failed (code 3)" and threw the downloaded update away. |
+| K-041 | COSMETIC | FIXED, not released | The update text showed garbled symbols (the release script read the changelog with the wrong encoding), and File Details could show the size of a cover picture as the video's resolution. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |
