@@ -57,6 +57,7 @@
 - Set Default Tracks shows the titles of tracks, such as "Commentary". (K-065)
 - Set Default Tracks can change the subtitles of a video without sound, and leaves a file out that it can't read. (K-066)
 - Every number of parts from 2 to 50 can be picked. The slider skipped 7, 12, 19 and eight more. (K-067)
+- The split screen says so when a video is smaller than the size limit and stays in one part, and Enter no longer adds a line to a name. (K-068)
 - A job that was cut off when the app was closed now says so in plain words.
 
 ⚡ IMPROVEMENTS
