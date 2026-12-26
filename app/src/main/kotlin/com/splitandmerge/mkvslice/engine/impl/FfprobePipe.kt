@@ -31,8 +31,7 @@ internal object FfprobePipe {
         onBytes: (bytes: ByteArray, count: Int) -> Unit,
         write: suspend (path: String) -> T
     ): T = coroutineScope {
-        // In a folder of its own: a run that is stopped before it opened the pipe would make an
-        // ordinary file with that name, and without the folder it can't
+        // In a folder of its own, for the clean-up below
         val dir = File(context.cacheDir, "ffprobe-${UUID.randomUUID()}").apply { mkdirs() }
         val pipe = File(dir, "out.pipe")
         Os.mkfifo(pipe.path, OWNER_ONLY)
@@ -54,7 +53,10 @@ internal object FfprobePipe {
                 Os.close(end)
             }
         } finally {
-            dir.deleteRecursively()
+            // A run that is stopped before it opened the pipe would make an ordinary file with that name.
+            // Renaming the folder takes the whole path away in one step.
+            val gone = File(context.cacheDir, "${dir.name}.old")
+            (if (dir.renameTo(gone)) gone else dir).deleteRecursively()
         }
     }
 

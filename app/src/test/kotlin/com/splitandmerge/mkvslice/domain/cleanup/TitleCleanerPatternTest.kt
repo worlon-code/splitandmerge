@@ -49,4 +49,25 @@ class TitleCleanerPatternTest {
         val expected = "ab"
         assertEquals(expected, titleCleaner.cleanTitle(input))
     }
+
+    @Test
+    fun aTitleWithAHyphen_isKeptWhole() {
+        mapOf(
+            "Spider-Man.mkv" to "Spider-Man",
+            "The.Amazing.Spider-Man.mkv" to "The Amazing Spider-Man",
+            "Ant-Man.2015.1080p.BluRay.x264.mkv" to "Ant-Man (2015)",
+            "Kung-Fu Panda.mkv" to "Kung-Fu Panda",
+        ).forEach { (name, title) -> assertEquals(title, titleCleaner.cleanTitle(name)) }
+    }
+
+    @Test
+    fun aReleaseGroup_isStillTakenOut() {
+        mapOf(
+            "Devara.2024.1080p.WEB-DL.x264-RARBG.mkv" to "Devara (2024)",
+            "Spider-Man.2002.1080p.BluRay.ESub-GROUP.mkv" to "Spider-Man (2002) ESub",
+            "Show.S01E01.720p.HEVC-Team.mkv" to "Show S01E01",
+            "Show.S01E01.Telugu-Team.mkv" to "Show S01E01 Telugu",
+            "Devara 1080p Telugu-TeamMV.mkv" to "Devara Telugu",
+        ).forEach { (name, title) -> assertEquals(title, titleCleaner.cleanTitle(name)) }
+    }
 }
