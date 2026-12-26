@@ -10,10 +10,12 @@ import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.ui.library.LibraryScreen
+import com.splitandmerge.mkvslice.ui.library.LibraryScreenTablet
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
@@ -76,5 +78,49 @@ class LibraryScreenTest {
         waitForText("Error Message")
         composeTestRule.onNodeWithText("Error Message").assertIsDisplayed()
         composeTestRule.onNodeWithText("Codec error: subtitle not supported").assertIsDisplayed()
+    }
+
+    @Test
+    fun aNewJobShowsOnTopOfALongListOnATablet() {
+        fun job(name: String, createdAt: Long) = JobEntity(
+            id = name,
+            type = JobType.SPLIT,
+            createdAt = createdAt,
+            updatedAt = createdAt,
+            status = JobStatus.DONE,
+            progressPct = 100,
+            sourceUri = "content://source/$name",
+            outputDirUri = "content://out",
+            outputBaseName = name,
+            outputContainer = ".mkv"
+        )
+        val before = (40 downTo 1).map { job("Job $it", it.toLong()) }
+        val stored = MutableStateFlow(before)
+        every { mockDao.observeAll() } returns stored
+
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, context)
+        composeTestRule.setContent {
+            LibraryScreenTablet(
+                viewModel = viewModel,
+                onNavigateToSettings = {},
+                onStartSplitFlow = { _, _ -> },
+                onStartMergeFlow = {},
+                onStartDefaultTracksFlow = {},
+                onNavigateToJobDetail = {},
+                onNavigateToSplitResult = {},
+                onNavigateToMergeResult = {}
+            )
+        }
+        composeTestRule.waitUntil(10_000) {
+            composeTestRule.onAllNodesWithText("Job 40").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        stored.value = listOf(job("The new job", 41L)) + before
+
+        composeTestRule.waitUntil(10_000) {
+            composeTestRule.onAllNodesWithText("The new job").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("The new job").assertIsDisplayed()
     }
 }
