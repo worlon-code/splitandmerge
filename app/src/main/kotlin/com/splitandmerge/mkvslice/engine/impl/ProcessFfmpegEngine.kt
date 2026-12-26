@@ -68,7 +68,7 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
 
     override suspend fun cancel(token: String) {
         if (token == "all") {
-            // Cancel every active session. Used by JobService.cancelCurrentJob().
+            // Cancel every active session. Used by JobService.cancelRunningJob().
             activeSessions.keys.toList().forEach { t ->
                 activeSessions.remove(t)?.let { sessionId ->
                     Timber.tag("ENGINE").d("cancel(all) sessionId=%d token=%s", sessionId, t)

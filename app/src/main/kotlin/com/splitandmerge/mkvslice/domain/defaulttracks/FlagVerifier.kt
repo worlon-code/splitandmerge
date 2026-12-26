@@ -35,7 +35,7 @@ class FlagVerifier {
         val subTracks = parsed.tracks.filter { it.trackType == 17 }
 
         val chosenAudio = audioTracks.find { it.trackNumber == spec.defaultAudioTrackNumber }
-        if (chosenAudio == null || chosenAudio.flagDefault != 1) {
+        if (audioTracks.isNotEmpty() && chosenAudio?.flagDefault != 1) {
             return false
         }
         for (track in audioTracks) {

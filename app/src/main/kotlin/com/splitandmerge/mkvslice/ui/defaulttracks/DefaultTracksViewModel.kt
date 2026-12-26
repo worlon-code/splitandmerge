@@ -76,7 +76,10 @@ data class FileRowState(
     val note: String? = null,
     val matchState: RowState? = null,
     val applyProgress: Int = 0
-)
+) {
+    /** The tracks of the file are known, so there is something to choose from. */
+    val canBeChanged: Boolean get() = isMkv && (chosenSpec ?: currentSpec) != null
+}
 
 data class TrackDraft(
     val audioChoice: AudioChoice,
@@ -382,9 +385,9 @@ class DefaultTracksViewModel @Inject constructor(
                             currentSpec = spec,
                             chosenSpec = finalSpec
                         )
-                    } ?: candidate.copy(status = "SKIPPED", reason = "read-failed")
+                    } ?: candidate.copy(isChecked = false, status = "SKIPPED", reason = "read-failed")
                 } catch (e: Exception) {
-                    candidate.copy(status = "SKIPPED", reason = "analyze-failed: ${e.message}")
+                    candidate.copy(isChecked = false, status = "SKIPPED", reason = "analyze-failed: ${e.message}")
                 }
             }
 
@@ -399,13 +402,13 @@ class DefaultTracksViewModel @Inject constructor(
 
     fun toggleCheck(uri: String) {
         _filesList.value = _filesList.value.map {
-            if (it.uri == uri && it.isMkv) it.copy(isChecked = !it.isChecked) else it
+            if (it.uri == uri && it.canBeChanged) it.copy(isChecked = !it.isChecked) else it
         }
     }
 
     fun selectAll() {
         _filesList.value = _filesList.value.map {
-            if (it.isMkv) it.copy(isChecked = true) else it
+            if (it.canBeChanged) it.copy(isChecked = true) else it
         }
     }
 
@@ -607,7 +610,7 @@ class DefaultTracksViewModel @Inject constructor(
     private var applying: CoroutineJob? = null
 
     fun applyChanges() {
-        val checkedRows = _filesList.value.filter { it.isChecked && it.isMkv }
+        val checkedRows = _filesList.value.filter { it.isChecked && it.canBeChanged }
         // A second press can come before the screen has changed
         if (checkedRows.isEmpty() || applying?.isActive == true) return
 
@@ -629,7 +632,7 @@ class DefaultTracksViewModel @Inject constructor(
             )
             // Pre-write DefaultTrackFileResultEntity entries as source of truth
             val results = checkedRows.mapIndexed { index, row ->
-                val spec = row.chosenSpec ?: row.currentSpec ?: EditSpec(0, null, false)
+                val spec = checkNotNull(row.chosenSpec ?: row.currentSpec)
                 DefaultTrackFileResultEntity(
                     id = UUID.randomUUID().toString(),
                     jobId = jobId,
