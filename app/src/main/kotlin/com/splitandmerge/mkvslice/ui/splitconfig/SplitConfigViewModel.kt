@@ -20,6 +20,7 @@ import com.splitandmerge.mkvslice.domain.storage.SafeName
 import com.splitandmerge.mkvslice.domain.tracks.TrackChoice
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
+import com.splitandmerge.mkvslice.domain.transport.TransportSplitter
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.ui.components.SLIDER_PARTS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -383,6 +384,7 @@ class SplitConfigViewModel @Inject constructor(
         if (currentState.outputFolder.isEmpty() || currentState.baseName.isBlank()) return false
         if (currentState.nothingLeft) return false
         if (currentState.isByteSplit) {
+            if (currentState.predictedPartCount > TransportSplitter.MAX_PARTS) return false
             if (currentState.mode == SplitMode.SIZE_CAP_ONLY) {
                 return isByteSizeCapValid()
             }
