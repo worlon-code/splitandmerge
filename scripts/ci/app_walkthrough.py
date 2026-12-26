@@ -791,6 +791,25 @@ def failed_job_and_retry():
     crashed("failed_job")
 
 
+@step
+def split_a_long_name():
+    """A title that uses all of the 255 bytes a file name can have. Telugu takes three for a letter."""
+    title = "దేవర " * 20
+    while len((title + ".mkv").encode()) > 255:
+        title = title[:-1]
+    title = title.strip()
+    new_copy(f"'{title}.mkv'")
+    start()
+    before = set(files_on_device(OUT))
+    queue_split(f"{title}.mkv")
+    end = wait_job(["Completed Successfully", "Failed", "Error"], 90)
+    screen("64_long_name")
+    parts = [p for p in set(files_on_device(OUT)) - before if p.endswith(".mkv")]
+    check("long name: the split makes its parts", end == "Completed Successfully" and len(parts) > 1, f"{end} {len(parts)}")
+    check("long name: the parts keep the title", bool(parts) and all("దేవర" in p for p in parts), str(parts)[:300])
+    crashed("long_name")
+
+
 def queue_split(name):
     """Starts a split from the library and leaves the app on the job's page. The app stays open, so
     the jobs before this one go on."""
