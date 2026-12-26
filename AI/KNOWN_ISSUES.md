@@ -81,6 +81,7 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-065 | MINOR | FIXED, not released | The track editor of Set Default Tracks did not show the titles of tracks, so a film and its commentary in the same language looked the same. |
 | K-066 | MINOR | FIXED, not released | Set Default Tracks could not change the subtitles of a video without sound, kept a file ticked that it could not read, and named the first subtitle as the default where there was none. |
 | K-067 | MODERATE | FIXED, not released | The slider for the number of parts could not be set to 7, 12, 19, 22, 25, 33, 36, 39, 42, 45 or 48. It showed, and made, one part less. |
+| K-068 | MINOR | FIXED, not released | For a video smaller than the size limit, the split screen said "This will split the video into 1 parts" and did not say that nothing is split. Enter in a name box added an empty line. A number of parts typed for a byte-exact split, such as 500 or none, stayed when the byte-exact switch was turned off, where the slider goes from 2 to 50. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

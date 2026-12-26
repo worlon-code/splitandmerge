@@ -42,6 +42,7 @@ import com.splitandmerge.mkvslice.ui.components.rememberFolderName
 import com.splitandmerge.mkvslice.util.format.formatSizeGb
 import com.splitandmerge.mkvslice.util.format.sizeInputText
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
+import com.splitandmerge.mkvslice.ui.splitconfig.filesText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -144,7 +145,7 @@ fun SplitConfirmScreen(
                         }
 
                         DetailRow(label = "Estimated Part Size", value = formatSizeGb(state.predictedPartSizeGb))
-                        DetailRow(label = "Estimated Outputs", value = "${state.predictedPartCount} files")
+                        DetailRow(label = "Estimated Outputs", value = filesText(state.predictedPartCount))
                     }
                 }
 
