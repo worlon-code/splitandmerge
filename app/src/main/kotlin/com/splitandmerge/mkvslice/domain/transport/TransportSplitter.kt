@@ -10,8 +10,10 @@ import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
 import com.splitandmerge.mkvslice.domain.storage.PartName
+import com.splitandmerge.mkvslice.engine.EngineError
 import com.splitandmerge.mkvslice.platform.io.FileSystem
 import com.splitandmerge.mkvslice.util.format.formatFileSize
+import com.splitandmerge.mkvslice.util.log.jobErrorMessage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,7 +57,9 @@ class TransportSplitter @Inject constructor(
                 pfd.statSize
             } ?: throw IOException("Cannot resolve source size")
         } catch (e: Exception) {
-            jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
+            Timber.e(e, "Can't open the video")
+            val error = EngineError.InputUnreadable(job.sourceUri, "not found")
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(error, "Split failed")))
             return@withContext
         }
 
@@ -156,7 +160,7 @@ class TransportSplitter @Inject constructor(
         } else {
             DocumentFile.fromTreeUri(context, outDirUri)
         } ?: run {
-            jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Output folder not reachable"))
             return@withContext
         }
 
@@ -363,7 +367,7 @@ class TransportSplitter @Inject constructor(
             }
             // A job the user cancelled stays cancelled instead of turning into a failure
             if (jobDao.getById(jobId)?.status != JobStatus.CANCELLED) {
-                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = e.message))
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(e, "Split failed")))
             }
             if (subfolder !== outDir && subfolder.listFiles().isEmpty()) subfolder.delete()
         }

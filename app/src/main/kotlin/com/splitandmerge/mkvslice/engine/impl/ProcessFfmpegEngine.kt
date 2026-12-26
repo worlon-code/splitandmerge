@@ -5,6 +5,7 @@ import com.splitandmerge.mkvslice.engine.EngineEvent
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import com.splitandmerge.mkvslice.engine.ProgressParser
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -39,13 +40,13 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
                 val exit = session.returnCode?.value ?: -1
                 Timber.tag("ENGINE").d("done token=%s exit=%d", token, exit)
                 activeSessions.remove(token)
-                trySend(EngineEvent.Completed(exit))
+                // Waits for a place in the queue. If this one got lost, a failed run would pass for a good one
+                trySendBlocking(EngineEvent.Completed(exit))
                 close()
             },
             /* logCallback */ { log ->
                 val line = log.message?.trimEnd() ?: return@executeWithArgumentsAsync
                 Timber.tag("ENGINE").v("stderr %s", line)
-                trySend(EngineEvent.Stderr(line))
                 ProgressParser.parseLine(line)?.let { progress ->
                     trySend(progress)
                 }
