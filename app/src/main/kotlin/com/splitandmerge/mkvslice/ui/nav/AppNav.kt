@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -69,54 +72,56 @@ fun AppNav(
         navController = navController,
         startDestination = startDestination
     ) {
-        composable(Routes.ONBOARDING) {
+        composable(Routes.ONBOARDING) { entry ->
+            val nav = ScreenNav(navController, entry)
             OnboardingScreen(
                 onFinished = {
                     onOnboardingFinished()
-                    navController.navigate(Routes.LIBRARY) {
+                    nav.navigate(Routes.LIBRARY) {
                         popUpTo(Routes.ONBOARDING) { inclusive = true }
                     }
                 }
             )
         }
 
-        composable(Routes.LIBRARY) {
+        composable(Routes.LIBRARY) { entry ->
+            val nav = ScreenNav(navController, entry)
             val libraryViewModel: LibraryViewModel = hiltViewModel()
             if (isTablet) {
                 LibraryScreenTablet(
                     viewModel = libraryViewModel,
-                    onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
-                    onStartSplitFlow = { uri, filename -> navController.navigate(Routes.fileDetails(uri, filename)) },
-                    onStartMergeFlow = { navController.navigate(Routes.mergeOrder()) },
-                    onStartDefaultTracksFlow = { navController.navigate(Routes.DEFAULT_TRACKS_FLOW) },
+                    onNavigateToSettings = { nav.navigate(Routes.SETTINGS) },
+                    onStartSplitFlow = { uri, filename -> nav.navigate(Routes.fileDetails(uri, filename)) },
+                    onStartMergeFlow = { nav.navigate(Routes.mergeOrder()) },
+                    onStartDefaultTracksFlow = { nav.navigate(Routes.DEFAULT_TRACKS_FLOW) },
                     onNavigateToJobDetail = { jobId ->
-                        navController.navigate(Routes.jobProgress(jobId))
+                        nav.navigate(Routes.jobProgress(jobId))
                     },
                     onNavigateToSplitResult = { jobId ->
-                        navController.navigate(Routes.splitResult(jobId))
+                        nav.navigate(Routes.splitResult(jobId))
                     },
                     onNavigateToMergeResult = { jobId ->
-                        navController.navigate(Routes.mergeResult(jobId))
+                        nav.navigate(Routes.mergeResult(jobId))
                     },
-                    onStartSplitManyFlow = { uris -> navController.navigate(Routes.splitMany(uris)) }
+                    onStartSplitManyFlow = { uris -> nav.navigate(Routes.splitMany(uris)) }
                 )
             } else {
                 LibraryScreen(
                     viewModel = libraryViewModel,
-                    onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
-                    onStartSplitFlow = { uri, filename -> navController.navigate(Routes.fileDetails(uri, filename)) },
-                    onStartMergeFlow = { navController.navigate(Routes.mergeOrder()) },
-                    onStartDefaultTracksFlow = { navController.navigate(Routes.DEFAULT_TRACKS_FLOW) },
+                    onNavigateToSettings = { nav.navigate(Routes.SETTINGS) },
+                    onStartSplitFlow = { uri, filename -> nav.navigate(Routes.fileDetails(uri, filename)) },
+                    onStartMergeFlow = { nav.navigate(Routes.mergeOrder()) },
+                    onStartDefaultTracksFlow = { nav.navigate(Routes.DEFAULT_TRACKS_FLOW) },
                     onNavigateToJobDetail = { jobId ->
-                        navController.navigate(Routes.jobProgress(jobId))
+                        nav.navigate(Routes.jobProgress(jobId))
                     },
                     onNavigateToSplitResult = { jobId ->
-                        navController.navigate(Routes.splitResult(jobId))
+                        nav.navigate(Routes.splitResult(jobId))
                     },
                     onNavigateToMergeResult = { jobId ->
-                        navController.navigate(Routes.mergeResult(jobId))
+                        nav.navigate(Routes.mergeResult(jobId))
                     },
-                    onStartSplitManyFlow = { uris -> navController.navigate(Routes.splitMany(uris)) }
+                    onStartSplitManyFlow = { uris -> nav.navigate(Routes.splitMany(uris)) }
                 )
             }
         }
@@ -127,9 +132,10 @@ fun AppNav(
                 navArgument("uri") { type = NavType.StringType },
                 navArgument("filename") { type = NavType.StringType }
             )
-        ) { backStackEntry ->
-            val uri = backStackEntry.arguments?.getString("uri") ?: ""
-            val filename = backStackEntry.arguments?.getString("filename") ?: ""
+        ) { entry ->
+            val nav = ScreenNav(navController, entry)
+            val uri = entry.arguments?.getString("uri") ?: ""
+            val filename = entry.arguments?.getString("filename") ?: ""
             val fileDetailsViewModel: FileDetailsViewModel = hiltViewModel()
             
             androidx.compose.runtime.LaunchedEffect(uri) {
@@ -140,11 +146,11 @@ fun AppNav(
 
             FileDetailsScreen(
                 viewModel = fileDetailsViewModel,
-                onBack = { navController.popBackStack() },
+                onBack = { nav.popBackStack() },
                 onContinue = { 
                     val size = fileDetailsViewModel.fileDetails.value?.sizeBytes ?: 0L
                     val dur = fileDetailsViewModel.fileDetails.value?.durationSec ?: 0.0
-                    navController.navigate(Routes.splitConfig(uri, filename, size, dur)) 
+                    nav.navigate(Routes.splitConfig(uri, filename, size, dur)) 
                 }
             )
         }
@@ -157,19 +163,20 @@ fun AppNav(
                 navArgument("sizeBytes") { type = NavType.StringType },
                 navArgument("durationSec") { type = NavType.StringType }
             )
-        ) {
+        ) { entry ->
+            val nav = ScreenNav(navController, entry)
             val splitConfigViewModel: SplitConfigViewModel = hiltViewModel()
             if (isTablet) {
                 SplitConfigScreenTablet(
                     viewModel = splitConfigViewModel,
-                    onBack = { navController.popBackStack() },
-                    onConfirm = { navController.navigate(Routes.SPLIT_CONFIRM) }
+                    onBack = { nav.popBackStack() },
+                    onConfirm = { nav.navigate(Routes.SPLIT_CONFIRM) }
                 )
             } else {
                 SplitConfigScreen(
                     viewModel = splitConfigViewModel,
-                    onBack = { navController.popBackStack() },
-                    onConfirm = { navController.navigate(Routes.SPLIT_CONFIRM) }
+                    onBack = { nav.popBackStack() },
+                    onConfirm = { nav.navigate(Routes.SPLIT_CONFIRM) }
                 )
             }
         }
@@ -177,16 +184,18 @@ fun AppNav(
         composable(
             route = Routes.SPLIT_MANY,
             arguments = listOf(navArgument("uris") { type = NavType.StringType })
-        ) {
+        ) { entry ->
+            val nav = ScreenNav(navController, entry)
             SplitManyScreen(
                 viewModel = hiltViewModel(),
-                onBack = { navController.popBackStack() },
+                onBack = { nav.popBackStack() },
                 // The library shows the queue
-                onStarted = { navController.popBackStack(Routes.LIBRARY, inclusive = false) }
+                onStarted = { nav.popBackStack(Routes.LIBRARY, inclusive = false) }
             )
         }
 
-        composable(Routes.SPLIT_CONFIRM) {
+        composable(Routes.SPLIT_CONFIRM) { entry ->
+            val nav = ScreenNav(navController, entry)
             // Sharing ViewModel to show preview details in confirmation
             val parentEntry = navController.previousBackStackEntry
             val splitConfigViewModel: SplitConfigViewModel = if (parentEntry != null) {
@@ -197,9 +206,9 @@ fun AppNav(
             
             SplitConfirmScreen(
                 viewModel = splitConfigViewModel,
-                onBack = { navController.popBackStack() },
+                onBack = { nav.popBackStack() },
                 onConfirm = { generatedJobId ->
-                    navController.navigate(Routes.jobProgress(generatedJobId)) {
+                    nav.navigate(Routes.jobProgress(generatedJobId)) {
                         popUpTo(Routes.LIBRARY) { inclusive = false }
                     }
                 }
@@ -209,37 +218,39 @@ fun AppNav(
         composable(
             route = Routes.JOB_PROGRESS,
             arguments = listOf(navArgument("jobId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val jobId = backStackEntry.arguments?.getString("jobId") ?: "1"
+        ) { entry ->
+            val nav = ScreenNav(navController, entry)
+            val jobId = entry.arguments?.getString("jobId") ?: "1"
             val progressViewModel: JobProgressViewModel = hiltViewModel()
             JobProgressScreen(
                 viewModel = progressViewModel,
                 jobId = jobId,
                 onNavigateToResult = { id ->
                     when (progressViewModel.state.value.jobType) {
-                        JobType.MERGE -> navController.navigate(Routes.mergeResult(id)) {
+                        JobType.MERGE -> nav.navigate(Routes.mergeResult(id)) {
                             popUpTo(Routes.LIBRARY) { inclusive = false }
                         }
                         // It changes files in place, so there is no result page to show
-                        JobType.SET_DEFAULT_TRACKS -> navController.popBackStack(Routes.LIBRARY, false)
-                        else -> navController.navigate(Routes.splitResult(id)) {
+                        JobType.SET_DEFAULT_TRACKS -> nav.popBackStack(Routes.LIBRARY, false)
+                        else -> nav.navigate(Routes.splitResult(id)) {
                             popUpTo(Routes.LIBRARY) { inclusive = false }
                         }
                     }
                 },
-                onCancelOrBack = { navController.popBackStack(Routes.LIBRARY, false) }
+                onCancelOrBack = { nav.popBackStack(Routes.LIBRARY, false) }
             )
         }
 
         composable(
             route = Routes.SPLIT_RESULT,
             arguments = listOf(navArgument("jobId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val jobId = backStackEntry.arguments?.getString("jobId") ?: "1"
+        ) { entry ->
+            val nav = ScreenNav(navController, entry)
+            val jobId = entry.arguments?.getString("jobId") ?: "1"
             SplitResultScreen(
                 jobId = jobId,
-                onMergePartsShortcut = { navController.navigate(Routes.mergeOrder(fromJob = jobId)) },
-                onNavigateHome = { navController.popBackStack(Routes.LIBRARY, false) }
+                onMergePartsShortcut = { nav.navigate(Routes.mergeOrder(fromJob = jobId)) },
+                onNavigateHome = { nav.popBackStack(Routes.LIBRARY, false) }
             )
         }
 
@@ -252,20 +263,22 @@ fun AppNav(
                     defaultValue = null
                 }
             )
-        ) {
+        ) { entry ->
+            val nav = ScreenNav(navController, entry)
             val mergeOrderViewModel: com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderViewModel = hiltViewModel()
             com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderScreen(
                 viewModel = mergeOrderViewModel,
-                onBack = { navController.popBackStack() },
-                onContinue = { navController.navigate(Routes.mergeConfig(mergeOrderViewModel.getPartsUris())) }
+                onBack = { nav.popBackStack() },
+                onContinue = { nav.navigate(Routes.mergeConfig(mergeOrderViewModel.getPartsUris())) }
             )
         }
 
         composable(
             route = Routes.MERGE_CONFIG,
             arguments = listOf(navArgument("uris") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val uris = backStackEntry.arguments?.getString("uris") ?: ""
+        ) { entry ->
+            val nav = ScreenNav(navController, entry)
+            val uris = entry.arguments?.getString("uris") ?: ""
             val mergeConfigViewModel: com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigViewModel = hiltViewModel()
             
             androidx.compose.runtime.LaunchedEffect(uris) {
@@ -274,9 +287,9 @@ fun AppNav(
             
             com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigScreen(
                 viewModel = mergeConfigViewModel,
-                onBack = { navController.popBackStack() },
+                onBack = { nav.popBackStack() },
                 onConfirm = { jobId ->
-                    navController.navigate(Routes.jobProgress(jobId)) {
+                    nav.navigate(Routes.jobProgress(jobId)) {
                         popUpTo(Routes.LIBRARY) { inclusive = false }
                     }
                 }
@@ -286,77 +299,106 @@ fun AppNav(
         composable(
             route = Routes.MERGE_RESULT,
             arguments = listOf(navArgument("jobId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val jobId = backStackEntry.arguments?.getString("jobId") ?: "1"
+        ) { entry ->
+            val nav = ScreenNav(navController, entry)
+            val jobId = entry.arguments?.getString("jobId") ?: "1"
             val mergeResultViewModel: MergeResultViewModel = hiltViewModel()
             MergeResultScreen(
                 viewModel = mergeResultViewModel,
-                onNavigateHome = { navController.popBackStack(Routes.LIBRARY, false) }
+                onNavigateHome = { nav.popBackStack(Routes.LIBRARY, false) }
             )
         }
 
-        composable(Routes.SETTINGS) {
+        composable(Routes.SETTINGS) { entry ->
+            val nav = ScreenNav(navController, entry)
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             SettingsScreen(
                 viewModel = settingsViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToCleanupPatterns = { navController.navigate(Routes.CLEANUP_PATTERNS) },
-                onNavigateToOssNotices = { navController.navigate(Routes.OSS_NOTICES) },
-                onNavigateToLogs = { navController.navigate(Routes.LOGS) },
-                onNavigateToRenameVideos = { navController.navigate(Routes.RENAME_VIDEOS) },
-                onNavigateToHelp = { navController.navigate(Routes.HELP) }
+                onBack = { nav.popBackStack() },
+                onNavigateToCleanupPatterns = { nav.navigate(Routes.CLEANUP_PATTERNS) },
+                onNavigateToOssNotices = { nav.navigate(Routes.OSS_NOTICES) },
+                onNavigateToLogs = { nav.navigate(Routes.LOGS) },
+                onNavigateToRenameVideos = { nav.navigate(Routes.RENAME_VIDEOS) },
+                onNavigateToHelp = { nav.navigate(Routes.HELP) }
             )
         }
 
-        composable(Routes.HELP) {
+        composable(Routes.HELP) { entry ->
+            val nav = ScreenNav(navController, entry)
             HelpScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { nav.popBackStack() }
             )
         }
 
-        composable(Routes.RENAME_VIDEOS) {
+        composable(Routes.RENAME_VIDEOS) { entry ->
+            val nav = ScreenNav(navController, entry)
             val renameViewModel: RenameVideosViewModel = hiltViewModel()
             RenameVideosScreen(
                 viewModel = renameViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { nav.popBackStack() }
             )
         }
 
-        composable(Routes.LOGS) {
+        composable(Routes.LOGS) { entry ->
+            val nav = ScreenNav(navController, entry)
             val logsViewModel: LogViewerViewModel = hiltViewModel()
             LogViewerScreen(
                 viewModel = logsViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { nav.popBackStack() }
             )
         }
 
-        composable(Routes.CLEANUP_PATTERNS) {
+        composable(Routes.CLEANUP_PATTERNS) { entry ->
+            val nav = ScreenNav(navController, entry)
             val cleanupViewModel: CleanupPatternsViewModel = hiltViewModel()
             if (isTablet) {
                 CleanupPatternsScreenTablet(
                     viewModel = cleanupViewModel,
-                    onBack = { navController.popBackStack() }
+                    onBack = { nav.popBackStack() }
                 )
             } else {
                 CleanupPatternsScreen(
                     viewModel = cleanupViewModel,
-                    onBack = { navController.popBackStack() }
+                    onBack = { nav.popBackStack() }
                 )
             }
         }
 
-        composable(Routes.OSS_NOTICES) {
+        composable(Routes.OSS_NOTICES) { entry ->
+            val nav = ScreenNav(navController, entry)
             OssNoticesScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { nav.popBackStack() }
             )
         }
 
-        composable(Routes.DEFAULT_TRACKS_FLOW) {
+        composable(Routes.DEFAULT_TRACKS_FLOW) { entry ->
+            val nav = ScreenNav(navController, entry)
             val defaultTracksViewModel: com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksViewModel = hiltViewModel()
             com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksFlowScreen(
                 viewModel = defaultTracksViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { nav.popBackStack() }
             )
         }
+    }
+}
+
+/**
+ * Moves on from one screen, for as long as that screen is the one in front. While a screen closes it can
+ * still be pressed: a second press on its back arrow would close the screen behind it too, down to an
+ * empty window, and a second press on a button would open the next screen twice.
+ */
+internal class ScreenNav(private val controller: NavController, private val entry: NavBackStackEntry) {
+    private val isInFront get() = controller.currentBackStackEntry?.id == entry.id
+
+    fun navigate(route: String, builder: NavOptionsBuilder.() -> Unit = {}) {
+        if (isInFront) controller.navigate(route, builder)
+    }
+
+    fun popBackStack() {
+        if (isInFront) controller.popBackStack()
+    }
+
+    fun popBackStack(route: String, inclusive: Boolean) {
+        if (isInFront) controller.popBackStack(route, inclusive)
     }
 }
