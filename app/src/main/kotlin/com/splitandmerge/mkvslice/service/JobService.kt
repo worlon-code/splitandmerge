@@ -29,6 +29,7 @@ import com.splitandmerge.mkvslice.domain.defaulttracks.defaultTracksJobStatus
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
+import com.splitandmerge.mkvslice.data.db.entity.failedIfNotEnded
 import com.splitandmerge.mkvslice.data.db.entity.stoppedByTimeLimit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -148,7 +149,8 @@ class JobService : Service() {
                 updateNotification(processingText, 0)
 
                 // Store per-job coroutine handle so cancelCurrentJob() can join it (A3).
-                currentJobCoroutine = serviceScope.launch {
+                var error: Exception? = null
+                val running = serviceScope.launch {
                     try {
                         if (nextJob.type == com.splitandmerge.mkvslice.domain.model.JobType.SPLIT) {
                             splitter.runSplit(nextJob.id)
@@ -159,11 +161,18 @@ class JobService : Service() {
                         }
                     } catch (e: Exception) {
                         Timber.e(e, "Job failed")
+                        error = e
                     }
                 }
+                currentJobCoroutine = running
 
-                currentJobCoroutine?.join()
+                running.join()
                 if (timeLimitReached) break
+                // Whoever cancels a job writes its end
+                if (!running.isCancelled) {
+                    jobDao.getById(nextJob.id)?.failedIfNotEnded(error, System.currentTimeMillis())
+                        ?.let { jobDao.upsert(it) }
+                }
                 currentJobId = null
                 currentJobType = null
                 currentJobCoroutine = null

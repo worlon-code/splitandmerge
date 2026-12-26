@@ -37,4 +37,24 @@ class JobEntityTest {
         assertTrue(stopped.errorMessage!!.contains("6 hours"))
         assertNull(stopped.etaSeconds)
     }
+
+    @Test
+    fun `a job whose work is over never stays running or waiting`() {
+        val error = IllegalStateException("no list of parts")
+        val waiting = failed.copy(status = JobStatus.QUEUED, errorMessage = null)
+        val running = waiting.copy(status = JobStatus.RUNNING)
+
+        // Without an end, the service would take the same job from the queue for ever
+        assertEquals(JobStatus.FAILED, waiting.failedIfNotEnded(error, now = 50L)?.status)
+        assertEquals("no list of parts", waiting.failedIfNotEnded(error, now = 50L)?.errorMessage)
+        assertEquals("The job stopped unexpectedly", running.failedIfNotEnded(null, now = 50L)?.errorMessage)
+    }
+
+    @Test
+    fun `a job that has an end, or was put in the queue again, is left alone`() {
+        val ended = listOf(JobStatus.DONE, JobStatus.FAILED, JobStatus.CANCELLED).map { failed.copy(status = it) }
+
+        ended.forEach { assertNull(it.failedIfNotEnded(IllegalStateException("late"), now = 50L)) }
+        assertNull(failed.copy(status = JobStatus.QUEUED).failedIfNotEnded(null, now = 50L))
+    }
 }
