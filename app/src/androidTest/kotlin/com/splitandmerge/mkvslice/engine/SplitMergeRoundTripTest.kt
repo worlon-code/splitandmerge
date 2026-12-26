@@ -90,7 +90,9 @@ class SplitMergeRoundTripTest {
 
         val tracks = ffprobeEngine.probe(merged.path).streams
         assertEquals(listOf("hevc", "aac", "subrip"), tracks.map { it.codecName })
-        assertPacketsKept(source, merged)
+        // MP4 fills the time between two texts with empty ones, which an MKV file doesn't need
+        assertPacketsKept(source, merged, tracks = 2)
+        assertEquals("subtitle texts", 2, packetCounts(merged)[2])
     }
 
     private suspend fun checkRoundTrip(source: File) {
@@ -116,12 +118,18 @@ class SplitMergeRoundTripTest {
         assertPacketsKept(source, merged)
     }
 
-    /** Every packet has to be there. The keyframe at each cut is in both parts, so in the video twice. */
-    private fun assertPacketsKept(source: File, merged: File) {
-        val before = packetCounts(source)
-        val after = packetCounts(merged)
+    /**
+     * Every packet has to be there. The keyframe at each cut can be in both parts, and is then in the
+     * video twice; that depends on the order the source stores its pictures in.
+     */
+    private fun assertPacketsKept(source: File, merged: File, tracks: Int = Int.MAX_VALUE) {
+        val before = packetCounts(source).take(tracks)
+        val after = packetCounts(merged).take(tracks)
         assertEquals("number of tracks", before.size, after.size)
-        assertEquals("video packets", before[0] + PARTS - 1, after[0])
+        assertTrue(
+            "video packets: ${after[0]}, and ${before[0]} in the source",
+            after[0] in before[0]..before[0] + PARTS - 1
+        )
         assertEquals("packets of the other tracks", before.drop(1), after.drop(1))
     }
 

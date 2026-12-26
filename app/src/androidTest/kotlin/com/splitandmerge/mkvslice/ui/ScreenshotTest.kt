@@ -205,6 +205,7 @@ class ScreenshotTest {
         val vm = mockk<RenameVideosViewModel>(relaxed = true)
         every { vm.uiState } returns MutableStateFlow(uiState)
         every { vm.filesList } returns MutableStateFlow(filesList)
+        every { vm.scanNotice } returns MutableStateFlow(null)
         every { vm.perRowAutoSuffix } returns MutableStateFlow(perRowAutoSuffix)
         every { vm.cleanupPatterns } returns flowOf(cleanupPatterns)
         every { vm.selectedPatternIds } returns MutableStateFlow(selectedPatternIds)

@@ -80,32 +80,41 @@ stderr. A `StubFfmpegEngine` exists for the JVM unit tests.
 
 ## 3. Split — exact FFmpeg command
 
+Built by `SplitCommand.build`. One run per part:
+
 ```bash
 ffmpeg -hide_banner -y \
-  -ss <part_start_seconds>           \   # fast input seek (BEFORE -i)
-  -i <inputUri or path or pipe:>     \
-  -to <part_end_seconds>             \   # absolute end time, used with -copyts
-  -map 0                             \   # all video / audio / subtitle streams
-  -map 0:t?                          \   # all attached fonts (optional)
-  -c copy                            \   # NO re-encoding, ever
-  -avoid_negative_ts make_zero       \   # part PTS starts at 0 (subs included)
-  -copyts                            \   # preserve original ts pre-rewrite
-  -map_metadata 0                    \
-  -map_chapters 0                    \
-  -f matroska                        \   # always MKV when subs need it
+  -seek_timestamp 1                  \   # -ss is a time as stored in the file
+  -ss <keyframe where the part starts> \
+  -i <inputUri or path>              \
+  -t <length of the part>            \   # left out for the last part
+  -map 0 -map -0:d?                  \   # every track but data tracks
+  -map -0:<cover>                    \   # covers are attached as files instead
+  -c copy                            \   # video and audio are never re-encoded
+  -c:s:<n> srt                       \   # only for MP4 text subtitles (mov_text)
+  -copypriorss 0                     \   # parts after the first: nothing before the cut
+  -bsf:s:<n> noise=drop=<filter>     \   # converted subtitles from before the cut, which -copypriorss misses
+  -bsf:v noise=drop=<filter>         \   # pictures that belong to the parts next to this one
+  -avoid_negative_ts make_zero       \
+  -map_metadata 0 -map_chapters 0    \
+  -metadata MKVSLICE_PART_SECONDS=<exact length> \
+  -f matroska \
   <outputDir>/<base>.partNNN.mkv
 ```
 
 Notes:
-- `-ss` BEFORE `-i` = fast seek; FFmpeg lands on the keyframe at-or-before
-  the value. We always pass an exact keyframe.
-- We use **`-to`**, not `-t`, with `-copyts`, so logic is "from this PTS to
-  that PTS" rather than "for this duration".
-- `-c copy` is the only flag that matters for losslessness. Never replace.
-- `-f matroska` is enforced when the input is `.mp4` / `.avi` / `.mov` /
-  `.ts` AND has bitmap subtitles (PGS / VobSub). Otherwise we keep input's
-  container.
-- Subtitle timestamp shift is automatic via `-avoid_negative_ts make_zero`.
+- `-ss` before `-i` = fast seek. We pass a keyframe's time less 5 microseconds, and the same goes for
+  the end. ffprobe rounds times to a millionth of a second, while MP4 and TS store finer ones. If the
+  rounded time falls after its keyframe, `-copypriorss 0` drops everything up to the next one: about
+  a second of picture in the test video (`SplitMergeRoundTripTest`, `SplitCommandTest`).
+- The time window is a length (`-t`), not an end time, and starts exactly where the last part ended.
+- A video is stored in decoding order, so pictures near a keyframe can belong to the other side of the
+  cut. The `noise=drop` filter removes whole packets there and changes nothing in the ones it keeps.
+- The next part's keyframe is kept in both parts, because the last pictures of an HEVC part can need
+  it. A merge puts both copies at the same time.
+- `MKVSLICE_PART_SECONDS` lets a merge start the next part at its exact place (O3 in the
+  [app check](APP_CHECK_2026-12-26.md)).
+- Subtitles that MKV can't hold and that aren't text stop the job with an explanation.
   See [SUBTITLES.md](SUBTITLES.md).
 
 ## 4. Merge — exact FFmpeg command & Disk Optimization
@@ -119,22 +128,26 @@ To bypass JNI crash/segmentation faults (K-013) that occur when FFmpeg's backgro
 5. **Move:** Copy the output file from cache to the final SAF destination directory if output staging was used.
 6. **Cleanup:** Always delete any remaining staged files and temporary output file in a `finally` block.
 
-The FFmpeg command runs using the `file` protocol:
+The FFmpeg command is built by `MergePlan.command` and runs using the `file` protocol:
 
 ```bash
 ffmpeg -hide_banner -y \
-  -f concat -safe 0                  \   # demuxer mode
-  -i concat.txt                      \   # absolute local file paths inside
-  -map 0 -c copy                     \
-  -avoid_negative_ts make_zero       \
-  -f matroska                        \
+  -f concat -safe 0 -i concat.txt    \   # the parts
+  -f ffmetadata -i metadata.txt      \   # title, tags and the chapters of all parts
+  -map 0:<n> …                       \   # every video, audio and subtitle track
+  -map_metadata 1 -map_chapters 1    \
+  -c copy                            \
+  -disposition:<n> <flags of part 1> \   # FFmpeg would pick the default tracks itself
+  -attach <font or cover> …          \   # taken from part 1
   <cache>/merge_tmp.mkv
 ```
 
-`concat.txt` content (lines, one per part):
+`concat.txt` content (one block per part). Real paths are quoted. `duration` is how long after this
+part the next one starts, and is left out where that isn't known:
 ```
-file /data/user/0/com.splitandmerge.mkvslice.debug/cache/staged_part_0.mkv
-file /data/user/0/com.splitandmerge.mkvslice.debug/cache/staged_part_1.mkv
+file '/data/user/0/com.splitandmerge.mkvslice.debug/cache/staged_part_0.mkv'
+duration 20.020000
+file '/data/user/0/com.splitandmerge.mkvslice.debug/cache/staged_part_1.mkv'
 …
 ```
 

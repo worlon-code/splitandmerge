@@ -26,13 +26,15 @@ object SubtitleTracks {
         )
     }
 
+    fun isConverted(stream: StreamInfo): Boolean = stream.codecName == MP4_TEXT
+
     /**
      * Turns MP4 subtitles into SubRip. [streams] are the output's tracks in order. Nothing else is
      * converted, and these come after "-c copy".
      */
     fun conversionArguments(streams: List<StreamInfo>): List<String> = buildList {
         streams.filter { it.codecType == "subtitle" }.forEachIndexed { i, stream ->
-            if (stream.codecName == MP4_TEXT) {
+            if (isConverted(stream)) {
                 add("-c:s:$i"); add("subrip")
             }
         }

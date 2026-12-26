@@ -19,9 +19,9 @@ class SplitCommandTest {
             listOf(
                 "-hide_banner", "-y",
                 "-seek_timestamp", "1",
-                "-ss", "10.0",
+                "-ss", "9.999995",
                 "-i", "in.mkv",
-                "-t", "15.5",
+                "-t", "15.500000",
                 "-map", "0", "-map", "-0:d?",
                 "-c", "copy",
                 "-copypriorss", "0",
@@ -35,6 +35,15 @@ class SplitCommandTest {
             ),
             middle
         )
+    }
+
+    @Test
+    fun `a cut never falls after its own keyframe, whose time was rounded`() {
+        // The keyframe is stored at 3.1332075, and reported as 3.133208
+        val part = SplitCommand.build("in.mp4", "out.mkv", startSec = 3.133208, endSec = 6.33308, isLastPart = false)
+        assertTrue(part.after("-ss").toDouble() < 3.1332075)
+        val first = SplitCommand.build("in.mp4", "out.mkv", startSec = 0.0, endSec = 3.133208, isLastPart = false)
+        assertEquals("the first part ends where the next one starts", part.after("-ss"), first.after("-t"))
     }
 
     @Test
@@ -78,6 +87,20 @@ class SplitCommandTest {
         assertEquals("subrip", cmd.after("-c:s:1"))
         assertEquals("copy", cmd.after("-c"))
         assertFalse("-c:s:0" in cmd)
+    }
+
+    @Test
+    fun `a converted subtitle from before the cut stays out of the next part`() {
+        val streams = listOf(
+            StreamInfo(0, "video", "h264"),
+            StreamInfo(1, "subtitle", "subrip"),
+            StreamInfo(2, "subtitle", "mov_text")
+        )
+        val next = SplitCommand.build("in.mp4", "out.mkv", 10.0, 20.0, isLastPart = false, streams = streams)
+        assertEquals("noise=drop=lt(pts*tb\\,-0.001)", next.after("-bsf:s:1"))
+        assertFalse("-bsf:s:0" in next)
+        val first = SplitCommand.build("in.mp4", "out.mkv", 0.0, 10.0, isLastPart = false, streams = streams)
+        assertFalse(first.any { it.startsWith("-bsf:s") })
     }
 
     @Test

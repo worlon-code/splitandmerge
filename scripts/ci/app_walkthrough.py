@@ -519,6 +519,14 @@ def split_structural():
             check("split result: Share opens something", "Split Result" not in t, "")
             if "Split Result" not in t:
                 back()
+        try:
+            tap("Merge these parts back", 5, scrolls=2)
+            time.sleep(6)
+            t = screen("10_split_6_merge_back", scrolls=1)
+            listed = {x for x in t if re.search(r"part\d+", x)}
+            check("split result: Merge these parts back lists the parts", len(listed) > 1, str(sorted(listed))[:200])
+        except LookupError as e:
+            check("split result: Merge these parts back lists the parts", False, str(e)[:200])
     src = probe(f"{WORK}/src.mkv")
     parts = [d for p, d in pull_all("split") if ".mkv" in p]
     got = [probe(p) for p in sorted(parts)]
