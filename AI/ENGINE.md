@@ -185,6 +185,10 @@ line and keeps them for its last ten sessions, so a video of a few hours used up
 (K-054). `FfprobePipe` gives ffprobe a named pipe in the cache folder as its output file and reads it
 while ffprobe works. That needs no free space either.
 
+Every ffprobe run gets a thread of its own. FFmpegKit remembers the name after `-o` for as long as the
+thread lives, so on its shared threads the next run with `-o` stopped with an error, and a plain
+`probe()` had no output (`LongVideoTest.manyVideosCanBeReadOneAfterAnother`).
+
 ## 6. Cut planner
 
 `domain/splitter/CutPlanner.kt` (pure Kotlin, JVM-only, fully unit-tested):

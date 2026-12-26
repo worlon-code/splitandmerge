@@ -31,7 +31,10 @@ internal object FfprobePipe {
         onBytes: (bytes: ByteArray, count: Int) -> Unit,
         write: suspend (path: String) -> T
     ): T = coroutineScope {
-        val pipe = File(context.cacheDir, "ffprobe-${UUID.randomUUID()}.pipe")
+        // In a folder of its own: a run that is stopped before it opened the pipe would make an
+        // ordinary file with that name, and without the folder it can't
+        val dir = File(context.cacheDir, "ffprobe-${UUID.randomUUID()}").apply { mkdirs() }
+        val pipe = File(dir, "out.pipe")
         Os.mkfifo(pipe.path, OWNER_ONLY)
         try {
             // Without O_NONBLOCK this would wait until ffprobe opens the other end
@@ -51,7 +54,7 @@ internal object FfprobePipe {
                 Os.close(end)
             }
         } finally {
-            pipe.delete()
+            dir.deleteRecursively()
         }
     }
 
