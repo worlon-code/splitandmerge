@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -46,12 +45,16 @@ class LeftOverSettingTest {
         // FFmpegKit has 10 threads. This many runs reach every one of them
         repeat(RUNS) { runEngine(listOf("-y", "-copyts", "-i", source.path, "-c", "copy", "-f", "matroska", "${dir.path}/k.mkv")) }
 
-        // What the library does by itself. When this fails, it was mended and withoutLeftOvers can go
-        val byItself = File(dir, "by-itself.mkv")
-        val done = CountDownLatch(1)
-        FFmpegKit.executeWithArgumentsAsync(part(byItself).toTypedArray()) { done.countDown() }
-        assertTrue(done.await(30, TimeUnit.SECONDS))
-        assertFalse("FFmpegKit now resets -copyts by itself", PartCheck.hasContent(byItself))
+        // What the library does by itself, on one of its threads or another. When no part is empty any more, it was
+        // mended and withoutLeftOvers can go
+        val empty = (1..RUNS).any { i ->
+            val byItself = File(dir, "by-itself$i.mkv")
+            val done = CountDownLatch(1)
+            FFmpegKit.executeWithArgumentsAsync(part(byItself).toTypedArray()) { done.countDown() }
+            assertTrue(done.await(30, TimeUnit.SECONDS))
+            !PartCheck.hasContent(byItself)
+        }
+        assertTrue("FFmpegKit now resets -copyts by itself", empty)
 
         repeat(RUNS) { i ->
             val file = File(dir, "part$i.mkv")

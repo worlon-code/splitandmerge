@@ -96,6 +96,21 @@ class SplitMergeRoundTripTest {
     }
 
     @Test
+    fun anHdr10VideoKeepsItsColours() = runTest(timeout = TIMEOUT) {
+        checkPicture("fixture_hdr10.mkv", "Main 10", "yuv420p10le", "bt2020", "smpte2084", "bt2020nc", "max_content=1000", "max_luminance=1000.0")
+    }
+
+    @Test
+    fun aDolbyVisionVideoIsStillOne() = runTest(timeout = TIMEOUT) {
+        checkPicture("fixture_dolby_vision.mp4", "Main 10", "yuv420p10le", "smpte2084", "dv_profile=8", "rpu_present_flag=1", "max_content=1000")
+    }
+
+    @Test
+    fun a3dVideoIsStillShownIn3d() = runTest(timeout = TIMEOUT) {
+        checkPicture("fixture_3d.mkv", "type=side by side")
+    }
+
+    @Test
     fun tracksThatWereLeftOutAreNotInTheParts() = runTest(timeout = TIMEOUT) {
         val source = createRichMkv()
         val merged = splitAndMerge(source, leftOutTracks = "1,4")
@@ -161,6 +176,52 @@ class SplitMergeRoundTripTest {
         assertEquals("length", before.format.durationSeconds, after.format.durationSeconds, 0.05)
         assertPacketsKept(source, merged)
     }
+
+    /** The parts and the merged video are marked as the source is, and hold the very same pictures. */
+    private suspend fun checkPicture(name: String, vararg marks: String) {
+        val source = asset(name)
+        val before = pictureMarks(source)
+        marks.forEach { mark -> assertTrue("$mark is in the source: $before", before.any { it == mark || it.endsWith("=$mark") }) }
+
+        val merged = splitAndMerge(source)
+        val parts = workingDir.walk().filter { it.name != merged.name && it.path != source.path && it.extension == "mkv" }.toList()
+        assertEquals("parts", PARTS, parts.size)
+        (parts + merged).forEach { assertEquals(it.name, before.joinToString("\n"), pictureMarks(it).joinToString("\n")) }
+
+        assertPacketsKept(source, merged)
+        // The keyframe at a cut can be there twice
+        assertEquals("shown pictures", shownPictures(source), shownPictures(merged).distinct())
+        // FFmpeg repeats the settings of H.264 at each keyframe when it joins files, so only HEVC is stored the same
+        if ("codec_name=hevc" in before) assertEquals("stored pictures", storedPictures(source), storedPictures(merged).distinct())
+    }
+
+    /** What the file says of its picture: the format, the colours and the extra data. */
+    private fun pictureMarks(file: File): List<String> = ffprobe(
+        "-v", "error", "-select_streams", "v", "-show_entries",
+        "stream=codec_name,profile,pix_fmt,width,height,color_range,color_space,color_transfer,color_primaries:stream_side_data",
+        "-of", "default=noprint_wrappers=1", file.path
+    ).map { line ->
+        // MP4 has 34000/50000 where MKV has 17/25
+        val (key, value) = line.split("=", limit = 2)
+        val fraction = Regex("(\\d+)/(\\d+)").matchEntire(value)?.destructured
+        fraction?.let { (a, b) -> "$key=${Math.round(a.toDouble() / b.toDouble() * 10_000) / 10_000.0}" } ?: line
+    }.sorted()
+
+    /** A checksum of each stored picture, with everything that is stored with it. */
+    private fun storedPictures(file: File): List<String> = ffprobe(
+        "-v", "error", "-select_streams", "v", "-show_entries", "packet=data_hash", "-show_data_hash", "MD5",
+        "-of", "csv=p=0", file.path
+    )
+
+    /** A checksum of each picture as a player shows it. */
+    private fun shownPictures(file: File): List<String> {
+        val list = File(workingDir, "pictures.txt")
+        ffmpeg("-y", "-i", file.path, "-map", "0:v", "-fps_mode", "passthrough", "-f", "framemd5", list.path)
+        return list.readLines().filter { !it.startsWith("#") }.map { it.substringAfterLast(",").trim() }
+    }
+
+    private fun ffprobe(vararg arguments: String): List<String> =
+        FFprobeKit.executeWithArguments(arguments).output.trim().lines().map { it.trim().trimEnd(',') }.filter { it.isNotEmpty() }
 
     /**
      * Every packet has to be there. The keyframe at each cut can be in both parts, and is then in the
