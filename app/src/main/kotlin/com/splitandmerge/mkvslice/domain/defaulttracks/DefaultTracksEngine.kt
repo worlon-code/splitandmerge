@@ -238,6 +238,9 @@ class DefaultTracksEngine @Inject constructor(
     }
 }
 
-/** A job that was to change files and changed none of them did not succeed. */
+/** A job succeeds when at least one file ends up as it was asked to be, also when it already was. */
 internal fun defaultTracksJobStatus(outcomes: List<String>): JobStatus =
-    if (outcomes.isEmpty() || "DONE" in outcomes) JobStatus.DONE else JobStatus.FAILED
+    if (outcomes.isEmpty() || outcomes.any { it in FILE_IS_RIGHT }) JobStatus.DONE else JobStatus.FAILED
+
+/** The outcomes of [DefaultTracksEngine.processFile] after which a file has the tracks it should have. */
+internal val FILE_IS_RIGHT = setOf("DONE", "UNCHANGED")
