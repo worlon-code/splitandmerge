@@ -21,7 +21,11 @@ data class StreamInfo(
     val endTime: Double? = null,
     /** Attached files only: their name and type, for example "font.ttf" and "font/ttf". */
     val attachmentName: String? = null,
-    val attachmentMimeType: String? = null
+    val attachmentMimeType: String? = null,
+    /** Pictures per second, for video tracks. Null if the file doesn't say. */
+    val frameRate: Double? = null,
+    /** How the pictures are stored, for example "yuv420p" or "yuv420p10le". */
+    val pixelFormat: String? = null
 ) {
     /** A cover picture. FFmpeg reports it as a video track, and it must not be handled as one. */
     val isCover: Boolean get() = codecType == "video" && disposition["attached_pic"] == 1

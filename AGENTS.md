@@ -18,7 +18,9 @@ Read this file fully before any change.
 - NEVER proceed past 10+ errors without ISSUES.md per Section 4.
 - NEVER request `MANAGE_EXTERNAL_STORAGE`. Use SAF only.
 - NEVER enable any GPL flag in FFmpeg builds. LGPL only.
-- NEVER re-encode video or audio. `-c copy` always.
+- NEVER re-encode video or audio. `-c copy` always. One exception, by the
+  owner's decision of 2026-12-26: the separate Smooth seeking section may
+  re-encode the picture (never the sound). No other feature may use it.
 - NEVER touch files under: `analysis/`, `Design/`, `STITCH-BRIEF.md`,
   `STITCH-PROMPT-ROUND2.md`, `ANSWERS.md`. They are read-only specs.
 - NEVER force-push, --no-verify, or rewrite published commits.

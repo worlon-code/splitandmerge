@@ -197,6 +197,12 @@ private fun parseClock(value: String): Double? {
     return h * 3600 + m * 60 + sec
 }
 
+/** "30000/1001", the way FFmpeg writes a frame rate. "0/0" means that it isn't known. */
+private fun parseRate(value: String?): Double? {
+    val (top, bottom) = value?.split("/")?.map { it.toDoubleOrNull() }?.takeIf { it.size == 2 } ?: return null
+    return if (top == null || bottom == null || top <= 0.0 || bottom <= 0.0) null else top / bottom
+}
+
 private fun parseStream(s: JsonObject): StreamInfo {
     val disposition = s["disposition"]?.jsonObject
             ?.entries
@@ -226,6 +232,9 @@ private fun parseStream(s: JsonObject): StreamInfo {
         startTime  = startTime,
         endTime    = endTime,
         attachmentName     = tag("filename"),
-        attachmentMimeType = tag("mimetype")
+        attachmentMimeType = tag("mimetype"),
+        frameRate  = parseRate(s["avg_frame_rate"]?.jsonPrimitive?.content)
+                ?: parseRate(s["r_frame_rate"]?.jsonPrimitive?.content),
+        pixelFormat = s["pix_fmt"]?.jsonPrimitive?.content
     )
 }

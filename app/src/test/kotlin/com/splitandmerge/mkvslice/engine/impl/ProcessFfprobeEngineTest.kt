@@ -68,6 +68,18 @@ class ProcessFfprobeEngineTest {
         assertEquals(1, result.streams[1].disposition["default"])
     }
 
+    @Test
+    fun frameRate_isReadAsANumber_andUnknownOnesAreLeftOut() {
+        fun rate(average: String, stored: String) = parseFfprobeJson(
+            cleanJson.replace("\"width\": 1920,", "\"width\": 1920, \"avg_frame_rate\": \"$average\", \"r_frame_rate\": \"$stored\", \"pix_fmt\": \"yuv420p10le\",")
+        ).streams[0]
+
+        assertEquals(23.976, rate("24000/1001", "24/1").frameRate!!, 0.001)
+        assertEquals(25.0, rate("0/0", "25/1").frameRate!!, 0.0)
+        assertEquals(null, rate("0/0", "0/0").frameRate)
+        assertEquals("yuv420p10le", rate("25/1", "25/1").pixelFormat)
+    }
+
     /**
      * The real crash shape: "{" then a newline then an E-AC3 DECODER log line, then the rest
      * of the JSON. indexOf('{')+substring alone would NOT fix this (the '{' is at offset 0);

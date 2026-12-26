@@ -6,6 +6,20 @@
             android:name=".HiltTestActivity"
             android:exported="false"
             android:theme="@style/Theme.VideoSplitter" />
+
+        <!-- The trial for AI/plans/2026-12-26-smooth-seeking.md, with an icon of its own -->
+        <activity
+            android:name=".smooth.SmoothTrialActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:label="Smooth trial"
+            android:taskAffinity="com.splitandmerge.mkvslice.smoothtrial"
+            android:theme="@style/Theme.VideoSplitter">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

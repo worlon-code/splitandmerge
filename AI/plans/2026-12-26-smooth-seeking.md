@@ -1,6 +1,6 @@
 # Smooth seeking: re-encode one video or a batch
 
-Status: WAITING FOR THE OWNER'S OK
+Status: STEP 1 APPROVED by the owner on 2026-12-26 ("Build the trial"). Steps 2 to 5 wait for its results.
 
 ## Problem
 
@@ -16,7 +16,7 @@ and only its video track, may be re-encoded.** Audio, subtitles, chapters and fo
 Split, merge, default tracks and rename keep the rule.
 
 The owner confirmed this scope on 2026-12-26: re-encoding is a separate new section of the app, and
-the features that exist today don't re-encode. The steps below still wait for the owner's OK.
+the features that exist today don't re-encode.
 
 The rule against GPL parts, such as x264, stays for everything.
 
@@ -78,6 +78,10 @@ needs a real phone, and is the first step below.
 
 1. A test build with only the command, tried on a Samsung lab phone: speed, size, quality, seeking.
    If the phone's encoder is not good enough, stop here and report.
+   *Built on 2026-12-26:* debug builds have a second icon, "Smooth trial". **Run the trial** makes its
+   own test videos on the phone (1080p for 60 seconds, then 4K), re-encodes them in several ways and
+   shows the speed, size, quality, tracks and jump times. **Try my video** does it with any video. The
+   results are also in `Android/data/com.splitandmerge.mkvslice/files/smooth-trial.txt`.
 2. The job, one video. 3. The batch. 4. The checks for unsupported videos. 5. Docs and help text.
 
 ## Tests added/updated

@@ -133,6 +133,7 @@ jobs:
             ./gradlew :app:connectedDebugAndroidTest --no-daemon --continue -PtestAbi=x86_64 -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > instrumented.log 2>&1; echo $? > instrumented.exit; tail -n 200 instrumented.log
             mkdir -p screenshots && adb pull /sdcard/Android/data/com.splitandmerge.mkvslice.debug/files/screenshots screenshots/ || true
             adb logcat -d > logcat.txt || true
+            echo "== smooth seeking"; grep -E " SMOOTH *:" logcat.txt || true
             echo "== crashes"; adb logcat -d -b crash | tail -n 80 || true
             echo "== test failures"; grep -E "TestRunner: |Caused by" logcat.txt | grep -vE "started:|finished:" | tail -n 60 || true
             exit $(cat instrumented.exit)
