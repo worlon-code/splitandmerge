@@ -122,7 +122,8 @@ class SplitMergeRoundTripTest {
         ffmpeg("-y", "-i", asset("fixture_upright.mp4").path, "-map", "0", "-c", "copy", "-f", "mpegts", source.path)
         val merged = splitAndMerge(source)
         assertPicturesInOrder(source, merged)
-        assertPacketsKept(source, merged)
+        // FFprobe lists the tracks of a TS file twice, once below its programme
+        assertPacketsKept(source, merged, tracks = 2)
     }
 
     @Test
