@@ -57,6 +57,7 @@
 - Every number of parts from 2 to 50 can be picked. The slider skipped 7, 12, 19 and eight more. (K-067)
 - The split screen says so when a video is smaller than the size limit and stays in one part, and Enter no longer adds a line to a name. (K-068)
 - A byte-exact split that fails or is cancelled removes only the parts it made itself, and more parts than the format allows can no longer be started. (K-069)
+- Cancelling a job no longer crashes the app when the video engine ends at the same moment. (K-070)
 - A job that was cut off when the app was closed now says so in plain words.
 
 ⚡ IMPROVEMENTS
