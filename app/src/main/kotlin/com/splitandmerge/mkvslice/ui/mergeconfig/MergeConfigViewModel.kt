@@ -15,6 +15,7 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.SafeName
 import com.splitandmerge.mkvslice.service.JobService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -152,7 +153,7 @@ class MergeConfigViewModel @Inject constructor(
                 progressPct = 0,
                 sourceUri = "content://mock", // Merge uses Parts table now
                 outputDirUri = currentState.outputFolder.ifEmpty { "content://unknown" },
-                outputBaseName = currentState.outputBaseName,
+                outputBaseName = SafeName.of(currentState.outputBaseName, "Merged_Output"),
                 outputContainer = ".mkv",
                 manifestPath = null // Stop abusing manifestPath, we use Parts table
             )
