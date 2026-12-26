@@ -27,21 +27,11 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 
 import android.content.Context
-import android.net.Uri
-import com.antonkarpenko.ffmpegkit.FFmpegKitConfig
 
 @Singleton
 class ProcessFfprobeEngine @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context
 ) : FfprobeEngine {
-
-    private fun resolveUri(uri: String): String {
-        return if (uri.startsWith("content://")) {
-            FFmpegKitConfig.getSafParameterForRead(context, Uri.parse(uri)) ?: uri
-        } else {
-            uri
-        }
-    }
 
     /**
      * Runs ffprobe and waits for it. Reading the keyframes of a large file takes minutes, so the
@@ -58,7 +48,7 @@ class ProcessFfprobeEngine @Inject constructor(
     }
 
     override suspend fun probe(uri: String): ProbeResult = withContext(Dispatchers.IO) {
-        val resolvedUri = resolveUri(uri)
+        val resolvedUri = FfmpegInput.pathOf(context, uri)
         // Read ffprobe's JSON straight from the session output. We deliberately do NOT use
         // "-o <file>": that needs free space in cacheDir, which can be exhausted after a large
         // split job, making the write silently fail and yield no JSON. parseFfprobeJson()
@@ -90,7 +80,7 @@ class ProcessFfprobeEngine @Inject constructor(
 
     override suspend fun keyframes(uri: String): List<Keyframe> =
             withContext(Dispatchers.IO) {
-        val resolvedUri = resolveUri(uri)
+        val resolvedUri = FfmpegInput.pathOf(context, uri)
         // Use -show_packets instead of -show_frames -skip_frame nokey.
         // -show_frames requires full frame decoding which hangs on large files (4.5GB+).
         // -show_packets reads packet headers only — instant even for 50GB files.

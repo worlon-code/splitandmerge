@@ -27,6 +27,7 @@ import com.splitandmerge.mkvslice.engine.EngineEvent
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.StreamInfo
+import com.splitandmerge.mkvslice.engine.impl.FfmpegInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collect
@@ -128,7 +129,7 @@ class Splitter @Inject constructor(
             jobProgressTracker.setPhaseHint(jobId, null)
 
             covers = ffmpegEngine.extractAttachedFiles(
-                source = resolveSource(job.sourceUri),
+                source = FfmpegInput.pathOf(context, job.sourceUri),
                 streams = probeResult.streams,
                 dir = context.cacheDir,
                 fonts = false // FFmpeg copies fonts by itself
@@ -278,7 +279,7 @@ class Splitter @Inject constructor(
         try {
             if (tempFile.exists()) tempFile.delete()
             val cmd = SplitCommand.build(
-                source = resolveSource(sourceUri),
+                source = FfmpegInput.pathOf(context, sourceUri),
                 output = tempFile.absolutePath,
                 startSec = startSec,
                 endSec = endSec,
@@ -394,14 +395,6 @@ class Splitter @Inject constructor(
     private fun removeUnfinishedFiles(folder: DocumentFile, saved: List<PartEntity>) {
         saved.filter { it.status != PartStatus.DONE }.forEach { folder.findFile(it.name)?.delete() }
     }
-
-    /** A path that FFmpeg can open. For a file behind a content address it works only once. */
-    private fun resolveSource(uri: String): String =
-        if (uri.startsWith("content://")) {
-            com.antonkarpenko.ffmpegkit.FFmpegKitConfig.getSafParameterForRead(context, Uri.parse(uri)) ?: uri
-        } else {
-            uri
-        }
 
     /** Each part is first written to the phone's own storage, then copied to the output folder. */
     private fun checkSpace(outputDirUri: String, totalBytes: Long, largestPartBytes: Long) {
