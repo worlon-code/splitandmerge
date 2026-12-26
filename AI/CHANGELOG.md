@@ -31,6 +31,8 @@
 - Moving or removing several parts quickly in the merge list keeps every change. (K-039)
 - An update that you cancel in Android's own dialog can be installed again without a new download. (K-040)
 - The update text no longer shows garbled symbols, and a cover picture is no longer taken for the video in File Details. (K-041)
+- Rename Videos: when two files would get the same name, unticking one lets the other be renamed. (K-042)
+- Set Default Tracks: "Apply to all similar" now tells every language apart, such as Telugu, Tamil and Malayalam, also when a file writes them with two letters. (K-043)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.

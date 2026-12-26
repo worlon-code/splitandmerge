@@ -17,7 +17,7 @@ object LanguageNormaliser {
         "ger" to "deu", "fre" to "fra", "chi" to "zho", "dut" to "nld", "cze" to "ces",
         "gre" to "ell", "ice" to "isl", "mac" to "mkd", "may" to "msa", "bur" to "mya",
         "per" to "fas", "rum" to "ron", "slo" to "slk", "tib" to "bod", "wel" to "cym",
-        "arm" to "hye", "baq" to "eus", "geo" to "kat", "alb" to "sqi"
+        "arm" to "hye", "baq" to "eus", "geo" to "kat", "alb" to "sqi", "mao" to "mri"
     )
 
     // Norwegian Bokmål/Nynorsk variants map to "nor" in v1
@@ -65,6 +65,12 @@ object LanguageNormaliser {
 
         if (primary.length == 3 && primary.all { it in 'a'..'z' }) {
             return Pair(primary, false)
+        }
+
+        // Every other two-letter code, such as "te" for Telugu
+        if (primary.length == 2) {
+            val code = runCatching { Locale(primary).isO3Language }.getOrNull()
+            if (code != null && code.length == 3) return Pair(code, false)
         }
 
         return Pair("und", false)

@@ -191,6 +191,22 @@ class DefaultTracksEngineTest {
         assertEquals(0, parsed.tracks[1].flagForced)
     }
 
+    @Test
+    fun theLanguageIsReadAsMatroskaSaysIt() {
+        fun languageOf(vararg elements: ByteArray): String {
+            val extra = elements.fold(ByteArray(0)) { all, one -> all + one }
+            val tracks = makeElement(0x1654AE6BL, makeTrackEntry(1, 2, 1, extra = extra))
+            return EbmlReader().parse(FakeFileDescriptor(makeValidMkv(tracksPayload = tracks))).tracks.single().language
+        }
+        val old = makeElement(0x22B59CL, "tel".toByteArray())
+        val new = makeElement(0x22B59DL, "te-IN".toByteArray())
+        assertEquals("tel", languageOf(old))
+        assertEquals("te-IN", languageOf(old, new))
+        assertEquals("the newer one counts, whichever comes first", "te-IN", languageOf(new, old))
+        assertEquals("tel", languageOf(old, makeElement(0x22B59DL, "und".toByteArray())))
+        assertEquals("a file that leaves it out means English", "eng", languageOf())
+    }
+
     @Test(expected = IOException::class)
     fun testEbmlReaderTruncatedHeaderFails() {
         val data = byteArrayOf(0x1A, 0x45, 0xDF.toByte()) // truncated EBML magic
