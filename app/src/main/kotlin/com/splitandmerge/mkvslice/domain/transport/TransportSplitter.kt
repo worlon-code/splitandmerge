@@ -9,6 +9,7 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.PartName
 import com.splitandmerge.mkvslice.platform.io.FileSystem
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -181,7 +182,7 @@ class TransportSplitter @Inject constructor(
                         throw IOException("Job cancelled")
                     }
 
-                    val partName = String.format("%s.part_%0${padWidth}d_%0${padWidth}d.mkv", job.outputBaseName, i, totalParts)
+                    val partName = PartName.ofBytePart(job.outputBaseName, i, totalParts, padWidth)
                     
                     // SAF atomicity: Write to a .tmp file then rename. D1: MIME = video/x-matroska
                     val tmpDocFile = subfolder.createFile("video/x-matroska", "$partName.tmp")
@@ -356,7 +357,7 @@ class TransportSplitter @Inject constructor(
             try { unfinishedPart?.delete() } catch (ignored: Exception) {}
             val actualTotal = totalParts
             for (i in 1..actualTotal) {
-                val partName = String.format("%s.part_%0${padWidth}d_%0${padWidth}d.mkv", job.outputBaseName, i, actualTotal)
+                val partName = PartName.ofBytePart(job.outputBaseName, i, actualTotal, padWidth)
                 subfolder.findFile("$partName.tmp")?.delete()
                 subfolder.findFile(partName)?.delete()
             }
