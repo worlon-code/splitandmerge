@@ -85,7 +85,7 @@ Built by `SplitCommand.build`. One run per part:
 ```bash
 ffmpeg -hide_banner -y \
   -seek_timestamp 1                  \   # -ss is a time as stored in the file
-  -ss <keyframe where the part starts> \
+  -ss <keyframe where the part starts> \ # left out for the first part
   -i <inputUri or path>              \
   -t <length of the part>            \   # left out for the last part
   -map 0 -map -0:d?                  \   # every track but data tracks
@@ -110,6 +110,9 @@ Notes:
 - The time window is a length (`-t`), not an end time, and starts exactly where the last part ended.
 - A video is stored in decoding order, so pictures near a keyframe can belong to the other side of the
   cut. The `noise=drop` filter removes whole packets there and changes nothing in the ones it keeps.
+  It works in thousandths of a second, the unit of Matroska. The filter's own `tb` is the unit of the
+  source in this FFmpeg build, and is wrong for MP4 and TS (K-081).
+- The first part has no `-ss`: sound in an MP4 can start a little before 0, and `-ss 0` skips it (K-080).
 - The next part's keyframe is kept in both parts, because the last pictures of an HEVC part can need
   it. A merge puts both copies at the same time.
 - `MKVSLICE_PART_SECONDS` lets a merge start the next part at its exact place (O3 in the

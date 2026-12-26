@@ -115,24 +115,14 @@ class SplitMergeRoundTripTest {
         checkPicture("fixture_upright.mp4", "displaymatrix: rotation of 90")
     }
 
-    /** A split leaves out pictures by their time, which FFmpeg gives as a number and a unit. */
+    /** A TS file counts time in another unit than MP4 and MKV, and doesn't start at 0. */
     @Test
-    fun theTimeOfAPictureIsInSecondsInAnyKindOfFile() = runTest(timeout = TIMEOUT) {
-        val report = listOf("fixture_upright.mp4", "fixture_dolby_vision.mp4", "fixture_3d.mkv").map { name ->
-            val source = asset(name)
-            fun kept(drop: String): Int {
-                val out = File(workingDir, "kept.mkv")
-                ffmpeg("-y", "-i", source.path, "-map", "0:v", "-c", "copy", "-bsf:v", "noise=drop=$drop", "-f", "matroska", out.path)
-                return packetCounts(out).firstOrNull() ?: 0
-            }
-            val units = listOf(1, 24, 48, 90, 600, 1000, 12288, 24000, 90000, 1000000)
-            Triple(
-                name, kept("gte(pts*tb\\,2.99)"),
-                "unit: " + units.map { it to kept("gt(tb*$it\\,0.999)*lt(tb*$it\\,1.001)") }.filter { it.second == 0 }.map { it.first } +
-                    ", numbers: " + units.map { it to kept("gte(pts\\,2.99*$it)") }.filter { it.second == 72 }.map { it.first }
-            )
-        }
-        assertTrue("$report", report.all { it.second == 72 })
+    fun aTsVideoHasEveryPictureOnceAndInOrder() = runTest(timeout = TIMEOUT) {
+        val source = File(workingDir, "film.ts")
+        ffmpeg("-y", "-i", asset("fixture_upright.mp4").path, "-map", "0", "-c", "copy", "-f", "mpegts", source.path)
+        val merged = splitAndMerge(source)
+        assertPicturesInOrder(source, merged)
+        assertPacketsKept(source, merged)
     }
 
     @Test
@@ -213,13 +203,17 @@ class SplitMergeRoundTripTest {
         assertEquals("parts", PARTS, parts.size)
         (parts + merged).forEach { assertEquals(it.name, before.joinToString("\n"), pictureMarks(it).joinToString("\n")) }
 
-        // The keyframe at a cut can be there twice
-        val shown = shownPictures(source)
-        val order = shownPictures(merged).map { shown.indexOf(it) }
-        assertEquals("shown pictures, all in all $order", shown.indices.toList(), order.distinct())
+        assertPicturesInOrder(source, merged)
         assertPacketsKept(source, merged)
         // FFmpeg repeats the settings of H.264 at each keyframe when it joins files, so only HEVC is stored the same
         if ("codec_name=hevc" in before) assertEquals("stored pictures", storedPictures(source), storedPictures(merged).distinct())
+    }
+
+    /** The keyframe at a cut can be there twice, one after the other. Nothing else can. */
+    private fun assertPicturesInOrder(source: File, merged: File) {
+        val shown = shownPictures(source)
+        val order = shownPictures(merged).map { shown.indexOf(it) }
+        assertEquals("shown pictures, all in all $order", shown.indices.toList(), order.filterIndexed { i, it -> i == 0 || order[i - 1] != it })
     }
 
     /** What the file says of its picture: the format, the colours and the extra data. */

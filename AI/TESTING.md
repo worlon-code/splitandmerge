@@ -51,7 +51,7 @@ The 80 % rule mirrors the org-wide rule in your default instructions.
 | H5 — All subtitle tracks preserved | `EngineSmokeTest#allSubStreamsPresentInPart1` |
 | H6 — Subtitle timing starts at 00:00 | `EngineSmokeTest#subTimestampShiftedToZero` |
 | H7 — Lossless merge | `MergerTest#concatProducesIdenticalElementaryStream` |
-| H8 — 4K / HDR preserved | `SplitMergeRoundTripTest#anHdr10VideoKeepsItsColours`, `#aDolbyVisionVideoIsStillOne`, `#a3dVideoIsStillShownIn3d`: 10-bit pictures, colour details and marks are the same in every part and in the merged video. The samples are made by `scripts/ci/make_colour_samples.py`. How a TV or phone shows a real film is a manual check |
+| H8 — 4K / HDR preserved | `SplitMergeRoundTripTest#anHdr10VideoKeepsItsColours`, `#aDolbyVisionVideoIsStillOne`, `#a3dVideoIsStillShownIn3d`, `#aVideoOfAPhoneHeldUprightIsStillUpright`, `#aTsVideoHasEveryPictureOnceAndInOrder`: 10-bit pictures, colour details and marks are the same in every part and in the merged video. The samples are made by `scripts/ci/make_colour_samples.py`. How a TV or phone shows a real film is a manual check |
 | H9 — Fully on-device | `ApiUsageTest#noUnexpectedHttpHosts` (network policy) |
 | H10 — Survives long jobs | Manual: 30-min split with screen off, see `KNOWN_ISSUES.md` |
 

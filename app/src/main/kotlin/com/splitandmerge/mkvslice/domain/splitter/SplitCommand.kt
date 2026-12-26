@@ -53,7 +53,7 @@ object SplitCommand {
             // That only covers copied tracks. A converted subtitle from before the cut is in the
             // last part already, and here its time would push the whole part back.
             kept.filter { it.codecType == "subtitle" }.forEachIndexed { i, stream ->
-                if (SubtitleTracks.isConverted(stream)) { add("-bsf:s:$i"); add("noise=drop=$EARLY") }
+                if (SubtitleTracks.isConverted(stream)) { add("-bsf:s:$i"); add("noise=drop=$EARLY_TEXT") }
             }
         }
         pictureFilter(startSec, endSec, isLastPart)?.let { add("-bsf:v"); add(it) }
@@ -87,13 +87,20 @@ object SplitCommand {
      * A merge puts both copies of it at the same time.
      */
     private fun pictureFilter(startSec: Double, endSec: Double, isLastPart: Boolean): String? {
-        val early = EARLY.takeIf { startSec > 0.0 }
-        val late = "gte(pts*tb\\,${seconds(endSec - startSec - 0.001)})*not(key)".takeIf { !isLastPart }
+        val early = "lt($PICTURE_TIME\\,-0.001)".takeIf { startSec > 0.0 }
+        val late = "gte($PICTURE_TIME\\,${seconds(endSec - startSec - 0.001)})*not(key)".takeIf { !isLastPart }
         return listOfNotNull(early, late).joinToString("+").ifEmpty { null }?.let { "noise=drop=$it" }
     }
 
-    /** True for what comes before the start of the part. */
-    private const val EARLY = "lt(pts*tb\\,-0.001)"
+    /**
+     * The time of a picture in seconds. FFmpeg hands the filter times in the unit of the file it
+     * writes, which is a thousandth of a second in Matroska, but its `tb` is the unit of the source.
+     * With `tb`, the filter let pictures through in every MP4 and TS file.
+     */
+    private const val PICTURE_TIME = "pts*0.001"
+
+    /** True for a text from before the start of the part, whatever unit its time is in. */
+    private const val EARLY_TEXT = "lt(pts\\,-1)"
 
     private const val ROUNDING_MARGIN_SEC = 0.000005
 
