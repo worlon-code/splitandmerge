@@ -687,6 +687,34 @@ class DefaultTracksEngineTest {
         assertEquals(1, fakeFileSystem.openCount)
     }
 
+    private fun afterChange(entries: ByteArray, spec: EditSpec): List<Pair<Int, Int>> {
+        fakeFileSystem.files["mkv_file"] = FakeFileDescriptor(makeValidMkv(tracksPayload = makeElement(0x1654AE6BL, entries)))
+        val res = DefaultTracksEngine(fakeFileSystem).processFile("mkv_file", spec, "job1", 0)
+        assertEquals(res.reason, "DONE", res.status)
+        return EbmlReader().parse(fakeFileSystem.openFileDescriptor("mkv_file", "r")!!).tracks.map { it.flagDefault to it.flagForced }
+    }
+
+    @Test
+    fun `a new default audio leaves the forced subtitles alone`() {
+        val entries = makeTrackEntry(1, 2, 1) + makeTrackEntry(2, 2, 0) + makeTrackEntry(3, 17, 0, 1) + makeTrackEntry(4, 17, 0, 0)
+        assertEquals(listOf(0 to 0, 1 to 0, 0 to 1, 0 to 0), afterChange(entries, EditSpec(2L, null, false)))
+    }
+
+    @Test
+    fun `a new default subtitle takes over only from the current one`() {
+        // 2 is the full subtitle in use, 3 the signs, 4 the new choice
+        val entries = makeTrackEntry(1, 2, 1) + makeTrackEntry(2, 17, 1, 1) + makeTrackEntry(3, 17, 0, 1) + makeTrackEntry(4, 17, 0, 0)
+        assertEquals(listOf(1 to 0, 0 to 0, 0 to 1, 1 to 0), afterChange(entries, EditSpec(1L, 4L, false)))
+        // "None" also ends the forced flag of the one that was in use
+        assertEquals(listOf(1 to 0, 0 to 0, 0 to 1, 0 to 0), afterChange(entries, EditSpec(1L, null, false)))
+    }
+
+    @Test
+    fun `the subtitles of a video without sound can be set`() {
+        val entries = makeTrackEntry(1, 1, 1) + makeTrackEntry(2, 17, 1, 0) + makeTrackEntry(3, 17, 0, 0)
+        assertEquals(listOf(1 to 0, 0 to 0, 1 to 1), afterChange(entries, EditSpec(0L, 3L, true)))
+    }
+
     @Test
     fun testEngineMultiDefaultClear() {
         // 2 audio tracks both have default=1 (invalid MKV state, but possible)
