@@ -57,4 +57,22 @@ class SmoothCommandTest {
         assertEquals("demux", build().after("-enc_time_base"))
         assertEquals("0", build().after("-bf"))
     }
+
+    @Test
+    fun inTwoStepsThePictureIsReplacedAndTheRestIsCopied() {
+        val streams = listOf(audio.copy(index = 0), video.copy(index = 1), text, cover)
+        val encode = SmoothCommand.encodePicture("in.mp4", "p.ts", streams, SmoothCodec.H264, 4_000_000)
+        assertEquals("0:1", encode.after("-map"))
+        assertEquals("h264_mediacodec", encode.after("-c:v"))
+        assertEquals("mpegts", encode.after("-f"))
+
+        val join = SmoothCommand.join("p.ts", "in.mp4", "out.mkv", streams)
+        val maps = join.indices.filter { join[it] == "-map" }.map { join[it + 1] }
+        assertEquals(listOf("0:v:0", "1", "-1:d?", "-1:3", "-1:1"), maps)
+        assertEquals("1", join.after("-map_chapters"))
+        assertEquals("subrip", join.after("-c:s:0"))
+        assertFalse(join.contains("-c:v"))
+        // The picture's times are those of the source, in both steps
+        assertTrue(encode.contains("-copyts") && join.contains("-copyts"))
+    }
 }

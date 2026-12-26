@@ -94,8 +94,8 @@ class SmoothTrialActivity : ComponentActivity() {
         if (small) {
             run(makeSample(640, 360, 30, 20, 2).path, WAYS, player.holder.surface)
         } else {
-            run(makeSample(1920, 1080, 30, 60, 8).path, WAYS, player.holder.surface)
-            run(makeSample(3840, 2160, 24, 20, 30).path, listOf(BEST, BEST.copy(phoneDecoder = true)), player.holder.surface)
+            run(makeSample(1920, 1080, 30, 60, 8, SmoothCodec.H264.encoder).path, WAYS, player.holder.surface)
+            run(makeSample(3840, 2160, 24, 20, 30, SmoothCodec.H264.encoder).path, listOf(BEST, BEST.copy(phoneDecoder = true)), player.holder.surface)
         }
     }
 
@@ -134,7 +134,8 @@ class SmoothTrialActivity : ComponentActivity() {
             SmoothTrial.Way(SmoothCodec.H264, size = 1.5),
             BEST,
             BEST.copy(phoneDecoder = true),
-            BEST.copy(size = 0.7)
+            BEST.copy(size = 0.7),
+            BEST.copy(twoSteps = true)
         )
     }
 }

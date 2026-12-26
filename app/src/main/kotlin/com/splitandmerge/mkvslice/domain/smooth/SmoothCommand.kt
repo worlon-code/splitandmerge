@@ -32,30 +32,87 @@ object SmoothCommand {
         profile: String? = null,
         covers: List<AttachedFile> = emptyList()
     ): List<String> = buildList {
-        val video = streams.first { it.codecType == "video" && !it.isCover }
         add("-hide_banner"); add("-y")
         decoder?.let { add("-c:v:0"); add(it) }
         add("-i"); add(source)
-        add("-map"); add("0")
+        addAll(tracks(input = 0, streams))
+        addAll(picture(streams, codec, videoBitsPerSecond, profile))
+        addAll(ending(output, streams, covers, input = 0))
+    }
+
+    /**
+     * The same in two steps, for encoders that can't take [build]. An MKV file needs the encoder's
+     * settings before the first picture, and FFmpeg gets them by encoding a test picture first. Some
+     * encoders never answer after that. A transport stream doesn't ask for it, so the picture goes
+     * into one of those, and [join] puts it together with the rest.
+     */
+    fun encodePicture(
+        source: String,
+        output: String,
+        streams: List<StreamInfo>,
+        codec: SmoothCodec,
+        videoBitsPerSecond: Long,
+        decoder: String? = null,
+        profile: String? = null
+    ): List<String> = buildList {
+        add("-hide_banner"); add("-y")
+        decoder?.let { add("-c:v:0"); add(it) }
+        add("-copyts")
+        add("-i"); add(source)
+        add("-map"); add("0:${mainVideo(streams).index}")
+        addAll(picture(streams, codec, videoBitsPerSecond, profile))
+        add("-muxdelay"); add("0")
+        add("-muxpreload"); add("0")
+        add("-f"); add("mpegts")
+        add(output)
+    }
+
+    /** Puts the [picture] made by [encodePicture] in the place of the one in [source]. */
+    fun join(
+        picture: String, source: String, output: String, streams: List<StreamInfo>, covers: List<AttachedFile> = emptyList()
+    ): List<String> = buildList {
+        add("-hide_banner"); add("-y")
+        add("-copyts")
+        add("-i"); add(picture)
+        add("-i"); add(source)
+        add("-map"); add("0:v:0")
+        addAll(tracks(input = 1, streams))
+        add("-map"); add("-1:${mainVideo(streams).index}")
+        add("-map_metadata:s:v:0"); add("1:s:v:0")
+        addAll(ending(output, streams, covers, input = 1))
+    }
+
+    private fun mainVideo(streams: List<StreamInfo>) = streams.first { it.codecType == "video" && !it.isCover }
+
+    private fun tracks(input: Int, streams: List<StreamInfo>): List<String> = buildList {
+        add("-map"); add("$input")
         // Matroska can't hold data tracks, and a cover is attached as a file
-        add("-map"); add("-0:d?")
-        streams.filter { it.isCover }.forEach { add("-map"); add("-0:${it.index}") }
+        add("-map"); add("-$input:d?")
+        streams.filter { it.isCover }.forEach { add("-map"); add("-$input:${it.index}") }
         add("-c"); add("copy")
         addAll(SubtitleTracks.conversionArguments(streams))
+    }
 
+    private fun picture(
+        streams: List<StreamInfo>, codec: SmoothCodec, bitsPerSecond: Long, profile: String?
+    ): List<String> = buildList {
         add("-c:v"); add(codec.encoder)
         profile?.let { add("-profile:v"); add(it) }
-        add("-b:v"); add(videoBitsPerSecond.toString())
-        add("-g"); add((ceil(video.frameRate ?: DEFAULT_RATE).toInt() * KEYFRAME_SECONDS).toString())
+        add("-b:v"); add(bitsPerSecond.toString())
+        add("-g"); add((ceil(mainVideo(streams).frameRate ?: DEFAULT_RATE).toInt() * KEYFRAME_SECONDS).toString())
         // Android's encoder gives no decoding times for B-frames
         add("-bf"); add("0")
         add("-pix_fmt"); add("nv12")
         // Every picture keeps its own time, also in videos whose frame rate changes
         add("-fps_mode"); add("passthrough")
         add("-enc_time_base"); add("demux")
+    }
 
-        add("-map_metadata"); add("0")
-        add("-map_chapters"); add("0")
+    private fun ending(
+        output: String, streams: List<StreamInfo>, covers: List<AttachedFile>, input: Int
+    ): List<String> = buildList {
+        add("-map_metadata"); add("$input")
+        add("-map_chapters"); add("$input")
         addAll(AttachedFiles.attachArguments(covers, existing = streams.count { it.codecType == "attachment" }))
         add("-f"); add("matroska")
         add(output)

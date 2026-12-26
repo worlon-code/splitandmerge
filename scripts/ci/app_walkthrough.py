@@ -763,6 +763,28 @@ def failed_job_and_retry():
 
 
 @step
+def smooth_trial():
+    """Runs the smooth seeking trial, which only the test build of its own branch has."""
+    if "SmoothTrialActivity" not in shell(f"cmd package resolve-activity --components {PKG}/com.splitandmerge.mkvslice.smooth.SmoothTrialActivity"):
+        print("  not in this build")
+        return
+    adb("logcat", "-c")
+    shell(f"am start -n {PKG}/com.splitandmerge.mkvslice.smooth.SmoothTrialActivity --ez small true")
+    lines, t0 = [], time.time()
+    while time.time() - t0 < 900:
+        time.sleep(5)
+        lines = [l.split(": ", 1)[-1] for l in shell("logcat -d -v brief -s SMOOTH:I").splitlines() if "SMOOTH" in l]
+        if any(l.startswith(("FINISHED", "STOPPED")) for l in lines):
+            break
+    print("\n".join("  | " + l for l in lines))
+    shot("76_smooth_trial")
+    gaps = [float(m[1]) for l in lines if "real time" in l for m in [re.search(r"longest gap ([0-9.]+)", l)] if m]
+    check("smooth trial: finishes", any(l.startswith("FINISHED") for l in lines), f"{time.time() - t0:.0f}s")
+    check("smooth trial: a keyframe every second", bool(gaps) and max(gaps) <= 1.1, str(gaps))
+    crashed("smooth_trial")
+
+
+@step
 def tablet():
     global SIZE
     shell("wm size 1600x2560; wm density 320; settings put system user_rotation 0")

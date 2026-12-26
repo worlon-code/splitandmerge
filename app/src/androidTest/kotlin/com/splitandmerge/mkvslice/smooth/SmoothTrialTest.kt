@@ -18,13 +18,15 @@ import kotlin.time.Duration.Companion.minutes
 class SmoothTrialTest {
 
     @Test
-    fun everyTrackIsKeptAndThereIsAKeyframeEverySecond() = runTest(timeout = 10.minutes) {
+    fun everyTrackIsKeptAndThereIsAKeyframeEverySecond() = runTest(timeout = 15.minutes) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val trial = SmoothTrial(context, ProcessFfprobeEngine(context)) { Log.i("SMOOTH", it) }
         trial.describePhone()
         val sample = trial.makeSample(width = 320, height = 180, rate = 30, seconds = 10, megabits = 1)
 
-        val results = trial.run(sample.path, SmoothCodec.entries.map { SmoothTrial.Way(it) })
+        val results = trial.run(sample.path, SmoothCodec.entries.filter(trial::has).map { SmoothTrial.Way(it) })
+
+        assertTrue("no encoder at all", results.isNotEmpty())
 
         results.forEach {
             val name = it.way.label

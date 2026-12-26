@@ -18,14 +18,13 @@ import com.splitandmerge.mkvslice.domain.smooth.SmoothCodec
 import com.splitandmerge.mkvslice.domain.smooth.SmoothCommand
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.ProbeResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
-import kotlin.coroutines.resume
 import kotlin.math.ceil
 
 /**
@@ -42,9 +41,12 @@ class SmoothTrial(
         val codec: SmoothCodec,
         val size: Double = 1.0,
         val phoneDecoder: Boolean = false,
-        val profile: String? = null
+        val profile: String? = null,
+        /** The picture goes into a file of its own first. See [SmoothCommand.encodePicture]. */
+        val twoSteps: Boolean = false
     ) {
-        val label = codec.name + (profile?.let { " $it" } ?: "") + " x$size" + if (phoneDecoder) ", phone decoder" else ""
+        val label = codec.name + (profile?.let { " $it" } ?: "") + " x$size" +
+            (if (phoneDecoder) ", phone decoder" else "") + if (twoSteps) ", two steps" else ""
     }
 
     data class Outcome(
@@ -58,12 +60,18 @@ class SmoothTrial(
 
     private val dir = File(context.getExternalFilesDir(null), "smooth").apply { mkdirs() }
 
+    /** Whether the phone has an encoder for [codec]. */
+    fun has(codec: SmoothCodec): Boolean = encoders(codec).isNotEmpty()
+
+    private fun encoders(codec: SmoothCodec) = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+        .filter { it.isEncoder && codec.mimeType in it.supportedTypes }
+
     fun describePhone() {
         say("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
         SmoothCodec.entries.forEach { codec ->
-            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-                .filter { it.isEncoder && codec.mimeType in it.supportedTypes }
-                .forEach { say("  ${codec.name}: " + describe(it, codec.mimeType)) }
+            val found = encoders(codec)
+            if (found.isEmpty()) say("  ${codec.name}: no encoder")
+            found.forEach { say("  ${codec.name}: " + describe(it, codec.mimeType)) }
         }
     }
 
@@ -76,9 +84,10 @@ class SmoothTrial(
 
     /**
      * Makes a video that is hard to jump in: a keyframe only every 20 seconds, moving
-     * pictures with grain, two audio tracks and subtitles.
+     * pictures with grain, two audio tracks and subtitles. [encoder] makes the picture. The one that
+     * is built into FFmpeg works on every phone.
      */
-    suspend fun makeSample(width: Int, height: Int, rate: Int, seconds: Int, megabits: Int): File {
+    suspend fun makeSample(width: Int, height: Int, rate: Int, seconds: Int, megabits: Int, encoder: String = "mpeg4"): File {
         val words = File(dir, "words.srt").apply {
             writeText("1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:04,000 --> 00:00:05,000\nGoodbye\n")
         }
@@ -91,7 +100,8 @@ class SmoothTrial(
             "-f", "lavfi", "-i", "sine=frequency=880:duration=$seconds",
             "-i", words.path,
             "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s",
-            "-c:v", SmoothCodec.H264.encoder, "-b:v", "${megabits}M", "-g", "${rate * 20}", "-bf", "0", "-pix_fmt", "nv12",
+            "-c:v", encoder, "-b:v", "${megabits}M", "-g", "${rate * 20}", "-bf", "0",
+            "-pix_fmt", if (encoder == "mpeg4") "yuv420p" else "nv12",
             "-c:a", "aac", "-c:s", "subrip",
             "-metadata:s:a:0", "language=tel", "-metadata:s:a:1", "language=eng",
             file.path
@@ -113,7 +123,15 @@ class SmoothTrial(
                 "${number(length)} s, ${megabytes(before.format.sizeBytes)} MB, longest gap ${number(gap)} s"
         )
         say("  packets $packets" + jumps(source, length, surface))
-        return ways.map { way -> encode(source, before, bits, packets, way, surface) }
+        return ways.map { way ->
+            if (!has(way.codec)) {
+                say("${way.label}: skipped, no encoder")
+                return@map Outcome(way, error = "no encoder")
+            }
+            val outcome = encode(source, before, bits, packets, way, surface)
+            if (outcome.error == null || way.twoSteps) outcome
+            else encode(source, before, bits, packets, way.copy(twoSteps = true), surface)
+        }
     }
 
     private suspend fun encode(
@@ -122,13 +140,28 @@ class SmoothTrial(
         val length = before.format.durationSeconds
         val output = File(dir, "result.mkv").apply { delete() }
         val video = before.streams.first { it.codecType == "video" && !it.isCover }
-        val command = SmoothCommand.build(
-            source = readable(source), output = output.path, streams = before.streams, codec = way.codec,
-            videoBitsPerSecond = (bits * way.size).toLong(),
-            decoder = "${video.codecName}_mediacodec".takeIf { way.phoneDecoder }, profile = way.profile
-        )
+        val decoder = "${video.codecName}_mediacodec".takeIf { way.phoneDecoder }
+        val videoBits = (bits * way.size).toLong()
+        val picture = File(dir, "picture.ts").apply { delete() }
+        // An encoder that is not even at a tenth of real time after this has stopped working
+        val limit = 60 + length * 10
         val start = System.nanoTime()
-        val session = ffmpeg(*command.toTypedArray())
+        val session = if (way.twoSteps) {
+            val encoded = ffmpeg(
+                *SmoothCommand.encodePicture(
+                    readable(source), picture.path, before.streams, way.codec, videoBits, decoder, way.profile
+                ).toTypedArray(), limitSeconds = limit
+            )
+            if (!ReturnCode.isSuccess(encoded.returnCode)) encoded
+            else ffmpeg(*SmoothCommand.join(picture.path, readable(source), output.path, before.streams).toTypedArray())
+        } else {
+            ffmpeg(
+                *SmoothCommand.build(
+                    readable(source), output.path, before.streams, way.codec, videoBits, decoder, way.profile
+                ).toTypedArray(), limitSeconds = limit
+            )
+        }
+        picture.delete()
         val taken = seconds(start)
         if (!ReturnCode.isSuccess(session.returnCode)) {
             val why = reason(session)
@@ -215,9 +248,24 @@ class SmoothTrial(
     private fun readable(path: String): String =
         if (path.startsWith("content:")) FFmpegKitConfig.getSafParameterForRead(context, Uri.parse(path)) else path
 
-    private suspend fun ffmpeg(vararg arguments: String): FFmpegSession = suspendCancellableCoroutine { cont ->
-        val session = FFmpegKit.executeWithArgumentsAsync(arguments) { if (cont.isActive) cont.resume(it) }
-        cont.invokeOnCancellation { FFmpegKit.cancel(session.sessionId) }
+    /** A phone's encoder can stop answering. The session then has no return code. */
+    private suspend fun ffmpeg(vararg arguments: String, limitSeconds: Double = 600.0): FFmpegSession {
+        val done = CompletableDeferred<Unit>()
+        val session = FFmpegKit.executeWithArgumentsAsync(arguments) { done.complete(Unit) }
+        // Real time, also in a test that has a clock of its own
+        val inTime = withContext(Dispatchers.Default) {
+            try {
+                withTimeoutOrNull((limitSeconds * 1000).toLong()) { done.await() } != null
+            } catch (e: CancellationException) {
+                FFmpegKit.cancel(session.sessionId)
+                throw e
+            }
+        }
+        if (!inTime) {
+            say("  stuck: no result after ${number(limitSeconds)} s")
+            FFmpegKit.cancel(session.sessionId)
+        }
+        return session
     }
 
     private fun reason(session: FFmpegSession): String =
