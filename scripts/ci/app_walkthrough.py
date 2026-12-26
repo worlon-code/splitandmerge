@@ -615,8 +615,8 @@ def merge_structural():
     merge_job("20_merge", [os.path.basename(p) for p in parts], rel[:-1])
     # On a short screen the last button is below the edge
     global SIZE
-    shell("wm size 1080x1300")
-    SIZE = (1080, 1300)
+    shell("wm size 1080x900")
+    SIZE = (1080, 900)
     time.sleep(3)
     before_scroll = find("Back to Library")
     scroll()
@@ -861,27 +861,28 @@ def new_copy(name, folder=DEV):
     shell(f"cp {DEV}/defaults.mkv {folder}/{name}")
 
 
-def push_long_video():
-    """Five hours of tiny pictures. Reading its key pictures and splitting it both take a while."""
-    if f"{DEV}/long.mkv" in files_on_device(DEV):
+def push_long_video(name="long", hours=5, crf=23):
+    """Hours of tiny pictures. Reading its key pictures and splitting it both take a while."""
+    if f"{DEV}/{name}.mkv" in files_on_device(DEV):
         return
     t0 = time.time()
-    ten, src = os.path.join(WORK, "ten.mkv"), os.path.join(WORK, "long.mkv")
+    ten, src = os.path.join(WORK, f"ten_{name}.mkv"), os.path.join(WORK, f"{name}.mkv")
     ff("-f", "lavfi", "-i", "testsrc2=s=128x72:r=24:d=600", "-f", "lavfi", "-i", "sine=440:d=600",
-       "-c:v", "libx264", "-preset", "ultrafast", "-g", "48", "-c:a", "aac", "-b:a", "32k", ten)
-    ff("-stream_loop", "29", "-i", ten, "-map", "0", "-c", "copy", src)
-    print(adb("push", src, f"{DEV}/long.mkv", timeout=300).strip()[-100:])
-    print(f"  long video ready after {time.time() - t0:.0f}s,", shell("df -h /sdcard | tail -1").strip())
+       "-c:v", "libx264", "-preset", "ultrafast", "-crf", str(crf), "-g", "48", "-c:a", "aac", "-b:a", "32k", ten)
+    ff("-stream_loop", str(hours * 6 - 1), "-i", ten, "-map", "0", "-c", "copy", src)
+    print(adb("push", src, f"{DEV}/{name}.mkv", timeout=300).strip()[-100:])
+    print(f"  {name} video ready after {time.time() - t0:.0f}s, {os.path.getsize(src) >> 20} MB,",
+          shell("df -h /sdcard | tail -1").strip())
 
 
 @step
 def cancel_jobs():
     """Cancels a waiting job, a running one with another behind it, and one that is still being read."""
-    push_long_video()
+    push_long_video("endless", hours=20, crf=32)  # must outlast the picking of two more videos
     for name in ("waits.mkv", "follows.mkv"):
         new_copy(name)
     start()
-    queue_split("long.mkv")
+    queue_split("endless.mkv")
     wait("Cancel Job", 10)
     tap("Close")
     queue_split("waits.mkv")
@@ -893,17 +894,17 @@ def cancel_jobs():
     got = wait_status("waits", ("CANCELLED",), 15)
     screen("81_waiting_job_cancelled")
     check("cancel: a waiting job can be cancelled", got == "CANCELLED", str(got))
-    check("cancel: the job in front of it goes on", job_status("long") == "RUNNING", str(job_status("long")))
+    check("cancel: the job in front of it goes on", job_status("endless") == "RUNNING", str(job_status("endless")))
 
     queue_split("follows.mkv")
     wait("Cancel Job", 10)
     tap("Close")
-    tap("long", contains=True)
+    tap("endless", contains=True)
     wait("Cancel Job", 10)
     screen("82_running_job")
     tap("Cancel Job")
     wait("Recent Jobs", 15)
-    got = wait_status("long", ("CANCELLED",), 20)
+    got = wait_status("endless", ("CANCELLED",), 20)
     check("cancel: a running job can be cancelled", got == "CANCELLED", str(got))
     got = wait_status("follows", ("DONE", "FAILED", "CANCELLED"), 90)
     screen("83_job_after_a_cancelled_one")
@@ -915,9 +916,13 @@ def cancel_jobs():
         frames += probe(dst)[2]
     want = probe(f"{WORK}/src.mkv")[2]
     check("cancel: that job has all of its video", 0 <= frames - want <= 9, f"{frames} frames, source {want}")
-    check("cancel: nothing is left of the cancelled jobs", not parts_of("long") and not parts_of("waits"),
-          str(parts_of("long") + parts_of("waits")))
+    # Finished parts stay, for the user or for a later Resume. A half-written one must not
+    left = [int(x) for x in shell(f"find {OUT} -name 'endless.part*.mkv' -exec stat -c %s {{}} ';'").split()]
+    whole = os.path.getsize(f"{WORK}/endless.mkv") / 3 * .95
+    check("cancel: only finished parts are left of the cancelled jobs",
+          not parts_of("waits") and len(left) < 3 and all(x > whole for x in left), f"{left}, a part is about {whole / .95:.0f}")
     crashed("cancel_jobs")
+    shell(f"rm -f {DEV}/endless.mkv")
 
 
 @step
@@ -992,14 +997,14 @@ def background_time_limit():
     if int(shell("getprop ro.build.version.sdk").strip() or 0) < 35:
         print("  this Android has no such limit")
         return
-    push_long_video()
+    push_long_video("endless", hours=20, crf=32)  # must still be at work when the limit comes
     new_copy("later.mkv")
     shell(f"am force-stop {PKG}; rm -rf {OUT}/*")
     shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
     adb("logcat", "-c")
     try:
         start()
-        queue_split("long.mkv")
+        queue_split("endless.mkv")
         wait("Cancel Job", 10)
         tap("Close")
         queue_split("later.mkv")
@@ -1021,13 +1026,14 @@ def background_time_limit():
     got = wait_status("later", ("DONE", "FAILED"), 90)
     screen("86_after_the_time_limit")
     check("time limit: the waiting job runs once the app is open again", got == "DONE", str(got))
-    got = job_status("long")
+    got = job_status("endless")
     check("time limit: the stopped job is marked as failed", got == "FAILED", str(got))
-    tap("long", contains=True)
+    tap("endless", contains=True)
     time.sleep(1)
     t = screen("87_time_limit_message")
     check("time limit: the job says why it stopped", any("6 hours of background work" in x for x in t), str(t)[:300])
     crashed("background_time_limit")
+    shell(f"rm -f {DEV}/endless.mkv")
 
 
 @step

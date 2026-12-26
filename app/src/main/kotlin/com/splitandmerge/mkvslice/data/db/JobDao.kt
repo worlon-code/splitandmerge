@@ -105,7 +105,7 @@ interface JobDao {
      * Startup recovery: any job still RUNNING after a process kill is marked FAILED.
      * Safe to call on a clean install (no rows matched → no-op).
      */
-    @Query("UPDATE jobs SET status = 'FAILED', errorMessage = 'Process killed unexpectedly' WHERE status = 'RUNNING'")
+    @Query("UPDATE jobs SET status = 'FAILED', errorMessage = 'The app was closed before this job was done' WHERE status = 'RUNNING'")
     suspend fun recoverStuckJobs()
 
     /**
