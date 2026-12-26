@@ -272,6 +272,10 @@ Example in [TESTING-AGENT.md §2](../TESTING-AGENT.md).
 | S2 Library | `LibraryViewModel` | `JobsRepository`, `SettingsStore` |
 | S4 File Details | `FileDetailsViewModel` | `ProbeRepository` |
 | S5 Split Config | `SplitConfigViewModel` | `ProbeRepository`, `CutPlanner`, `CleanupEngine`, `SettingsStore` |
+| S5m Split Several | `SplitManyViewModel` | file probe, job store, settings |
+| S17 Smooth Seeking | `SmoothViewModel` | file probe, job store, settings |
+| Rename Videos | `RenameVideosViewModel` | `RenameRepository`, cleanup patterns |
+| Set Default Tracks | `DefaultTracksViewModel` | `DefaultTracksEngine` |
 | S6 Confirm | (no VM — derived from S5 state) | — |
 | S7 Progress | `JobProgressViewModel` | `JobsRepository` |
 | S8 Split Result | `SplitResultViewModel` | `JobsRepository` |

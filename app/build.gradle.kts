@@ -38,8 +38,8 @@ android {
         applicationId = "com.splitandmerge.mkvslice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.0.16"
+        versionCode = 18
+        versionName = "0.0.17"
 
         testInstrumentationRunner = "com.splitandmerge.mkvslice.HiltTestRunner"
         vectorDrawables {

@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+---
+
+## [0.0.17] — 2026-12-27
+
 🚀 NEW FEATURES
 - Smooth Seeking, a new section: it makes a copy of a video in which a player can jump anywhere at once. One video, several or a whole folder, in any format. Only the picture is encoded again. The sound, the subtitles and the original stay as they are.
 - A split that was cancelled, failed or stopped can be resumed. The finished parts are kept, and only the rest is made.
@@ -17,17 +21,17 @@
 - FFmpeg now comes with dav1d and the other libraries of the `ffmpeg-kit-video` package. All are under LGPL or freer licences, and are listed in the open source notices. The app is about 9 MB larger.
 
 🔧 BUG FIXES
-- Smooth Seeking can do AV1 videos, on every phone. Before, they failed with a message about the encoder. (K-083)
-- A split and merged video no longer shows one picture twice at each cut. (K-082)
-- A split and merged MP4 or TS video no longer shows a picture out of place at a cut. (K-081)
-- The first part of an MP4 keeps the very start of the sound. (K-080)
+- Important: Set Default Tracks in 0.0.16 could damage the original video, when several tracks had no stored flag. This is fixed. A job in which every file failed also no longer says Done.
+- Smooth Seeking can do AV1 videos, on every phone. Before, they failed with a message about the encoder.
+- A split and merged video no longer shows one picture twice at each cut.
+- A split and merged MP4 or TS video no longer shows a picture out of place at a cut.
+- The first part of an MP4 keeps the very start of the sound.
 - On a tablet, "Recent Jobs" and the Rename button no longer wrap into a narrow column, and the form for a new cleanup pattern has room when the tablet is on its side. (K-078, K-079)
-- A split stops with a message when a part comes out empty, instead of saying that it was successful. (K-074)
-- Set Default Tracks can change the parts and merged videos that this app makes, and other files written by FFmpeg. (K-026)
-- The details of a job open fully, so that Resume, Retry and Delete are not under the phone's navigation bar. (K-075)
-- The number of parts shown before a split uses the limit that the split uses, and says "about" where it is a guess. (K-076)
-- When no track could be changed, the job in the library says why. (K-077)
-- Set Default Tracks no longer damages videos in which several tracks have no stored flag, and a job in which every file failed no longer says Done.
+- A split stops with a message when a part comes out empty, instead of saying that it was successful.
+- Set Default Tracks can change the parts and merged videos that this app makes, and other files written by FFmpeg.
+- The details of a job open fully, so that Resume, Retry and Delete are not under the phone's navigation bar.
+- The number of parts shown before a split uses the limit that the split uses, and says "about" where it is a guess.
+- When no track could be changed, the job in the library says why.
 - Merging keeps every video, audio and subtitle track, chapters, fonts, covers, the title, and the default and forced tracks.
 - Parts start exactly where the last one ended, so a merged video has every picture once and the right length.
 - Byte-exact merge no longer deletes a file with the original's name, uses the name you typed, and keeps the file type.
@@ -39,44 +43,44 @@
 - Rename Videos: the list and buttons stay in view, a second folder is cleaned too, the screen no longer freezes, and Cancel works.
 - The estimated size and number of parts use the real size of the file and your size limit.
 - Size limits are kept in videos with calm and busy scenes, and limits above 9.5 GB work. (K-034, K-035)
-- Byte-exact parts stay within the size limit to the byte. (K-038)
-- The progress screen names the part that is being made and shows the real speed. (K-037)
-- The `.split.json` file is always inside the parts folder. (K-036)
-- Moving or removing several parts quickly in the merge list keeps every change. (K-039)
-- An update that you cancel in Android's own dialog can be installed again without a new download. (K-040)
-- The update text no longer shows garbled symbols, and a cover picture is no longer taken for the video in File Details. (K-041)
-- Rename Videos: when two files would get the same name, unticking one lets the other be renamed. (K-042)
-- Set Default Tracks: "Apply to all similar" now tells every language apart, such as Telugu, Tamil and Malayalam, also when a file writes them with two letters. (K-043)
-- Set Default Tracks: files that already have the right tracks no longer make the job fail. (K-044)
-- Set Default Tracks: Cancel really forgets your choices, and a file that a second "Apply to all similar" leaves out no longer keeps the track of the first one. (K-045)
-- Parts are numbered with the digits 0 to 9 in every phone language. (K-046)
-- Set Default Tracks also updates the checksum of the track list, where a video has one. (K-047)
-- What you typed stays when the phone is turned: the name of a merged video, a new name pattern and "Include subfolders". (K-048)
-- Two quick presses on a start button no longer do the work twice. (K-049)
-- The progress screen of a merge names the step that is really running. (K-050)
-- The Library no longer offers to roll back a change that is still being made, and says whether a rollback worked. (K-051)
-- Two quick presses on the back arrow no longer leave an empty window, and a button opens its screen once. (K-052)
-- A split whose video was moved or deleted says so at once. It could stay at "Analyzing" forever. (K-053)
-- Splitting a video of several hours, or several long videos in a row, no longer closes the app while it reads them. (K-054)
-- The app keeps its access to the output folder, however many files were picked. (K-055)
-- A split or merge that fails always says so, also when FFmpeg prints many messages at once. (K-056)
-- A job that stops unexpectedly ends as failed and says why, and the next job starts. (K-057)
-- Videos with very long names can be split, also names in Telugu or Hindi, where a letter takes three times the space. (K-058)
-- When the saved output folder is gone or full, the app says so before a split or merge starts. (K-059)
-- Title cleanup no longer cuts names like "Spider-Man" to "Spider". A cleanup rule that you changed yourself stays as it is. (K-060)
-- Cancelling a byte-exact split no longer leaves an empty folder behind. (K-061)
-- Tapping Cancel twice, or just as a job finishes, no longer cancels the next job or marks the finished one as cancelled. (K-062)
-- Set Default Tracks: the results name every file that was not changed and say why, first of all the ones that need a look. (K-063)
-- Set Default Tracks leaves the forced flag of subtitles alone that you did not choose. (K-064)
-- Set Default Tracks shows the titles of tracks, such as "Commentary". (K-065)
-- Set Default Tracks can change the subtitles of a video without sound, and leaves a file out that it can't read. (K-066)
-- Every number of parts from 2 to 50 can be picked. The slider skipped 7, 12, 19 and eight more. (K-067)
-- The split screen says so when a video is smaller than the size limit and stays in one part, and Enter no longer adds a line to a name. (K-068)
-- A byte-exact split that fails or is cancelled removes only the parts it made itself, and more parts than the format allows can no longer be started. (K-069)
-- Cancelling a job no longer crashes the app when the video engine ends at the same moment. (K-070)
-- On a tablet, a new job always shows on top of the list. (K-071)
-- A split starts even when its screen closes before the job is stored. (K-072)
-- With the phone held sideways, a running job can be cancelled, and the result screens show everything. (K-073)
+- Byte-exact parts stay within the size limit to the byte.
+- The progress screen names the part that is being made and shows the real speed.
+- The `.split.json` file is always inside the parts folder.
+- Moving or removing several parts quickly in the merge list keeps every change.
+- An update that you cancel in Android's own dialog can be installed again without a new download.
+- The update text no longer shows garbled symbols, and a cover picture is no longer taken for the video in File Details.
+- Rename Videos: when two files would get the same name, unticking one lets the other be renamed.
+- Set Default Tracks: "Apply to all similar" now tells every language apart, such as Telugu, Tamil and Malayalam, also when a file writes them with two letters.
+- Set Default Tracks: files that already have the right tracks no longer make the job fail.
+- Set Default Tracks: Cancel really forgets your choices, and a file that a second "Apply to all similar" leaves out no longer keeps the track of the first one.
+- Parts are numbered with the digits 0 to 9 in every phone language.
+- Set Default Tracks also updates the checksum of the track list, where a video has one.
+- What you typed stays when the phone is turned: the name of a merged video, a new name pattern and "Include subfolders".
+- Two quick presses on a start button no longer do the work twice.
+- The progress screen of a merge names the step that is really running.
+- The Library no longer offers to roll back a change that is still being made, and says whether a rollback worked.
+- Two quick presses on the back arrow no longer leave an empty window, and a button opens its screen once.
+- A split whose video was moved or deleted says so at once. It could stay at "Analyzing" forever.
+- Splitting a video of several hours, or several long videos in a row, no longer closes the app while it reads them.
+- The app keeps its access to the output folder, however many files were picked.
+- A split or merge that fails always says so, also when FFmpeg prints many messages at once.
+- A job that stops unexpectedly ends as failed and says why, and the next job starts.
+- Videos with very long names can be split, also names in Telugu or Hindi, where a letter takes three times the space.
+- When the saved output folder is gone or full, the app says so before a split or merge starts.
+- Title cleanup no longer cuts names like "Spider-Man" to "Spider". A cleanup rule that you changed yourself stays as it is.
+- Cancelling a byte-exact split no longer leaves an empty folder behind.
+- Tapping Cancel twice, or just as a job finishes, no longer cancels the next job or marks the finished one as cancelled.
+- Set Default Tracks: the results name every file that was not changed and say why, first of all the ones that need a look.
+- Set Default Tracks leaves the forced flag of subtitles alone that you did not choose.
+- Set Default Tracks shows the titles of tracks, such as "Commentary".
+- Set Default Tracks can change the subtitles of a video without sound, and leaves a file out that it can't read.
+- Every number of parts from 2 to 50 can be picked. The slider skipped 7, 12, 19 and eight more.
+- The split screen says so when a video is smaller than the size limit and stays in one part, and Enter no longer adds a line to a name.
+- A byte-exact split that fails or is cancelled removes only the parts it made itself, and more parts than the format allows can no longer be started.
+- Cancelling a job no longer crashes the app when the video engine ends at the same moment.
+- On a tablet, a new job always shows on top of the list.
+- A split starts even when its screen closes before the job is stored.
+- With the phone held sideways, a running job can be cancelled, and the result screens show everything.
 - A job that was cut off when the app was closed now says so in plain words.
 
 ⚡ IMPROVEMENTS
@@ -88,7 +92,9 @@
 - Plain words when a file can't be read.
 
 📋 KNOWN ISSUES
-- In a file written by FFmpeg, Set Default Tracks can only make a subtitle forced when the file has spare space (K-026).
+- In a file written by FFmpeg, Set Default Tracks can only make a subtitle forced when the file has spare space.
+- Smooth Seeking leaves out HDR and 10-bit videos.
+- On Android 15 and later, all background work together is limited to 6 hours a day. A split can be resumed after that; other jobs start again.
 
 ## [0.0.16] — 2026-06-29
 

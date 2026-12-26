@@ -20,7 +20,9 @@ flowchart TD
     S2 -->|nav: Queue| S14[S14 Jobs]
     S2 -->|nav: Settings| S15[S15 Settings]
 
-    S3 --> S4[S4 File Details]
+    S3 -->|one video| S4[S4 File Details]
+    S3 -->|several videos| S5m[S5m Split Several Videos]
+    S5m -->|one job per video| S2
     S4 --> S5[S5 Split Config]
     S5 --> D1{D1 Cleanup preview?}
     D1 -->|Edit title| S5

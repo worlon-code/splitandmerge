@@ -8,6 +8,12 @@ Format: `YYYY-MM-DD · phase · short title · ref(s)`.
 
 ---
 
+## 2026-12-27 — Since v0.0.16, not released yet
+
+- 2026-12-26 · post-v1 · Resume of a split, choice of tracks and splitting several videos (pull requests 102 and 103); check for empty parts (108) and fixes from the phone tests (109). In `main`.
+- 2026-12-26 · post-v1 · Smooth seeking section, and fixes for pictures and sound at the cuts (K-080 to K-082), on `feature/smooth-seeking`. ref: #43, #110, #111.
+- 2026-12-26 · post-v1 · AV1 in Smooth seeking with dav1d, `ffmpeg-kit-video` 2.3.0 (K-083), on `wip/av1-smooth-seeking`. ref: #112.
+
 ## 2026-06-25 — Release v0.0.12 (Transport Byte-Exact Split + Merge)
 
 - 2026-06-25 · Phase 1 · Transport byte-exact split engine: `FrameCodec` (64-byte binary header), `TransportSplitter` (512 KB streaming, single-pass SHA-256, `MKVSLICE` magic, per-part naming `part_NN_TT.mkv`, cancel cleanup, Room DB v5 `splitFormat`). · ref: AI/plans/2026-06-24-byte-merge-implementation.md
