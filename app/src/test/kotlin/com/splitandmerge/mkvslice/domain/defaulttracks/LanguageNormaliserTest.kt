@@ -46,6 +46,17 @@ class LanguageNormaliserTest {
     }
 
     @Test
+    fun everyTwoLetterCodeMeansTheSameAsItsThreeLetterCode() {
+        val codes = mapOf(
+            "te" to "tel", "ta" to "tam", "ml" to "mal", "kn" to "kan", "bn" to "ben", "mr" to "mar",
+            "ur" to "urd", "fa" to "fas", "ms" to "msa", "bg" to "bul", "hr" to "hrv", "te-IN" to "tel"
+        )
+        codes.forEach { (short, long) -> assertEquals(long, LanguageNormaliser.normalizeLang(short)) }
+        assertEquals("und", LanguageNormaliser.normalizeLang("xx"))
+        assertEquals("und", LanguageNormaliser.normalizeLang("?"))
+    }
+
+    @Test
     fun testJpTLDGuess() {
         val result = LanguageNormaliser.normalizeLangFlagged("jp")
         assertEquals("jpn", result.first)
