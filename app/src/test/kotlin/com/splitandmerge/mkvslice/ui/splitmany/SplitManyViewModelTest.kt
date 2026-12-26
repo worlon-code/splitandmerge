@@ -3,6 +3,7 @@ package com.splitandmerge.mkvslice.ui.splitmany
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
@@ -24,6 +25,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -87,6 +89,19 @@ class SplitManyViewModelTest {
         assertTrue(saved.all { it.status == JobStatus.QUEUED && it.outputDirUri == "content://out" })
         assertTrue(saved.all { it.targetCapBytes == 2L * GB && it.requestedParts == null && it.leftOutTracks == null })
         assertTrue(viewModel.state.value.isStarted)
+        verify(exactly = 1) { context.startForegroundService(any()) }
+    }
+
+    @Test
+    fun `the whole list starts when the screen closes before the first video is stored`() {
+        val stored = CompletableDeferred<Unit>()
+        coEvery { jobDao.upsert(capture(saved)) } coAnswers { stored.await() }
+        val viewModel = viewModel("content://1", "content://2")
+        viewModel.start()
+        viewModel.viewModelScope.cancel()
+        stored.complete(Unit)
+
+        assertEquals(listOf("content://1", "content://2"), saved.map { it.sourceUri })
         verify(exactly = 1) { context.startForegroundService(any()) }
     }
 

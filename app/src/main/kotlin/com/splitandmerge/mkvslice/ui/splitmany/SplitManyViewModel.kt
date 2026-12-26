@@ -24,12 +24,14 @@ import com.splitandmerge.mkvslice.ui.nav.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
@@ -163,28 +165,31 @@ class SplitManyViewModel @Inject constructor(
         _state.update { it.copy(isStarting = true, notEnoughSpace = null, folderProblem = null) }
         viewModelScope.launch {
             val now = System.currentTimeMillis()
-            current.ready.forEachIndexed { i, video ->
-                jobDao.upsert(
-                    JobEntity(
-                        id = UUID.randomUUID().toString(),
-                        type = JobType.SPLIT,
-                        status = JobStatus.QUEUED,
-                        sourceUri = video.uri,
-                        outputBaseName = SafeName.of(video.baseName, "Video"),
-                        outputDirUri = current.outputFolder,
-                        outputContainer = ".mkv",
-                        mode = current.mode,
-                        requestedParts = current.partsCount.takeIf { current.mode != SplitMode.SIZE_CAP_ONLY },
-                        targetCapBytes = (current.sizeCapGb * 1024L * 1024L * 1024L).toLong()
-                            .takeIf { current.mode != SplitMode.EXACT_PARTS },
-                        progressPct = 0,
-                        // The queue goes by this time, so the videos keep the order of the list
-                        createdAt = now + i,
-                        updatedAt = now + i
+            // The whole list is stored and started, also when this screen closes first
+            withContext(NonCancellable) {
+                current.ready.forEachIndexed { i, video ->
+                    jobDao.upsert(
+                        JobEntity(
+                            id = UUID.randomUUID().toString(),
+                            type = JobType.SPLIT,
+                            status = JobStatus.QUEUED,
+                            sourceUri = video.uri,
+                            outputBaseName = SafeName.of(video.baseName, "Video"),
+                            outputDirUri = current.outputFolder,
+                            outputContainer = ".mkv",
+                            mode = current.mode,
+                            requestedParts = current.partsCount.takeIf { current.mode != SplitMode.SIZE_CAP_ONLY },
+                            targetCapBytes = (current.sizeCapGb * 1024L * 1024L * 1024L).toLong()
+                                .takeIf { current.mode != SplitMode.EXACT_PARTS },
+                            progressPct = 0,
+                            // The queue goes by this time, so the videos keep the order of the list
+                            createdAt = now + i,
+                            updatedAt = now + i
+                        )
                     )
-                )
+                }
+                context.startForegroundService(Intent(context, JobService::class.java))
             }
-            context.startForegroundService(Intent(context, JobService::class.java))
             _state.update { it.copy(isStarted = true) }
         }
     }

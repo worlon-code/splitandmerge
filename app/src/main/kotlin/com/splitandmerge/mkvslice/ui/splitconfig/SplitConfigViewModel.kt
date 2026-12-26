@@ -26,10 +26,12 @@ import com.splitandmerge.mkvslice.ui.components.SLIDER_PARTS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
@@ -457,10 +459,11 @@ class SplitConfigViewModel @Inject constructor(
                 // A byte-exact split copies the whole file
                 leftOutTracks = if (currentState.isByteSplit) null else TrackChoice.save(currentState.leftOut)
             )
-            jobDao.upsert(jobEntity)
-
-            val intent = Intent(context, JobService::class.java)
-            context.startForegroundService(intent)
+            // This screen closes right away. The job is still stored and started when that comes first
+            withContext(NonCancellable) {
+                jobDao.upsert(jobEntity)
+                context.startForegroundService(Intent(context, JobService::class.java))
+            }
         }
 
         return jobId

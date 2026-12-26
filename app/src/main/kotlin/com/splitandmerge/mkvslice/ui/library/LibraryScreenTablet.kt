@@ -191,7 +191,9 @@ fun LibraryScreenTablet(
                             }
                         } else {
                             // A tap shows the job beside the list. The button there opens it.
-                            items(jobs, key = { it.id }) { job ->
+                            // Without keys, or a long list holds on to the job that was on top, and a
+                            // new one stays hidden above it.
+                            items(jobs) { job ->
                                 JobItemRow(
                                     job = job,
                                     isSelected = job.id == selectedJobId,
