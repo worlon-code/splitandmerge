@@ -99,14 +99,15 @@ flowchart LR
     F --> G[UI returns to Library]
 
     H[App killed mid-job] --> I[Next launch]
-    I --> J[Migration: RUNNING jobs → FAILED with reason 'interrupted']
-    J --> K[Partial .tmp files cleaned]
-    K --> L[User may retry]
+    I --> J[Running job → FAILED: 'The app was closed before this job was done']
+    J --> K[Library: tap the job]
+    K -->|Normal split with finished parts| L[Resume: only the missing parts are made]
+    K -->|Any other job| M[Retry: starts from the beginning]
 ```
 
-In v1 there is **no resume mid-job** — a cancelled or interrupted job restarts
-from part 1 if the user retries. Resume from a partial-job state lands in
-v0.0.3 per the roadmap.
+A normal split keeps its finished parts after Cancel, a failure or a killed app, and can be
+resumed after the last finished part ([#45](https://github.com/worlon-code/splitandmerge/issues/45)).
+Byte-exact splits and merges start over (K-001).
 
 ## 4. Update check
 
