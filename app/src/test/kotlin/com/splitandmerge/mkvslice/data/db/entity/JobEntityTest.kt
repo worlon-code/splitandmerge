@@ -30,6 +30,11 @@ class JobEntityTest {
     }
 
     @Test
+    fun `a job that carries on keeps the folder with its finished parts`() {
+        assertEquals("content://old", failed.queuedAgain(now = 50L, resume = true).outputUri)
+    }
+
+    @Test
     fun `a job that Android stopped can be retried and says why it stopped`() {
         val stopped = failed.copy(status = JobStatus.CANCELLED, errorMessage = null).stoppedByTimeLimit(now = 50L)
 

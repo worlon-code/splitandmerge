@@ -61,6 +61,7 @@ internal fun LibraryNavigation(
         JobDetailSheet(
             job = job,
             onRetry = { viewModel.handleIntent(LibraryIntent.RetryJob(job.id)) },
+            onResume = { viewModel.handleIntent(LibraryIntent.ResumeJob(job.id)) },
             onDelete = { viewModel.handleIntent(LibraryIntent.DeleteJob(job.id)) },
             onDismiss = { detailSheetJob = null }
         )
@@ -89,14 +90,19 @@ internal fun LibraryNavigation(
     }
 }
 
-/** Lets the user pick the video to split. Call the result to open the picker. */
+/** Lets the user pick one or several videos to split. Call the result to open the picker. */
 @Composable
-internal fun rememberSplitFilePicker(onPicked: (uri: String, filename: String) -> Unit): () -> Unit {
+internal fun rememberSplitFilePicker(
+    onPicked: (uri: String, filename: String) -> Unit,
+    onSeveralPicked: (uris: List<String>) -> Unit
+): () -> Unit {
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            keepReadAccess(context, uri)
-            onPicked(uri.toString(), displayNameOf(context, uri))
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { keepReadAccess(context, it) }
+        when (uris.size) {
+            0 -> {}
+            1 -> onPicked(uris.single().toString(), displayNameOf(context, uris.single()))
+            else -> onSeveralPicked(uris.map { it.toString() })
         }
     }
     return { launcher.launch(arrayOf("video/x-matroska", "video/mp4", "video/*")) }

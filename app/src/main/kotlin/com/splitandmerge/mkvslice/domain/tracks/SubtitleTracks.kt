@@ -21,7 +21,7 @@ object SubtitleTracks {
         val format = unsupported.codecName.ifBlank { "unknown" }
         throw UnsupportedSubtitleException(
             "This video has subtitles in a format that MKV files can't hold ($format), so it can't be " +
-                "split or merged track by track. Byte split keeps the file exactly as it is and works " +
+                "split or merged track by track. You can leave them out of a split. Byte split keeps the file exactly as it is and works " +
                 "with any format."
         )
     }

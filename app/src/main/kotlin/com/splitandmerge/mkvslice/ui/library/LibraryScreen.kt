@@ -58,7 +58,8 @@ fun LibraryScreen(
     onStartDefaultTracksFlow: () -> Unit,
     onNavigateToJobDetail: (String) -> Unit,
     onNavigateToSplitResult: (String) -> Unit,
-    onNavigateToMergeResult: (String) -> Unit
+    onNavigateToMergeResult: (String) -> Unit,
+    onStartSplitManyFlow: (uris: List<String>) -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
     val jobs = state.jobs
@@ -70,7 +71,7 @@ fun LibraryScreen(
         onNavigateToSplitResult = onNavigateToSplitResult,
         onNavigateToMergeResult = onNavigateToMergeResult
     )
-    val pickFileToSplit = rememberSplitFilePicker(onStartSplitFlow)
+    val pickFileToSplit = rememberSplitFilePicker(onStartSplitFlow, onStartSplitManyFlow)
 
     Scaffold(
         topBar = {

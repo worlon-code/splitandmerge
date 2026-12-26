@@ -31,6 +31,15 @@ Configure size caps in GB or specify part quantities. Segment positions are pre-
 4. Tap **Continue** to see the split settings once more.
 5. Tap **Start Lossless Split**. The parts are written to the output folder, and your original video stays as it is.
 
+### Leave out audio or subtitles
+In step 3, tap **Choose** under **Audio and Subtitles** and untick the tracks you don't need. They are left out of the parts, and your original video stays as it is. Keep at least one track.
+
+### Split several videos
+Pick more than one video in step 1. The same settings are used for all of them, and they are split one after the other. If one fails, the others still finish.
+
+### Carry on after a stop
+If the app is closed or the phone restarts in the middle of a split, open the split in the library and tap **Resume**. The parts that were finished are kept, and only the rest is made.
+
 ---
 
 ## 3. Merging Video Parts

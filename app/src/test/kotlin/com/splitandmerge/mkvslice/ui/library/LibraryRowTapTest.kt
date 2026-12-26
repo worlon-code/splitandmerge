@@ -34,6 +34,7 @@ class LibraryRowTapTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { jobDao.observeAll() } returns flowOf(emptyList())
+        every { jobDao.observeFinishedParts() } returns flowOf(emptyList())
         every { context.cacheDir } returns File(System.getProperty("java.io.tmpdir")!!)
     }
 

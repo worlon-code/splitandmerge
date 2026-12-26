@@ -77,6 +77,21 @@ class SplitCommandTest {
     }
 
     @Test
+    fun `tracks that were left out don't go into the part, and the rest are counted without them`() {
+        val streams = listOf(
+            StreamInfo(0, "video", "h264"), StreamInfo(1, "audio", "aac"), StreamInfo(2, "audio", "ac3"),
+            StreamInfo(3, "subtitle", "subrip"), StreamInfo(4, "subtitle", "mov_text")
+        )
+        val cmd = SplitCommand.build(
+            "in.mp4", "out.mkv", 5.0, 10.0, isLastPart = false, streams = streams, leftOut = setOf(3, 1)
+        )
+        assertEquals(listOf("0", "-0:d?", "-0:1", "-0:3"), cmd.indices.filter { cmd[it] == "-map" }.map { cmd[it + 1] })
+        assertEquals("the first subtitle of the part", "subrip", cmd.after("-c:s:0"))
+        assertTrue("-bsf:s:0" in cmd)
+        assertFalse("-c:s:1" in cmd)
+    }
+
+    @Test
     fun `MP4 subtitles are turned into text that Matroska can hold, and nothing else is converted`() {
         val streams = listOf(
             StreamInfo(0, "video", "h264"),

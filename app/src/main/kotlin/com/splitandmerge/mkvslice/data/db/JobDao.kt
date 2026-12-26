@@ -14,6 +14,8 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import kotlinx.coroutines.flow.Flow
 
+data class FinishedPartCount(val jobId: String, val parts: Int)
+
 @Dao
 interface JobDao {
     @Query("SELECT * FROM jobs ORDER BY createdAt DESC")
@@ -62,6 +64,13 @@ interface JobDao {
         insertDefaultTrackResults(defaultTrackResults)
     }
 
+    @Query("DELETE FROM parts WHERE id IN (:ids)")
+    suspend fun deleteParts(ids: List<String>)
+
+    /** How many parts each job has finished. Jobs without any are left out. */
+    @Query("SELECT jobId, COUNT(*) AS parts FROM parts WHERE status = 'DONE' GROUP BY jobId")
+    fun observeFinishedParts(): Flow<List<FinishedPartCount>>
+
     @Query("DELETE FROM parts WHERE jobId = :jobId")
     suspend fun deletePartsForJob(jobId: String)
 
@@ -77,19 +86,20 @@ interface JobDao {
 
     /**
      * Puts a job that failed or was cancelled back in the queue. It is one step, because the service
-     * starts a job as soon as it sees the row.
+     * starts a job as soon as it sees the row. With [resume], a split carries on in the same folder
+     * after the parts that are finished. Without, it starts over.
      */
     @Transaction
-    suspend fun requeueJob(id: String, now: Long) {
+    suspend fun requeueJob(id: String, now: Long, resume: Boolean = false) {
         val job = getById(id) ?: return
         if (job.status != JobStatus.FAILED && job.status != JobStatus.CANCELLED) return
         when (job.type) {
-            // A split writes its list of parts anew
-            JobType.SPLIT -> deletePartsForJob(id)
+            // A split that starts over writes its list of parts anew
+            JobType.SPLIT -> if (!resume) deletePartsForJob(id)
             JobType.MERGE -> resetPartsForJob(id)
             JobType.SET_DEFAULT_TRACKS -> resetDefaultTrackResultsForJob(id)
         }
-        upsert(job.queuedAgain(now))
+        upsert(job.queuedAgain(now, resume = resume && job.type == JobType.SPLIT))
     }
 
     @Query("UPDATE jobs SET outputUri = :outputUri WHERE id = :id")
