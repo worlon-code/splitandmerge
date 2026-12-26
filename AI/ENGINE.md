@@ -297,9 +297,8 @@ The padding/multiplier accounts for staging requirements and container overhead.
 FFmpeg cannot natively read Android `content://` URIs. We use FFmpegKit's SAF protocol integration to bridge this **for split operations only**:
 
 ```kotlin
-// 1. Get a saf: protocol descriptor
-val safPath = FFmpegKitConfig.getSafParameterForRead(context, uri)
-    ?: throw EngineError.InputUnreadable(uri.toString(), "saf parameter unavailable")
+// 1. Get a saf: protocol descriptor. Always through FfmpegInput, never from FFmpegKitConfig directly
+val safPath = FfmpegInput.pathOf(context, uri) // throws EngineError.InputUnreadable
 
 // 2. Use it in arguments (must enable saf in protocol_whitelist)
 val args = listOf("-protocol_whitelist", "file,crypto,data,saf", "-i", safPath, ...)
@@ -313,6 +312,9 @@ Merge operations **do not** use SAF protocol directly in FFmpeg to avoid native 
 
 Caveats:
 - The `saf:` protocol requires the array-form `FFmpegKit.executeWithArgumentsAsync` to bypass tokenization issues.
+- **CRITICAL**: a file that can't be opened has to be refused before FFmpeg starts, which `FfmpegInput`
+  does. When FFmpegKit's `safOpen` fails, its native side takes the number in `saf:<number>` for an open
+  file. FFmpeg then reads whatever the app has open under that number, and can wait forever (K-053).
 - **CRITICAL**: Do NOT call `closeFFmpegPipe` on `saf:` paths. That is for named pipes only. Calling it on SAF paths will cause a double-close SIGSEGV.
 
 ## 13. Output staging
