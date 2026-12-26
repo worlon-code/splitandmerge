@@ -326,6 +326,12 @@ class Splitter @Inject constructor(
                 }
             }
 
+            // FFmpeg can call a part finished that has nothing in it
+            if (!PartCheck.hasContent(tempFile)) {
+                Timber.e("Part $index has no content: ${tempFile.length()} bytes")
+                throw IllegalStateException("Part $index came out empty, so the split was stopped. Your original video is unchanged.")
+            }
+
             // Only happens when the video has no place to cut within the limit
             if (capBytes != null && tempFile.length() > capBytes) {
                 Timber.w("Part $index is larger than the limit: ${tempFile.length()} > $capBytes")

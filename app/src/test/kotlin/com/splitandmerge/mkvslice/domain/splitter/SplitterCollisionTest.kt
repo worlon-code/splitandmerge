@@ -143,7 +143,7 @@ class SplitterCollisionTest {
             val tempPath = cmd.last()
             File(tempPath).apply {
                 parentFile?.mkdirs()
-                writeText("fake video data")
+                writeBytes("header".toByteArray() + byteArrayOf(0x1F, 0x43, 0xB6.toByte(), 0x75))
             }
             flowOf(EngineEvent.Completed(0))
         }
@@ -247,5 +247,32 @@ class SplitterCollisionTest {
         assertTrue(cacheDir.list()!!.none { it.startsWith("Bahubali failing") })
         verify { folder.delete() }
         coVerify { jobDao.upsert(match { it.status == JobStatus.FAILED }) }
+    }
+
+    @Test
+    fun `an empty part fails the split instead of passing for a good one`() = runTest {
+        videoOf(1_000L)
+        val folder = mockk<DocumentFile>(relaxed = true) {
+            every { name } returns "Bahubali empty"
+            every { findFile(any()) } returns null
+            every { listFiles() } returns emptyArray()
+        }
+        every { DocumentFile.fromTreeUri(context, any()) } returns mockk(relaxed = true) {
+            every { createDirectory(any()) } returns folder
+        }
+        val cacheDir = File(System.getProperty("java.io.tmpdir")!!)
+        every { context.cacheDir } returns cacheDir
+        every { ffmpegEngine.execute(any()) } answers {
+            File(firstArg<List<String>>().last()).writeText("only a header")
+            flowOf(EngineEvent.Completed(0))
+        }
+
+        classUnderTest.runSplit("job1")
+
+        assertTrue(cacheDir.list()!!.none { it.startsWith("Bahubali empty") })
+        verify(exactly = 1) { ffmpegEngine.execute(any()) }
+        coVerify {
+            jobDao.upsert(match { it.status == JobStatus.FAILED && it.errorMessage!!.contains("Part 1 came out empty") })
+        }
     }
 }
