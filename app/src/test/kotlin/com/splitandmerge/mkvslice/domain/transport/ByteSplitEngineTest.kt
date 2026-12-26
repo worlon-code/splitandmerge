@@ -375,21 +375,6 @@ class ByteSplitEngineTest {
             mockFile
         }
 
-        // Setup mock subfolder findFile to return the mock parts for deletion
-        val mockFiles = mutableMapOf<String, DocumentFile>()
-        every { mockSubfolder.findFile(any()) } answers {
-            val name = arg<String>(0)
-            mockFiles.getOrPut(name) {
-                mockk<DocumentFile>(relaxed = true) {
-                    every { uri } returns Uri.parse("content://mock_part/$name")
-                    every { delete() } answers {
-                        deletedUris.add(uri)
-                        true
-                    }
-                }
-            }
-        }
-
         every { contentResolver.openOutputStream(any()) } answers {
             // Cancel the job during writing of first part
             coEvery { jobDao.getById(jobId) } returns job.copy(status = JobStatus.CANCELLED)
@@ -402,18 +387,45 @@ class ByteSplitEngineTest {
             // Handled
         }
 
-        // Verify partial/temp files were cleaned up (deleted)
-        assertTrue(deletedUris.isNotEmpty())
-        val deletedUriStrings = deletedUris.map { it.toString() }
-        for (i in 1..3) {
-            val partName = String.format("fixture.part_%02d_%02d.mkv", i, 3)
-            assertTrue("Should delete temp part $i", deletedUriStrings.contains("content://mock_part/$partName.tmp"))
-            assertTrue("Should delete final part $i", deletedUriStrings.contains("content://mock_part/$partName"))
-        }
+        // The part that was being written is the only file so far
+        assertEquals(1, createdFiles.size)
         // The unfinished part goes even when storage gave it another name
-        io.mockk.verify { createdFiles.last().delete() }
+        assertEquals(createdFiles.map { it.uri }, deletedUris)
         // and the job stays cancelled
         coVerify(exactly = 0) { jobDao.upsert(match { it.status == JobStatus.FAILED }) }
+    }
+
+    @Test
+    fun `a failed split removes its own parts and no others`() = runTest {
+        setupMockSAF(sourceBytes = ByteArray(30), capBytes = 10L)
+        // No new folder could be made, so the parts go next to those of an earlier split
+        val folder = DocumentFile.fromTreeUri(context, Uri.parse("content://media/out"))!!
+        val made = folder.createDirectory("fixture")!!
+        every { folder.createDirectory(any()) } returns null
+        every { folder.createFile(any(), any()) } answers { made.createFile(arg<String>(0), arg<String>(1)) }
+        val earlierPart = mockk<DocumentFile>(relaxed = true)
+        every { folder.findFile(any()) } returns earlierPart
+        val finished = mutableMapOf<String, DocumentFile>()
+        every { DocumentFile.fromSingleUri(any(), any()) } answers {
+            val uri = arg<Uri>(1)
+            val name = uri.toString().substringAfterLast("/")
+            mockk<DocumentFile>(relaxed = true) {
+                every { this@mockk.name } returns name
+                every { this@mockk.uri } returns uri
+                every { exists() } returns true
+            }.also { if ("part_" in name) finished[name] = it }
+        }
+        every { contentResolver.openOutputStream(any()) } answers {
+            if ("part_03" in arg<Uri>(0).toString()) throw IOException("no space left")
+            ByteArrayOutputStream()
+        }
+
+        splitter.runSplit("test_job")
+
+        coVerify { jobDao.upsert(match { it.status == JobStatus.FAILED }) }
+        assertEquals(setOf("fixture.part_01_03.mkv", "fixture.part_02_03.mkv"), finished.keys)
+        finished.values.forEach { part -> io.mockk.verify { part.delete() } }
+        io.mockk.verify(exactly = 0) { earlierPart.delete() }
     }
 
     @Test
