@@ -945,7 +945,8 @@ class DefaultTracksEngineTest {
             ffmpegTrack(1, 1, true) + ffmpegTrack(2, 2, true) + ffmpegTrack(3, 2, false) + ffmpegTrack(4, 17, true)
         )
         val data = makeValidMkv(tracksPayload = tracks)
-        fakeFileSystem.files["part"] = FakeFileDescriptor(data)
+        // The fake file system writes into the array that it gets
+        fakeFileSystem.files["part"] = FakeFileDescriptor(data.copyOf())
         val engine = DefaultTracksEngine(fakeFileSystem)
         fun flags() = EbmlReader().parse(FakeFileDescriptor(fakeFileSystem.files["part"]!!.data)).tracks.map { it.flagDefault }
 
