@@ -608,6 +608,20 @@ def merge_structural():
     before = set(files_on_device(OUT))
     rel = parts[0][len(OUT) + 1:].split("/")
     merge_job("20_merge", [os.path.basename(p) for p in parts], rel[:-1])
+    # On a short screen the last button is below the edge
+    global SIZE
+    shell("wm size 1080x1300")
+    SIZE = (1080, 1300)
+    time.sleep(3)
+    before_scroll = find("Back to Library")
+    scroll()
+    scroll()
+    screen("21_merge_result_short_screen")
+    n = find("Back to Library")
+    check("merge result: scrolls to its last button", bool(n) and n.b[3] - n.b[1] > 20,
+          f"before {before_scroll.b if before_scroll else None}, after {n.b if n else None}")
+    phone()
+    time.sleep(1)
     if find("Play Video"):
         tap("Play Video")
         time.sleep(2)
@@ -775,6 +789,255 @@ def failed_job_and_retry():
     crashed("failed_job")
 
 
+def queue_split(name):
+    """Starts a split from the library and leaves the app on the job's page. The app stays open, so
+    the jobs before this one go on."""
+    tap("Split", last=True)
+    pick_file("AA_In", name)
+    tap("Configure Split", 25, scrolls=2)
+    tap("Continue", scrolls=4)
+    time.sleep(1)
+    tap("Start Lossless Split", scrolls=3)
+
+
+def job_status(name):
+    """The status that the library shows for the newest job of this name."""
+    ns = nodes()
+    row = find(name, ns, contains=True)
+    states = ("QUEUED", "RUNNING", "DONE", "FAILED", "CANCELLED")
+    hit = [n for n in ns if row and n.text in states and row.b[1] - 60 <= n.xy[1] <= row.b[3] + 120]
+    return hit[0].text if hit else None
+
+
+def wait_status(name, wanted, secs):
+    end, now = time.time() + secs, None
+    while time.time() < end:
+        now = job_status(name)
+        if now in wanted:
+            return now
+        time.sleep(1)
+    return now
+
+
+def parts_of(name):
+    return sorted(p for p in files_on_device(OUT) if os.path.basename(p).startswith(name) and p.endswith(".mkv"))
+
+
+def new_copy(name, folder=DEV):
+    """The short sample under a name of its own, so that its job and its parts can be told apart."""
+    shell(f"cp {DEV}/defaults.mkv {folder}/{name}")
+
+
+def push_long_video():
+    """Five hours of tiny pictures. Reading its key pictures and splitting it both take a while."""
+    if f"{DEV}/long.mkv" in files_on_device(DEV):
+        return
+    t0 = time.time()
+    ten, src = os.path.join(WORK, "ten.mkv"), os.path.join(WORK, "long.mkv")
+    ff("-f", "lavfi", "-i", "testsrc2=s=128x72:r=24:d=600", "-f", "lavfi", "-i", "sine=440:d=600",
+       "-c:v", "libx264", "-preset", "ultrafast", "-g", "48", "-c:a", "aac", "-b:a", "32k", ten)
+    ff("-stream_loop", "29", "-i", ten, "-map", "0", "-c", "copy", src)
+    print(adb("push", src, f"{DEV}/long.mkv", timeout=300).strip()[-100:])
+    print(f"  long video ready after {time.time() - t0:.0f}s,", shell("df -h /sdcard | tail -1").strip())
+
+
+@step
+def cancel_jobs():
+    """Cancels a waiting job, a running one with another behind it, and one that is still being read."""
+    push_long_video()
+    for name in ("waits.mkv", "follows.mkv"):
+        new_copy(name)
+    start()
+    queue_split("long.mkv")
+    wait("Cancel Job", 10)
+    tap("Close")
+    queue_split("waits.mkv")
+    t = screen("80_waiting_job")
+    first_runs = "In Queue…" in t
+    check("cancel: the second job waits for the first", first_runs, str(t)[:200])
+    tap("Cancel Job")
+    wait("Recent Jobs", 10)
+    got = wait_status("waits", ("CANCELLED",), 15)
+    screen("81_waiting_job_cancelled")
+    check("cancel: a waiting job can be cancelled", got == "CANCELLED", str(got))
+    check("cancel: the job in front of it goes on", job_status("long") == "RUNNING", str(job_status("long")))
+
+    queue_split("follows.mkv")
+    wait("Cancel Job", 10)
+    tap("Close")
+    tap("long", contains=True)
+    wait("Cancel Job", 10)
+    screen("82_running_job")
+    tap("Cancel Job")
+    wait("Recent Jobs", 15)
+    got = wait_status("long", ("CANCELLED",), 20)
+    check("cancel: a running job can be cancelled", got == "CANCELLED", str(got))
+    got = wait_status("follows", ("DONE", "FAILED", "CANCELLED"), 90)
+    screen("83_job_after_a_cancelled_one")
+    check("cancel: the job after a cancelled one still runs to its end", got == "DONE", str(got))
+    frames = 0
+    for p in parts_of("follows"):
+        dst = os.path.join(WORK, os.path.basename(p))
+        adb("pull", p, dst)
+        frames += probe(dst)[2]
+    want = probe(f"{WORK}/src.mkv")[2]
+    check("cancel: that job has all of its video", 0 <= frames - want <= 9, f"{frames} frames, source {want}")
+    check("cancel: nothing is left of the cancelled jobs", not parts_of("long") and not parts_of("waits"),
+          str(parts_of("long") + parts_of("waits")))
+    crashed("cancel_jobs")
+
+
+@step
+def cancel_while_reading():
+    push_long_video()
+    start()
+    queue_split("long.mkv")
+    n = wait("Cancel Job", 10)
+    t = texts()
+    reading = "Analyzing video structure" in t
+    check("cancel while reading: the app is reading the video", reading, str(t)[:200])
+    t0 = time.time()
+    tap_node(n)
+    gone = wait("Recent Jobs", 15)
+    got = wait_status("long", ("CANCELLED",), 15)
+    check("cancel while reading: the job stops within 10 seconds",
+          bool(gone) and got == "CANCELLED" and time.time() - t0 < 10, f"{got} after {time.time() - t0:.1f}s")
+    # A job that only looks cancelled would hold this one up
+    new_copy("next.mkv")
+    queue_split("next.mkv")
+    end = wait_job(["Completed Successfully", "Failed", "Error"], 60)
+    check("cancel while reading: the next job runs", end == "Completed Successfully", str(end))
+    crashed("cancel_while_reading")
+
+
+@step
+def open_from_another_app():
+    """Another app hands over a video, once with this app closed and once with it open."""
+    shell("content call --uri content://media --method scan_volume --arg external_primary")
+    time.sleep(3)
+    rows = shell("content query --uri content://media/external/video/media --projection _id:_display_name")
+    hit = re.search(r"_id=(\d+), _display_name=defaults\.mkv", rows)
+    if not hit:
+        print("  MediaStore", rows[:600])
+        raise LookupError("Android's list of videos doesn't have defaults.mkv")
+    view = (f"am start -W -a android.intent.action.VIEW -t video/x-matroska --grant-read-uri-permission "
+            f"-d content://media/external/video/media/{hit.group(1)} -n {PKG}/{ACT}")
+    for name, prepare in (("closed", lambda: shell(f"am force-stop {PKG}")), ("open", start)):
+        prepare()
+        print("  view:", shell(view).replace("\n", " / ")[:300])
+        n = wait("Configure Split", 20)
+        t = screen(f"84_opened_while_{name}")
+        check(f"open from another app: its video shows, with this app {name}",
+              bool(n) and any("defaults" in x for x in t), str(t)[:300])
+    crashed("open_from_another_app")
+
+
+@step
+def lock_the_screen():
+    """A long split goes on with the screen off."""
+    push_long_video()
+    shell(f"rm -rf {OUT}/*")
+    start()
+    queue_split("long.mkv")
+    wait("Cancel Job", 10)
+    shell("input keyevent 223")
+    time.sleep(20)
+    print("  screen", shell("dumpsys power | grep mWakefulness=").strip(), "parts", len(parts_of("long")))
+    shell("input keyevent 224; wm dismiss-keyguard; input keyevent 82")
+    time.sleep(2)
+    end = wait_job(["Completed Successfully", "Failed", "Error"], 240)
+    screen("85_after_the_lock")
+    check("screen off: a long split finishes", end == "Completed Successfully" and len(parts_of("long")) > 1,
+          f"{end}, {len(parts_of('long'))} parts")
+    crashed("lock_the_screen")
+    shell(f"rm -rf {OUT}/*")
+
+
+@step
+def resume_after_the_app_is_killed():
+    """The app dies in the middle of a long split. Resume keeps the finished parts."""
+    push_long_video()
+    shell(f"rm -rf {OUT}/*")
+    start()
+    queue_split("long.mkv")
+    label = wait_job(["Splitting part 2", "Splitting part 3", "Completed Successfully", "Failed"], 240)
+    shell(f"am force-stop {PKG}")
+    if not check("resume: the app is killed half-way", str(label).startswith("Splitting part"), str(label)):
+        return
+    stat = f"find {OUT} -name '*.mkv' -exec stat -c '%n %s %Y' {{}} ';'"
+    killed_at = int(shell("date +%s").strip())
+    print("  left after the kill:", shell(stat).replace("\n", " | "))
+    start()
+    got = job_status("long")
+    tap("long", contains=True)
+    time.sleep(1)
+    t = screen("88_job_to_resume")
+    check("resume: the job offers it and counts the finished parts", got == "FAILED" and "Resume" in t and
+          any("parts are finished" in x or "part is finished" in x or "is finished" in x for x in t), f"{got} {str(t)[:300]}")
+    tap("Resume")
+    end = wait_job(["Completed Successfully", "Failed"], 240) if find("Cancel Job") or wait("Cancel Job", 5) else None
+    if not end:  # the list stays on the screen: follow the job there
+        end = {"DONE": "Completed Successfully"}.get(wait_status("long", ("DONE", "FAILED"), 240))
+    screen("89_resumed")
+    lines = [x.rsplit(" ", 2) for x in shell(stat).splitlines() if x.startswith("/")]
+    print("  after Resume:", lines)
+    check("resume: the split finishes", end == "Completed Successfully" and len(lines) == 3, f"{end}, {len(lines)} parts")
+    kept = [x[0] for x in lines if int(x[2]) <= killed_at]
+    check("resume: the finished parts are not made again", 0 < len(kept) < len(lines), str(kept))
+    frames = 0
+    for path, _, _ in lines:
+        dst = os.path.join(WORK, "resumed_" + os.path.basename(path))
+        adb("pull", path, dst, timeout=300)
+        frames += probe(dst)[2]
+    want = probe(f"{WORK}/long.mkv")[2]
+    check("resume: together the parts have the whole video", 0 <= frames - want <= 9, f"{frames} pictures, source {want}")
+    crashed("resume")
+    shell(f"rm -rf {OUT}/*")
+
+
+@step
+def background_time_limit():
+    """Android 15 ends background work after 6 hours in a day. Here it gets 8 seconds."""
+    if int(shell("getprop ro.build.version.sdk").strip() or 0) < 35:
+        print("  this Android has no such limit")
+        return
+    push_long_video()
+    new_copy("later.mkv")
+    shell(f"am force-stop {PKG}; rm -rf {OUT}/*")
+    shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
+    adb("logcat", "-c")
+    try:
+        start()
+        queue_split("long.mkv")
+        wait("Cancel Job", 10)
+        tap("Close")
+        queue_split("later.mkv")
+        wait("Cancel Job", 10)
+        shell("input keyevent 3")  # home: the limit counts while the app is in the background
+        time.sleep(20)
+        log = adb("logcat", "-d", "-v", "brief")
+        for x in [x for x in log.splitlines() if re.search(r"time limit|timed? ?out|DidNotStop|JobService", x, re.I)][:12]:
+            print("  LOG", x[:240])
+        crashed("background_time_limit")
+        check("time limit: the app is still alive", bool(shell(f"pidof {PKG}").strip()), "")
+    finally:
+        shell("device_config delete activity_manager data_sync_fgs_timeout_duration")
+    shell(f"am start -W -n {PKG}/{ACT}")
+    time.sleep(2)
+    if find("Close"):
+        tap("Close")
+    got = wait_status("later", ("DONE", "FAILED"), 90)
+    screen("86_after_the_time_limit")
+    check("time limit: the waiting job runs once the app is open again", got == "DONE", str(got))
+    got = job_status("long")
+    check("time limit: the stopped job is marked as failed", got == "FAILED", str(got))
+    tap("long", contains=True)
+    time.sleep(1)
+    t = screen("87_time_limit_message")
+    check("time limit: the job says why it stopped", any("6 hours of background work" in x for x in t), str(t)[:300])
+    crashed("background_time_limit")
+
+
 @step
 def split_without_subtitles():
     """Leaves the subtitle track out. The other tracks stay."""
@@ -794,34 +1057,103 @@ def split_without_subtitles():
 @step
 def tablet():
     global SIZE
-    shell("wm size 1600x2560; wm density 320; settings put system user_rotation 0")
+    shell("wm size 1600x2560; wm density 320; settings put system accelerometer_rotation 0; "
+          "settings put system user_rotation 0")
     SIZE = (1600, 2560)
+    seen = []
     try:
         start()
-        screen("70_tablet_library")
+        seen += screen("70_tablet_library")
         for label, name in (("Title Cleanup Patterns", "71_tablet_cleanup"), ("Rename Videos", "72_tablet_rename")):
             start()
             tap("Settings")
             tap(label, 3, scrolls=4)
             time.sleep(1)
-            screen(name)
+            seen += screen(name)
             crashed(name)
         start()
         n = find("Set defaults", contains=True) or find("Set Default Tracks", contains=True)
         if n:
             tap_node(n)
-            screen("73_tablet_defaults")
-        start()
-        n = find("Split", last=True) or find("New Split", contains=True, last=True)
-        tap_node(n)
-        pick_file("AA_In", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
-        time.sleep(3)
-        t = screen("74_tablet_after_pick")
+            seen += screen("73_tablet_defaults")
+        for button in ("Split", "New Split"):  # above the list, and at the bottom
+            start()
+            tap(button)
+            pick_file("AA_In", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
+            time.sleep(3)
+            t = screen("74_tablet_after_pick")
+            check(f"tablet: the button '{button}' opens a video", "Configure Split" in t, str(t)[:200])
+        seen += t
         if "Configure Split" in t:
             tap("Configure Split", scrolls=2)
             time.sleep(1)
-        screen("75_tablet_split_config")
+        seen += screen("75_tablet_split_config")
+        for label, name in ((None, "library"), ("Title Cleanup Patterns", "cleanup"), ("Rename Videos", "rename")):
+            start()
+            if label:
+                tap("Settings")
+                tap(label, 3, scrolls=4)
+            shell("settings put system user_rotation 1")
+            time.sleep(3)
+            t = screen(f"76_tablet_sideways_{name}")
+            check(f"tablet on its side: {name} keeps its page", len(t) > 3, str(t)[:200])
+            seen += t
+            shell("settings put system user_rotation 0")
+            time.sleep(2)
+        check("tablet: no title says '(Tablet)'", not any("(tablet)" in x.lower() for x in seen),
+              str([x for x in seen if "(tablet)" in x.lower()]))
         crashed("tablet")
+    finally:
+        shell("settings put system user_rotation 0")
+        phone()
+
+
+@step
+def tablet_problems():
+    """A failed job, a missing output folder and an empty list on a tablet."""
+    global SIZE
+    shell("wm size 1600x2560; wm density 320; settings put system user_rotation 0")
+    SIZE = (1600, 2560)
+    try:
+        new_copy("lost.mkv")
+        start()
+        tap("New Split")
+        pick_file("AA_In", "lost.mkv")
+        tap("Configure Split", 25, scrolls=2)
+        tap("Continue", scrolls=4)
+        time.sleep(1)
+        shell(f"rm {DEV}/lost.mkv")
+        tap("Start Lossless Split", scrolls=3)
+        wait("Recent Jobs", 40)
+        got = wait_status("lost", ("FAILED",), 20)
+        tap("lost", contains=True)
+        time.sleep(1)
+        screen("77_tablet_failed_job")
+        tap("Show details")
+        time.sleep(1)
+        t = screen("78_tablet_failed_details")
+        check("tablet: a failed job opens its details", got == "FAILED" and "Error Message" in t, f"{got} {str(t)[:200]}")
+
+        shell(f"mv {OUT} {OUT}_away")
+        start()
+        tap("New Split")
+        pick_file("AA_In", "defaults.mkv")
+        tap("Configure Split", 25, scrolls=2)
+        time.sleep(2)
+        t = screen("79_tablet_folder_gone")
+        if "Folder unavailable" not in t and find("Continue"):
+            tap("Continue", scrolls=2)
+            time.sleep(2)
+            t = screen("79_tablet_folder_gone_2")
+        check("tablet: a missing output folder gets a message", "Folder unavailable" in t, str(t)[:300])
+        shell(f"mv {OUT}_away {OUT}")
+
+        start(clear=True)
+        tap("Pick folder")
+        pick_folder("AA_Out")
+        t = screen("79_tablet_empty")
+        check("tablet: an empty list says how to start", any("No recent jobs" in x for x in t), str(t)[:200])
+        crashed("tablet_problems")
     finally:
         phone()
 
@@ -852,7 +1184,10 @@ def main():
         tap_node(n)
     adb("logcat", "-c", "-b", "crash")
     make_samples()
+    wanted = os.environ.get("STEPS", "").split()
     for f in STEPS:
+        if wanted and f is not first_run and f.__name__ not in wanted:
+            continue
         if f is not first_run and not results_ok("library opens after the folder is chosen"):
             check(f.__name__ + ": walk completes", False, "the library could not be reached")
             continue
