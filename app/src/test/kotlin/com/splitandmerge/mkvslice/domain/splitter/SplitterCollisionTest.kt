@@ -132,8 +132,8 @@ class SplitterCollisionTest {
         coEvery { ffprobeEngine.keyframes(any()) } returns emptyList()
 
         // Mock planner returning 2 cuts -> 3 parts
-        val plan = CutPlan(listOf(10.0, 20.0), 3, SplitMode.SIZE_CAP_ONLY, 3, 50L, 50L)
-        every { cutPlanner.plan(any(), any(), any(), any(), any(), any(), any()) } returns plan
+        val plan = CutPlan(listOf(10.0, 20.0))
+        every { cutPlanner.plan(any(), any(), any(), any(), any(), any()) } returns plan
 
         val cacheDir = File(System.getProperty("java.io.tmpdir"))
         every { context.cacheDir } returns cacheDir
@@ -192,8 +192,8 @@ class SplitterCollisionTest {
         coEvery { ffprobeEngine.probe(any()) } returns
             ProbeResult(FormatInfo("video", 1, "mkv", 30.0, sizeBytes, 0L), emptyList())
         coEvery { ffprobeEngine.keyframes(any()) } returns emptyList()
-        every { cutPlanner.plan(any(), any(), any(), any(), any(), any(), any()) } returns
-            CutPlan(listOf(10.0, 20.0), 3, SplitMode.SIZE_CAP_ONLY, 3, 50L, 50L)
+        every { cutPlanner.plan(any(), any(), any(), any(), any(), any()) } returns
+            CutPlan(listOf(10.0, 20.0))
     }
 
     @Test

@@ -20,7 +20,9 @@ import com.splitandmerge.mkvslice.domain.merger.PreFlightEvaluator
 import com.splitandmerge.mkvslice.domain.merger.PartMode
 import com.splitandmerge.mkvslice.domain.merger.PreFlightResult
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 data class MergePart(
@@ -38,7 +40,8 @@ data class MergeOrderState(
     val isCompatible: Boolean = true,
     val compatibilityError: String? = null,
     val isLoading: Boolean = false,
-    val verifying: Boolean = false,
+    val verifying: Boolean = false,         // files are being added
+    val checking: Boolean = false,          // the list is shown, and whether its parts fit is being looked up
     val error: String? = null,
     val notice: String? = null,              // something to know that stops nothing
     val isByteMerge: Boolean = false,
@@ -57,6 +60,8 @@ class MergeOrderViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(MergeOrderState())
     val state: StateFlow<MergeOrderState> = _state.asStateFlow()
+
+    private var checkingJob: Job? = null
 
     init {
         val fromJob = savedStateHandle.get<String>("fromJob")
@@ -149,19 +154,24 @@ class MergeOrderViewModel @Inject constructor(
 
     private fun validateList(changedList: List<MergePart>) {
         val list = changedList.mapIndexed { index, part -> part.copy(index = index) }
+        // The check reads every file, so it is slow. The list changes at once, or the next move would
+        // start from the old one, and a check of an older list must not put that list back.
+        checkingJob?.cancel()
         if (list.isEmpty()) {
             _state.value = _state.value.copy(
                 parts = list,
                 isCompatible = true,
                 compatibilityError = null,
                 isLoading = false,
+                checking = false,
                 isByteMerge = false,
                 byteMergeStatusText = null
             )
             return
         }
-        
-        viewModelScope.launch {
+
+        _state.value = _state.value.copy(parts = list, checking = true)
+        checkingJob = viewModelScope.launch {
             val partUris = list.map { it.uriString }
             val hasByteParts = partUris.any { partModeDetector.detectMode(it) == PartMode.MKVSLICE }
             
@@ -174,6 +184,8 @@ class MergeOrderViewModel @Inject constructor(
                             isCompatible = true,
                             compatibilityError = null,
                             isLoading = false,
+                            checking = false,
+                        checking = false,
                             isByteMerge = true,
                             byteMergeStatusText = "Completeness check passed"
                         )
@@ -184,6 +196,8 @@ class MergeOrderViewModel @Inject constructor(
                             isCompatible = false,
                             compatibilityError = preFlight.reason,
                             isLoading = false,
+                            checking = false,
+                        checking = false,
                             isByteMerge = true,
                             byteMergeStatusText = null
                         )
@@ -197,15 +211,19 @@ class MergeOrderViewModel @Inject constructor(
                         isCompatible = true,
                         compatibilityError = null,
                         isLoading = false,
+                        checking = false,
                         isByteMerge = false,
                         byteMergeStatusText = null
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     _state.value = _state.value.copy(
                         parts = list,
                         isCompatible = false,
                         compatibilityError = e.message,
                         isLoading = false,
+                        checking = false,
                         isByteMerge = false,
                         byteMergeStatusText = null
                     )

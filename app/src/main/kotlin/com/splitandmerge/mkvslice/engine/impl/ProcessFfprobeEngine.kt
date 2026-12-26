@@ -7,6 +7,7 @@ import com.splitandmerge.mkvslice.engine.ChapterInfo
 import com.splitandmerge.mkvslice.engine.EngineError
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.FormatInfo
+import com.splitandmerge.mkvslice.engine.Keyframe
 import com.splitandmerge.mkvslice.engine.ProbeResult
 import com.splitandmerge.mkvslice.engine.StreamInfo
 import com.splitandmerge.mkvslice.util.log.UriRedactor
@@ -87,18 +88,18 @@ class ProcessFfprobeEngine @Inject constructor(
         }
     }
 
-    override suspend fun keyframes(uri: String): List<Double> =
+    override suspend fun keyframes(uri: String): List<Keyframe> =
             withContext(Dispatchers.IO) {
         val resolvedUri = resolveUri(uri)
         // Use -show_packets instead of -show_frames -skip_frame nokey.
         // -show_frames requires full frame decoding which hangs on large files (4.5GB+).
         // -show_packets reads packet headers only — instant even for 50GB files.
-        // Output format: "pts_time,flags" — keyframes have 'K' in the flags field.
+        // Output format: "pts_time,pos,flags" — keyframes have 'K' in the flags field.
         Timber.tag("ENGINE").d("ffprobe keyframes: %s", UriRedactor.redact(uri))
         val session = run(
             "-v", "error", "-hide_banner",
             "-select_streams", "v:0",
-            "-show_packets", "-show_entries", "packet=pts_time,flags",
+            "-show_packets", "-show_entries", "packet=pts_time,pos,flags",
             "-of", "csv=p=0",
             resolvedUri
         )
@@ -108,15 +109,7 @@ class ProcessFfprobeEngine @Inject constructor(
             Timber.tag("ENGINE").e("ffprobe keyframes returned empty output for %s", UriRedactor.redact(uri))
             return@withContext emptyList()
         }
-        // Filter for keyframe packets (flags contain 'K') and extract timestamps.
-        // Log-line noise can't match the ",K" CSV shape, so it is ignored here.
-        val keyframes = output.lineSequence()
-                .filter { it.contains(",K") }
-                .mapNotNull {
-                    it.split(",").firstOrNull()?.trim()?.toDoubleOrNull()
-                }
-                .sorted()
-                .toList()
+        val keyframes = parseKeyframes(output)
         Timber.tag("ENGINE").d("ffprobe found %d keyframes for %s", keyframes.size, UriRedactor.redact(uri))
         keyframes
     }
@@ -124,6 +117,20 @@ class ProcessFfprobeEngine @Inject constructor(
 
 // ??? JSON parsing (pure, no Android deps — unit-testable)
 /////////////////
+
+/**
+ * Reads ffprobe's "time,position,flags" lines and keeps those of keyframes. Log lines that got in
+ * between don't have this shape, so they are ignored.
+ */
+internal fun parseKeyframes(output: String): List<Keyframe> = output.lineSequence()
+    .mapNotNull { line ->
+        val fields = line.split(",")
+        val time = fields[0].trim().toDoubleOrNull()
+        if (time == null || fields.size < 3 || !fields[2].startsWith("K")) null
+        else Keyframe(time, fields[1].trim().toLongOrNull())
+    }
+    .sortedBy { it.time }
+    .toList()
 
 private val probeJson = Json { ignoreUnknownKeys = true }
 

@@ -81,14 +81,8 @@ data class TraceStep(
 
 ```kotlin
 data class CutPlan(
-    val mode: SplitMode,                // EXACT_PARTS | SIZE_CAP_ONLY | BOTH
-    val requestedParts: Int?,           // null when SIZE_CAP_ONLY
-    val targetCapBytes: Long,           // 9 GB (target)
-    val ceilingCapBytes: Long,          // 9.5 GB (never exceed)
     val cuts: List<Double>,             // seconds, ascending; size = parts - 1
-    val expectedPartCount: Int,
-    val expectedPartSizes: List<Long>,
-    val expectedTotalDuration: Double,
+    val partBytes: List<Long>,          // about how many bytes each part gets
 )
 
 enum class SplitMode { EXACT_PARTS, SIZE_CAP_ONLY, BOTH }
@@ -191,7 +185,7 @@ data class JobEntity(
     val mode: SplitMode? = null,        // null for MERGE
     val requestedParts: Int? = null,
     val targetCapBytes: Long? = null,
-    val ceilingCapBytes: Long? = null,
+    val ceilingCapBytes: Long? = null,  // no longer used; kept so that the table stays the same
     val manifestPath: String? = null,
     // v0.0.12 — byte-exact Transport split
     val splitFormat: String? = null,    // "BYTE" | null (null → structural FFmpeg)
@@ -259,7 +253,6 @@ Stored under `com.splitandmerge.mkvslice.preferences_pb`:
 | `theme` | string | `system` | `light` / `dark` / `amoled` / `system` |
 | `dynamic_color` | bool | `true` | Android 12+ only |
 | `default_size_cap_bytes` | long | `9_663_676_416` | 9 GB |
-| `default_ceiling_bytes` | long | `10_200_547_328` | 9.5 GB |
 | `default_output_dir_uri` | string | `""` | tree URI |
 | `match_input_container` | bool | `true` | auto-promote MKV when subs need it |
 | `show_cleanup_preview` | bool | `true` | D1 dialog enabled |
@@ -352,7 +345,6 @@ interface JobDao {
 
 - `JobEntity.outputContainer` must start with `.` (`.mkv`, `.mp4`).
 - `PartEntity.startSec < endSec` always.
-- `targetCapBytes ≤ ceilingCapBytes` enforced on insert.
 - `requestedParts ≥ 2` when `mode == EXACT_PARTS` or `BOTH`.
 - `CleanupPatternEntity.orderIndex` is contiguous within `isBuiltIn=true`
   set; user-added rules append after the highest built-in index.

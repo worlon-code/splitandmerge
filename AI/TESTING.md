@@ -45,7 +45,7 @@ The 80 % rule mirrors the org-wide rule in your default instructions.
 | Requirement (from `analysis/01`) | Test that covers it |
 |---|---|
 | H1 — Split into N parts | `CutPlannerTest#exactPartsProducesNMinusOneCuts` |
-| H2 — 9 GB cap (≤ 9.5 GB ceiling) | `CutPlannerTest#sizeCapNeverExceedsCeiling` + `EngineSmokeTest#capRespectedOnFixture` |
+| H2 — 9 GB cap (≤ 9.5 GB ceiling) | `CutPlannerTest#sizeCap_countsTheRealBytesOfBusyScenes` + `EngineSmokeTest#capRespectedOnFixture` |
 | H3 — Combined modes — cap wins | `CutPlannerTest#bothModeCapWinsWhenLarger` |
 | H4 — Lossless (`-c copy`) | `EngineSmokeTest#elementaryStreamMd5MatchesAfterRoundTrip` |
 | H5 — All subtitle tracks preserved | `EngineSmokeTest#allSubStreamsPresentInPart1` |

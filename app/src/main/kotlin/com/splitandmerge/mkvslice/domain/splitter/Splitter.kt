@@ -79,7 +79,6 @@ class Splitter @Inject constructor(
                 mode = mode,
                 requestedParts = job.requestedParts,
                 targetCapBytes = job.targetCapBytes ?: (9L * 1024 * 1024 * 1024),
-                ceilingBytes = job.ceilingCapBytes ?: (9L * 1024 * 1024 * 1024 + 500 * 1024 * 1024),
                 durationSeconds = probeResult.format.durationSeconds,
                 totalSizeBytes = probeResult.format.sizeBytes,
                 keyframes = keyframes
@@ -108,9 +107,7 @@ class Splitter @Inject constructor(
             checkSpace(
                 outputDirUri = job.outputDirUri,
                 totalBytes = (probeResult.format.sizeBytes - keep.values.sumOf { it.sizeBytes ?: 0L }).coerceAtLeast(0L),
-                largestPartBytes = largestPartBytes(
-                    probeResult.format.sizeBytes, probeResult.format.durationSeconds, plan.cuts
-                )
+                largestPartBytes = largestPartBytes(probeResult.format.sizeBytes, plan.partBytes)
             )
 
             // 3. Create or resume parts
@@ -152,8 +149,9 @@ class Splitter @Inject constructor(
                     outDir = subfolder,
                     baseName = subfolder.name ?: job.outputBaseName,
                     manifestParts = manifestParts,
-                    ceilingBytes = plan.ceilingBytes,
+                    capBytes = job.targetCapBytes,
                     totalDurationSec = probeResult.format.durationSeconds,
+                    totalSizeBytes = probeResult.format.sizeBytes,
                     totalParts = actualTotalParts,
                     streams = probeResult.streams,
                     covers = covers
@@ -172,8 +170,9 @@ class Splitter @Inject constructor(
                 outDir = subfolder,
                 baseName = subfolder.name ?: job.outputBaseName,
                 manifestParts = manifestParts,
-                ceilingBytes = plan.ceilingBytes,
+                capBytes = job.targetCapBytes,
                 totalDurationSec = probeResult.format.durationSeconds,
+                totalSizeBytes = probeResult.format.sizeBytes,
                 totalParts = actualTotalParts,
                 streams = probeResult.streams,
                 covers = covers
@@ -205,7 +204,7 @@ class Splitter @Inject constructor(
                 appVersion = BuildConfig.VERSION_NAME
             )
 
-            manifestWriter.writeManifest(subfolder.uri, subfolder.name ?: job.outputBaseName, manifest)
+            manifestWriter.writeManifest(subfolder, subfolder.name ?: job.outputBaseName, manifest)
 
             jobDao.updateProgress(jobId, JobStatus.DONE, 100, 0.0, 0, actualTotalParts, System.currentTimeMillis())
 
@@ -243,8 +242,9 @@ class Splitter @Inject constructor(
         outDir: DocumentFile,
         baseName: String,
         manifestParts: MutableList<ManifestPart>,
-        ceilingBytes: Long,
+        capBytes: Long?,
         totalDurationSec: Double,
+        totalSizeBytes: Long,
         totalParts: Int,
         streams: List<StreamInfo>,
         covers: List<AttachedFile>
@@ -302,7 +302,7 @@ class Splitter @Inject constructor(
                             id = jobId,
                             status = JobStatus.RUNNING,
                             pct = pct,
-                            speed = event.speed,
+                            speed = megabytesPerSecond(event.speed, totalSizeBytes, totalDurationSec),
                             eta = etaSeconds,
                             parts = totalParts,
                             now = System.currentTimeMillis()
@@ -318,10 +318,9 @@ class Splitter @Inject constructor(
                 }
             }
 
-            // Verify output size against ceiling
-            if (tempFile.length() > ceilingBytes) {
-                // Need re-split (Fallback logic not fully implemented, we will just warn for now)
-                Timber.w("Part $index exceeds ceiling cap! ${tempFile.length()} > $ceilingBytes")
+            // Only happens when the video has no place to cut within the limit
+            if (capBytes != null && tempFile.length() > capBytes) {
+                Timber.w("Part $index is larger than the limit: ${tempFile.length()} > $capBytes")
             }
 
             // Move temp file to final output directory
@@ -424,11 +423,11 @@ class Splitter @Inject constructor(
 
     companion object {
         /** About how big the largest part gets, with some room to spare. */
-        internal fun largestPartBytes(totalBytes: Long, durationSeconds: Double, cuts: List<Double>): Long {
-            if (durationSeconds <= 0) return totalBytes
-            val edges = listOf(0.0) + cuts + durationSeconds
-            val longest = edges.zipWithNext { start, end -> end - start }.max()
-            return (totalBytes * (longest / durationSeconds) * 1.1).toLong().coerceIn(0L, totalBytes)
-        }
+        internal fun largestPartBytes(totalBytes: Long, partBytes: List<Long>): Long =
+            ((partBytes.maxOrNull() ?: totalBytes) * 1.1).toLong().coerceIn(0L, totalBytes)
+
+        /** FFmpeg says how many seconds of video it handles per second. */
+        internal fun megabytesPerSecond(speed: Double, totalBytes: Long, durationSec: Double): Double? =
+            if (speed <= 0 || durationSec <= 0) null else speed * totalBytes / durationSec / (1024 * 1024)
     }
 }
