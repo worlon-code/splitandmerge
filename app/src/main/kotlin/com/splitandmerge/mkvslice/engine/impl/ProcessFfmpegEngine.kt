@@ -37,7 +37,7 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
 
         val isOver = AtomicBoolean(false)
         val session = FFmpegKit.executeWithArgumentsAsync(
-            args.toTypedArray(),
+            withoutLeftOvers(args).toTypedArray(),
             /* completeCallback */ { session ->
                 val exit = session.returnCode?.value ?: -1
                 Timber.tag("ENGINE").d("done token=%s exit=%d", token, exit)
@@ -84,5 +84,14 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
                 FFmpegKit.cancel(sessionId)
             }
         }
+    }
+
+    companion object {
+        /**
+         * FFmpegKit runs FFmpeg inside the app and never sets `-copyts` back, so it stays on for
+         * whatever runs next on the same thread. A split then gets parts with nothing in them.
+         * Every command therefore starts by switching it off; a later `-copyts` still counts.
+         */
+        internal fun withoutLeftOvers(args: List<String>): List<String> = listOf("-nocopyts") + args
     }
 }

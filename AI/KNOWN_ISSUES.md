@@ -87,6 +87,7 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-071 | MINOR | FIXED, not released | On a tablet with a long list, a new job could stay hidden above the jobs that show. The list held on to the job that was on top before. |
 | K-072 | MINOR | FIXED, not released | A split could get lost, or wait in the queue without being started, when its screen closed before the job was stored. Found by reading the code, not seen in a run. |
 | K-073 | MAJOR | FIXED, not released | With the phone held sideways, "Cancel Job" was below the edge of the progress screen and couldn't be reached, and the result screens had no room for the details of a merge or the list of parts. |
+| K-074 | MAJOR | FIXED, not released | A split only looked at whether the video engine reported an error. A part with nothing in it was saved, and the job said "Split Completed Successfully". Seen on a Galaxy S25+ with the smooth seeking trial build, where a setting left on by the trial emptied the middle parts. The split now stops with a message. The original video was never changed. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

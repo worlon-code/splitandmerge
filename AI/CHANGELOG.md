@@ -13,6 +13,7 @@
 - Several videos can be picked at once. They get the same settings, and are split one after the other.
 
 🔧 BUG FIXES
+- A split stops with a message when a part comes out empty, instead of saying that it was successful. (K-074)
 - Set Default Tracks no longer damages videos in which several tracks have no stored flag, and a job in which every file failed no longer says Done.
 - Merging keeps every video, audio and subtitle track, chapters, fonts, covers, the title, and the default and forced tracks.
 - Parts start exactly where the last one ended, so a merged video has every picture once and the right length.

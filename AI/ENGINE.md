@@ -117,6 +117,10 @@ Notes:
 - Subtitles that MKV can't hold and that aren't text stop the job with an explanation.
   See [SUBTITLES.md](SUBTITLES.md).
 
+**Settings that stay on:** FFmpegKit runs FFmpeg inside the app and never sets `-copyts` back, so the next
+command on the same thread runs with it too, and a split then gets empty parts (#104). `ProcessFfmpegEngine`
+puts `-nocopyts` in front of every command. `LeftOverSettingTest` checks it.
+
 ## 4. Merge — exact FFmpeg command & Disk Optimization
 
 To bypass JNI crash/segmentation faults (K-013) that occur when FFmpeg's background concat demuxer thread (`dmx0:concat`) internally closes SAF descriptors, a **Stage-then-concat** workflow is used with the following disk optimizations:
