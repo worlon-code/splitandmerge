@@ -941,9 +941,9 @@ def cancel_jobs():
 
 @step
 def cancel_while_reading():
-    push_long_video()
+    push_long_video("endless", hours=20, crf=32)  # must still be read when the screen is looked at
     start()
-    queue_split("long.mkv")
+    queue_split("endless.mkv")
     n = wait("Cancel Job", 10)
     t = texts()
     reading = "Analyzing video structure" in t
@@ -951,7 +951,7 @@ def cancel_while_reading():
     t0 = time.time()
     tap_node(n)
     gone = wait("Recent Jobs", 15)
-    got = wait_status("long", ("CANCELLED",), 15)
+    got = wait_status("endless", ("CANCELLED",), 15)
     check("cancel while reading: the job stops within 10 seconds",
           bool(gone) and got == "CANCELLED" and time.time() - t0 < 10, f"{got} after {time.time() - t0:.1f}s")
     # A job that only looks cancelled would hold this one up
@@ -960,6 +960,7 @@ def cancel_while_reading():
     end = wait_job(["Completed Successfully", "Failed", "Error"], 60)
     check("cancel while reading: the next job runs", end == "Completed Successfully", str(end))
     crashed("cancel_while_reading")
+    shell(f"rm -f {DEV}/endless.mkv")
 
 
 @step
