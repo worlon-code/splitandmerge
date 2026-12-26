@@ -11,6 +11,7 @@ object SplitCommand {
     /**
      * FFmpeg command that copies one part, from [startSec] to [endSec], without re-encoding.
      * Both times are timestamps as stored in the source, and [startSec] is on a keyframe.
+     * [streams] are the source's tracks, and the ones in [leftOut] don't go into the part.
      */
     fun build(
         source: String,
@@ -19,9 +20,11 @@ object SplitCommand {
         endSec: Double,
         isLastPart: Boolean,
         streams: List<StreamInfo> = emptyList(),
-        covers: List<AttachedFile> = emptyList()
+        covers: List<AttachedFile> = emptyList(),
+        leftOut: Set<Int> = emptySet()
     ): List<String> = buildList {
         val from = cutTime(startSec)
+        val kept = streams.filter { it.index !in leftOut }
         add("-hide_banner"); add("-y")
         // Keyframe times are absolute. Without this, FFmpeg adds the file's own start time to
         // them, and a source that doesn't start at 0 (.ts, a part made by this app) is cut in
@@ -38,15 +41,16 @@ object SplitCommand {
         add("-map"); add("-0:d?")
         // A copied cover would become a video track, so it is attached as a file instead
         streams.filter { it.isCover }.forEach { add("-map"); add("-0:${it.index}") }
+        leftOut.sorted().forEach { add("-map"); add("-0:$it") }
         add("-c"); add("copy")
-        addAll(SubtitleTracks.conversionArguments(streams))
+        addAll(SubtitleTracks.conversionArguments(kept))
         // FFmpeg seeks to the keyframe before the one asked for when a video has B-frames, and
         // would copy that whole extra stretch, which then plays twice after a merge.
         if (startSec > 0.0) {
             add("-copypriorss"); add("0")
             // That only covers copied tracks. A converted subtitle from before the cut is in the
             // last part already, and here its time would push the whole part back.
-            streams.filter { it.codecType == "subtitle" }.forEachIndexed { i, stream ->
+            kept.filter { it.codecType == "subtitle" }.forEachIndexed { i, stream ->
                 if (SubtitleTracks.isConverted(stream)) { add("-bsf:s:$i"); add("noise=drop=$EARLY") }
             }
         }

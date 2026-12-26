@@ -197,6 +197,7 @@ data class JobEntity(
     val splitFormat: String? = null,    // "BYTE" | null (null → structural FFmpeg)
     // v7
     val outputUri: String? = null,      // MERGE: the finished file. SPLIT: the folder with the parts
+    val leftOutTracks: String? = null,  // SPLIT: tracks that are left out, as "2,5". Null keeps them all
 )
 
 enum class JobType { SPLIT, MERGE }
@@ -283,6 +284,7 @@ Stored under `com.splitandmerge.mkvslice.preferences_pb`:
 | v4 → v5 | `jobs.splitFormat TEXT`, `parts.payloadOffset INTEGER`, `parts.partSha256 TEXT` | Migration_4_5 |
 | v5 → v6 | Tables for Set Default Tracks | Migration_5_6 |
 | v6 → v7 | `jobs.outputUri TEXT` | Migration_6_7 |
+| v7 → v8 | `jobs.leftOutTracks TEXT` | Migration_7_8 |
 
 A job and its parts or files are saved in one transaction (`JobDao`), so the service can't pick up a
 job that is only half saved. Retry puts the same row back in the queue (`JobDao.requeueJob`).

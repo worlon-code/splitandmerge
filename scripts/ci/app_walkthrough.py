@@ -445,7 +445,7 @@ def app_log(lines):
     print("  LOGCAT " + "\n  LOGCAT ".join(x[:300] for x in out.splitlines() if not skip.search(x)))
 
 
-def split_job(tag, byte=False):
+def split_job(tag, byte=False, leave_out=None):
     start()
     tap("Split", last=True)
     screen(f"{tag}_1_picker")
@@ -458,6 +458,16 @@ def split_job(tag, byte=False):
     t = screen(f"{tag}_3_config", scrolls=2)
     check(f"{tag}: config hides raw storage links", not any("content://" in x for x in t),
           "; ".join(x for x in t if "content://" in x)[:160])
+    if leave_out:
+        tap("Choose", scrolls=3)
+        t = screen(f"{tag}_3a_tracks", scrolls=2)
+        tap(leave_out, contains=True, scrolls=2)
+        for _ in range(3):
+            if any(x.startswith("Kept:") for x in texts()):
+                break
+            scroll(False)
+        t = screen(f"{tag}_3b_left_out")
+        check(f"{tag}: says what is kept", any(x.startswith("Kept:") for x in t), str(t)[:200])
     if byte:
         for _ in range(3):
             scroll(False)
@@ -763,6 +773,22 @@ def failed_job_and_retry():
     screen("63_after_retry")
     check("failed job: Retry makes the parts", len(set(files_on_device(OUT)) - before) > 1, "")
     crashed("failed_job")
+
+
+@step
+def split_without_subtitles():
+    """Leaves the subtitle track out. The other tracks stay."""
+    before = set(files_on_device(OUT))
+    if not split_job("64_tracks", leave_out="Subtitle, "):
+        return
+    src = probe(f"{WORK}/src.mkv")
+    for p in sorted(set(files_on_device(OUT)) - before):
+        if p.endswith(".mkv"):
+            dst = os.path.join(WORK, "tracks_" + os.path.basename(p))
+            adb("pull", p, dst)
+            got = probe(dst)
+            check("tracks: only the subtitle that was left out is missing",
+                  sorted(got[0] + ["subtitle"]) == sorted(src[0]), f"{got[0]}, source {src[0]}")
 
 
 @step

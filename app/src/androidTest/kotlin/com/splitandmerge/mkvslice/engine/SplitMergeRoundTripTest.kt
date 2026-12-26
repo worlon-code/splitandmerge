@@ -96,6 +96,17 @@ class SplitMergeRoundTripTest {
     }
 
     @Test
+    fun tracksThatWereLeftOutAreNotInTheParts() = runTest(timeout = TIMEOUT) {
+        val source = createRichMkv()
+        val merged = splitAndMerge(source, leftOutTracks = "1,4")
+
+        fun describe(probe: ProbeResult) = probe.streams.map { listOf(it.codecType, it.codecName, it.language, it.title) }
+        val before = describe(ffprobeEngine.probe(source.path))
+        assertEquals(before.filterIndexed { i, _ -> i != 1 && i != 4 }, describe(ffprobeEngine.probe(merged.path)))
+        assertEquals("sound and subtitles", packetCounts(source).slice(listOf(2, 3)), packetCounts(merged).drop(1))
+    }
+
+    @Test
     fun anInterruptedSplitMakesOnlyTheMissingPart() = runTest(timeout = TIMEOUT) {
         val source = createRichMkv()
         val split = job(JobType.SPLIT, "split").copy(
@@ -165,9 +176,9 @@ class SplitMergeRoundTripTest {
         assertEquals("packets of the other tracks", before.drop(1), after.drop(1))
     }
 
-    private suspend fun splitAndMerge(source: File): File {
+    private suspend fun splitAndMerge(source: File, leftOutTracks: String? = null): File {
         val split = job(JobType.SPLIT, "split").copy(
-            sourceUri = source.path, mode = SplitMode.EXACT_PARTS, requestedParts = PARTS
+            sourceUri = source.path, mode = SplitMode.EXACT_PARTS, requestedParts = PARTS, leftOutTracks = leftOutTracks
         )
         jobDao.upsert(split)
         splitter.runSplit(split.id)

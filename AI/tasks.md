@@ -167,7 +167,7 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | T-102 | TODO | Per-job "disable cleanup" toggle (K-006). | v0.0.4 |
 | T-103 | TODO | Two-pane treatments for S4 / S7 / S8 / S15 (K-003). | v0.0.5+ |
 | T-104 | TODO | Strip-metadata toggle. | v0.0.6 |
-| T-105 | TODO | Audio / subtitle track filters per job. | v0.0.7 |
+| T-105 | DONE for splits, not released | Choose the audio and subtitle tracks of a split ([#46](https://github.com/worlon-code/splitandmerge/issues/46), [plan](plans/2026-12-26-choose-tracks.md)). Merges keep every track. | next |
 | T-106 | TODO | Hardware-decoder thumbnails on File Details (MediaCodec, **not** for split). | v0.0.8 |
 | T-107 | TODO | Migrate engine to in-house FFmpeg build via Gradle. | v1.1 |
 | T-108 | TODO | Re-encode mode for too-few-keyframes files (K-004). Only as part of the separate Smooth seeking section (T-138). Split itself never re-encodes. | v1.1+ |

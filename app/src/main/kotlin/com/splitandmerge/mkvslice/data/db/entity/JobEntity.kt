@@ -30,6 +30,7 @@ data class JobEntity(
     val totalParts: Int? = null,        // Actual calculated parts by CutPlanner
     @ColumnInfo(defaultValue = "STRUCTURAL") val splitFormat: String = "STRUCTURAL",
     val outputUri: String? = null,      // The merged file, once written, or the folder with a split's parts
+    val leftOutTracks: String? = null,  // Tracks that a split leaves out, "2,5". Null keeps them all
 )
 
 /**

@@ -21,6 +21,7 @@ import com.splitandmerge.mkvslice.domain.storage.freeFileName
 import com.splitandmerge.mkvslice.domain.tracks.AttachedFile
 import com.splitandmerge.mkvslice.domain.tracks.extractAttachedFiles
 import com.splitandmerge.mkvslice.domain.tracks.SubtitleTracks
+import com.splitandmerge.mkvslice.domain.tracks.TrackChoice
 import com.splitandmerge.mkvslice.engine.EngineError
 import com.splitandmerge.mkvslice.engine.EngineEvent
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
@@ -70,7 +71,8 @@ class Splitter @Inject constructor(
             // 1. Probe input
             val uri = Uri.parse(job.sourceUri)
             val probeResult = ffprobeEngine.probe(job.sourceUri)
-            SubtitleTracks.requireSupported(probeResult.streams)
+            val leftOut = TrackChoice.leftOut(job.leftOutTracks, probeResult.streams)
+            SubtitleTracks.requireSupported(probeResult.streams.filter { it.index !in leftOut })
             val keyframes = ffprobeEngine.keyframes(job.sourceUri)
 
             // 2. Decide cut points
@@ -156,7 +158,8 @@ class Splitter @Inject constructor(
                     totalDurationSec = probeResult.format.durationSeconds,
                     totalParts = actualTotalParts,
                     streams = probeResult.streams,
-                    covers = covers
+                    covers = covers,
+                    leftOut = leftOut
                 )
                 lastCut = cut
             }
@@ -176,7 +179,8 @@ class Splitter @Inject constructor(
                 totalDurationSec = probeResult.format.durationSeconds,
                 totalParts = actualTotalParts,
                 streams = probeResult.streams,
-                covers = covers
+                covers = covers,
+                leftOut = leftOut
             )
 
             // 4. Emit JSON manifest
@@ -247,7 +251,8 @@ class Splitter @Inject constructor(
         totalDurationSec: Double,
         totalParts: Int,
         streams: List<StreamInfo>,
-        covers: List<AttachedFile>
+        covers: List<AttachedFile>,
+        leftOut: Set<Int>
     ) {
         if (finished != null) {
             manifestParts.add(ManifestPart(index, finished.name, startSec, endSec, finished.sizeBytes ?: 0L))
@@ -283,7 +288,8 @@ class Splitter @Inject constructor(
                 endSec = endSec,
                 isLastPart = index == totalParts,
                 streams = streams,
-                covers = covers
+                covers = covers,
+                leftOut = leftOut
             )
 
             ffmpegEngine.execute(cmd).collect { event ->

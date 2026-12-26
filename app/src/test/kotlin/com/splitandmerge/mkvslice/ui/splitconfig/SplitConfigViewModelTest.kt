@@ -5,12 +5,17 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import com.splitandmerge.mkvslice.data.db.JobDao
+import com.splitandmerge.mkvslice.engine.FfprobeEngine
+import com.splitandmerge.mkvslice.engine.FormatInfo
+import com.splitandmerge.mkvslice.engine.ProbeResult
+import com.splitandmerge.mkvslice.engine.StreamInfo
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.data.settings.SettingsState
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.cleanup.TitleCleaner
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -35,6 +40,7 @@ class SplitConfigViewModelTest {
     private val titleCleaner = mockk<TitleCleaner>(relaxed = true)
     private val settingsRepository = mockk<SettingsRepository>(relaxed = true)
     private val outputFolderValidator = mockk<OutputFolderValidator>()
+    private val ffprobeEngine = mockk<FfprobeEngine>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
     private val contentResolver = mockk<ContentResolver>(relaxed = true)
 
@@ -77,7 +83,7 @@ class SplitConfigViewModelTest {
                 flowOf(SettingsState(defaultOutputFolderUri = "content://default_folder"))
 
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
 
         assertEquals("content://default_folder", viewModel.state.value.outputFolder)
@@ -88,7 +94,7 @@ class SplitConfigViewModelTest {
         every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultCapGb = 0.5))
 
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         val shownFirst = viewModel.state.value.predictedPartCount
         viewModel.updateMode(viewModel.state.value.mode)
@@ -101,7 +107,7 @@ class SplitConfigViewModelTest {
     fun `an emptied size field gives no estimate and can't be started`() = runTest {
         every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         viewModel.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.SIZE_CAP_ONLY)
         viewModel.updateSizeCap(0f)
@@ -114,16 +120,71 @@ class SplitConfigViewModelTest {
         org.junit.Assert.assertTrue(viewModel.isConfigValid())
     }
 
+    private fun probeOf(vararg streams: StreamInfo) = ProbeResult(
+        format = FormatInfo("film.mkv", streams.size, "matroska", 60.0, 2_000_000_000L, 1000L),
+        streams = streams.toList()
+    )
+
+    @Test
+    fun `tracks that were left out are saved with the job, and a byte-exact split keeps them all`() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
+        coEvery { ffprobeEngine.probe("content://video") } returns probeOf(
+            StreamInfo(0, "video", "hevc"), StreamInfo(1, "audio", "eac3"),
+            StreamInfo(2, "audio", "aac"), StreamInfo(3, "subtitle", "subrip")
+        )
+        val saved = mutableListOf<JobEntity>()
+        coEvery { jobDao.upsert(capture(saved)) } returns Unit
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+        )
+        assertEquals(listOf(1, 2, 3), viewModel.state.value.tracks.map { it.index })
+
+        viewModel.startSplitJob(context)
+        viewModel.keepTrack(3, keep = false)
+        viewModel.keepTrack(1, keep = false)
+        viewModel.startSplitJob(context)
+        viewModel.keepTrack(1, keep = true)
+        viewModel.startSplitJob(context)
+        viewModel.updateByteSplit(true)
+        viewModel.startSplitJob(context)
+
+        assertEquals(listOf(null, "1,3", "3", null), saved.map { it.leftOutTracks })
+    }
+
+    @Test
+    fun `an audio file keeps at least one track`() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
+        coEvery { ffprobeEngine.probe("content://video") } returns probeOf(StreamInfo(0, "audio", "aac"))
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+        )
+        viewModel.keepTrack(0, keep = false)
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+        viewModel.keepTrack(0, keep = true)
+        org.junit.Assert.assertTrue(viewModel.isConfigValid())
+    }
+
+    @Test
+    fun `a video whose tracks can't be read can still be split`() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
+        coEvery { ffprobeEngine.probe(any()) } throws IllegalStateException("no")
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+        )
+        assertEquals(0, viewModel.state.value.tracks.size)
+        org.junit.Assert.assertTrue(viewModel.isConfigValid())
+    }
+
     @Test
     fun `split needs a folder and a name`() = runTest {
         val noFolder = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         org.junit.Assert.assertFalse(noFolder.isConfigValid())
 
         every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         org.junit.Assert.assertTrue(viewModel.isConfigValid())
         viewModel.updateBaseName("  ")
@@ -139,7 +200,7 @@ class SplitConfigViewModelTest {
         } returns OutputFolderValidation.Ok
 
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         viewModel.updateOutputFolder(folder)
 
@@ -157,7 +218,7 @@ class SplitConfigViewModelTest {
         } returns OutputFolderValidation.NotReachable
 
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         viewModel.updateOutputFolder(folder)
 
@@ -176,7 +237,7 @@ class SplitConfigViewModelTest {
         } returns validation
 
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         viewModel.updateOutputFolder(folder)
 
@@ -194,7 +255,7 @@ class SplitConfigViewModelTest {
         } returns OutputFolderValidation.NotReachable
 
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         viewModel.updateOutputFolder(folder)
 
@@ -210,7 +271,7 @@ class SplitConfigViewModelTest {
         io.mockk.coEvery { jobDao.upsert(capture(capturedJobs)) } returns Unit
 
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
 
         // 1. Check default state is valid (100 MB)
@@ -276,7 +337,7 @@ class SplitConfigViewModelTest {
             )
         )
         val vm2 = SplitConfigViewModel(
-            customSavedState, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            customSavedState, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         vm2.updateByteSplit(true)
         vm2.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.SIZE_CAP_ONLY)

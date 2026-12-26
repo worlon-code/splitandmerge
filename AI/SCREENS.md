@@ -109,6 +109,8 @@ Notes / edge cases
   (segmented toggle, default MB, binary units). Inline error shown for invalid
   input; Start/Continue disabled until valid. Warning chip displayed: "Byte
   parts are NOT individually playable".
+  **Audio and Subtitles** (normal splits only) says which tracks are kept. "Choose" opens the list, with a
+  tick for each track (`TrackPicker`). S6 shows "1 of 2" when something is left out.
 
 ### S6 — Split Confirmation
 

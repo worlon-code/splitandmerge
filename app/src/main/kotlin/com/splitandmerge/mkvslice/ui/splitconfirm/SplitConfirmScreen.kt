@@ -143,6 +143,14 @@ fun SplitConfirmScreen(
                             DetailRow(label = "Size Threshold", value = sizeCap)
                         }
 
+                        if (!state.isByteSplit) {
+                            listOf("Audio Tracks" to true, "Subtitle Tracks" to false).forEach { (label, isAudio) ->
+                                val tracks = state.tracks.filter { it.isAudio == isAudio }
+                                val kept = tracks.count { it.index !in state.leftOut }
+                                if (kept < tracks.size) DetailRow(label = label, value = "$kept of ${tracks.size}")
+                            }
+                        }
+
                         DetailRow(label = "Estimated Part Size", value = formatSizeGb(state.predictedPartSizeGb))
                         DetailRow(label = "Estimated Outputs", value = "${state.predictedPartCount} files")
                     }

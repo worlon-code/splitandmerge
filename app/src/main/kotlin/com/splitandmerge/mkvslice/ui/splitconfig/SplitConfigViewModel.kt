@@ -15,13 +15,18 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.tracks.TrackChoice
+import com.splitandmerge.mkvslice.domain.tracks.TrackOption
+import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.service.JobService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
 
@@ -41,8 +46,16 @@ data class SplitConfigState(
     val fileDurationSec: Double = 0.0,
     val predictedPartCount: Int = 3,
     val predictedPartSizeGb: Float = 0f,
-    val isByteSplit: Boolean = false
-)
+    val isByteSplit: Boolean = false,
+    /** The audio and subtitle tracks. Empty until the video has been read. */
+    val tracks: List<TrackOption> = emptyList(),
+    val leftOut: Set<Int> = emptySet(),
+    val hasVideo: Boolean = true
+) {
+    /** An audio file whose tracks are all left out. */
+    val nothingLeft: Boolean
+        get() = !isByteSplit && !hasVideo && tracks.isNotEmpty() && tracks.all { it.index in leftOut }
+}
 
 @HiltViewModel
 class SplitConfigViewModel @Inject constructor(
@@ -51,6 +64,7 @@ class SplitConfigViewModel @Inject constructor(
     private val titleCleaner: TitleCleaner,
     private val settingsRepository: SettingsRepository,
     private val outputFolderValidator: OutputFolderValidator,
+    private val ffprobeEngine: FfprobeEngine,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -80,6 +94,7 @@ class SplitConfigViewModel @Inject constructor(
             fileDurationSec = durationSec
         )
         recalculatePredictions()
+        loadTracks(uri)
 
         viewModelScope.launch {
             var firstEmission = true
@@ -97,6 +112,29 @@ class SplitConfigViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private fun loadTracks(uri: String) {
+        if (uri.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val streams = ffprobeEngine.probe(uri).streams
+                _state.value = _state.value.copy(
+                    tracks = TrackChoice.options(streams),
+                    hasVideo = streams.any { it.codecType == "video" && !it.isCover }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Then there is nothing to choose, and the split keeps every track
+                Timber.w(e, "Could not list the tracks")
+            }
+        }
+    }
+
+    fun keepTrack(index: Int, keep: Boolean) {
+        val leftOut = _state.value.leftOut
+        _state.value = _state.value.copy(leftOut = if (keep) leftOut - index else leftOut + index)
     }
 
     fun updateMode(mode: SplitMode) {
@@ -346,6 +384,7 @@ class SplitConfigViewModel @Inject constructor(
         val currentState = _state.value
         // Without a folder or a name the job could only fail later
         if (currentState.outputFolder.isEmpty() || currentState.baseName.isBlank()) return false
+        if (currentState.nothingLeft) return false
         if (currentState.isByteSplit) {
             if (currentState.mode == SplitMode.SIZE_CAP_ONLY) {
                 return isByteSizeCapValid()
@@ -410,7 +449,9 @@ class SplitConfigViewModel @Inject constructor(
                 progressPct = 0,
                 createdAt = System.currentTimeMillis(),
                 updatedAt = System.currentTimeMillis(),
-                splitFormat = if (currentState.isByteSplit) "BYTE" else "STRUCTURAL"
+                splitFormat = if (currentState.isByteSplit) "BYTE" else "STRUCTURAL",
+                // A byte-exact split copies the whole file
+                leftOutTracks = if (currentState.isByteSplit) null else TrackChoice.save(currentState.leftOut)
             )
             jobDao.upsert(jobEntity)
 

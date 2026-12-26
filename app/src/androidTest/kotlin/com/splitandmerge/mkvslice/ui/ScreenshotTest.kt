@@ -148,6 +148,7 @@ class ScreenshotTest {
     private val mockFileDetailsViewModel = FileDetailsViewModel(mockFfprobeEngine)
     private val mockSplitConfigViewModel = SplitConfigViewModel(
         savedStateHandle = mockSavedStateHandle,
+        ffprobeEngine = mockFfprobeEngine,
         jobDao = mockJobDao,
         titleCleaner = mockTitleCleaner,
         settingsRepository = mockSettingsRepository,
