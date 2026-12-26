@@ -318,7 +318,10 @@ class EbmlReader {
         var offset = start
         var trackNum = 0L
         var trackType = 0
-        var language = "und"
+        // A file may leave the language out. Matroska then says that it is English.
+        var language = "eng"
+        // The newer way to write the language. It counts more than the older one, whichever comes first.
+        var ietfLanguage: String? = null
         var flagDefault = 1 // implied
         var flagForced = 0 // implied
         var flagDefaultOffset: Long? = null
@@ -344,7 +347,8 @@ class EbmlReader {
                         val buf = ByteArray(el.size.toInt())
                         fd.seek(el.payloadOffset, 0)
                         fd.read(buf, 0, buf.size)
-                        language = String(buf).trimEnd { it == '\u0000' }
+                        val value = String(buf).trimEnd { it == '\u0000' }
+                        if (el.id == LANGUAGE_IETF_ID) ietfLanguage = value else language = value
                     }
                 }
                 CODEC_ID_ID -> {
@@ -394,7 +398,7 @@ class EbmlReader {
         return TrackInfo(
             trackNumber = trackNum,
             trackType = trackType,
-            language = language,
+            language = ietfLanguage?.takeIf { it.isNotBlank() && it != "und" } ?: language,
             flagDefault = flagDefault,
             flagForced = flagForced,
             name = name,
