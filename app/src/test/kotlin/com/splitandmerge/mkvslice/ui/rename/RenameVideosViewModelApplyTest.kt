@@ -692,4 +692,31 @@ class RenameVideosViewModelApplyTest {
         assertEquals("new1 (1).mkv", result.results.single().newName)
         assertEquals("new1 (1).mkv", viewModel.filesList.value.single().displayName)
     }
+
+    /** "Film 1080p" and "Film 720p" both become "Film", so the user unticks the one that can stay. */
+    @Test
+    fun test_untickingOneOfTwoClashingFiles_letsTheOtherOneThrough() = runTest {
+        fun row(id: String) = RenameFileRowState(
+            id = id, uri = "content://folder/$id.mkv", displayName = "$id.mkv", sizeBytes = 100L,
+            parentKey = "parent", parentKnown = true, supportsRename = true,
+            existingNamesInParent = listOf("one.mkv", "two.mkv"), isChecked = true,
+            originalBaseName = id, extension = ".mkv", newBaseName = id,
+            decision = RenameDecision.NO_CHANGE, targetName = "$id.mkv", isPickedFile = false
+        )
+        every { mockRenameRepository.scanFolder(any(), any(), any()) } returns
+            com.splitandmerge.mkvslice.domain.rename.VideoScanner.ScanResult(listOf(row("one"), row("two")), false)
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        viewModel.processPickedFolder(mockk(relaxed = true), false)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.updateManualName("one", "Film")
+        viewModel.updateManualName("two", "Film")
+        fun plan() = viewModel.filesList.value.map { it.decision to it.targetName }
+        assertEquals(listOf(RenameDecision.SKIP_COLLISION, RenameDecision.SKIP_COLLISION), plan().map { it.first })
+
+        viewModel.toggleCheck("two")
+        assertEquals(listOf(RenameDecision.RENAME to "Film.mkv", RenameDecision.NO_CHANGE to "two.mkv"), plan())
+
+        viewModel.toggleCheck("two")
+        assertEquals("the new name is not forgotten", listOf(RenameDecision.SKIP_COLLISION, RenameDecision.SKIP_COLLISION), plan().map { it.first })
+    }
 }
