@@ -107,6 +107,18 @@ needs a real phone, and is the first step below.
    ([#107](https://github.com/worlon-code/splitandmerge/issues/107)). The command now counts with the rate that
    FFmpeg tells the encoder, and tells it none when that one can't be true. Device tests do both on an
    emulator. A phone still has to show it in 4K.
+   *Fourth result, 2026-12-26:* on a Galaxy S21 FE (Android 16, Samsung's Exynos encoders):
+
+   | Video | Longest gap | Jump (the middle one of ten) | Speed |
+   |---|---|---|---|
+   | 1080p, 30 a second | 20.02 to 1.02 s | 1646 to between 105 and 126 ms | 1.5 to 1.7 times real time |
+   | 4K, 24 a second | 20.02 to 1.04 s | 1599 to 216 ms | 0.57 times real time |
+
+   Every sound and subtitle packet was kept, and the phone stayed at heat level 0 or 1 of 6. A 2-hour
+   film would take a little over an hour in 1080p and about 3.5 hours in 4K, so the section has to go
+   on in the background and show the time that is left. The phone's own decoder worked here, but was
+   not faster. This phone wrote the right frame rate into its 4K test video, so the wrong one of #107
+   still has to be tried on a phone: with a 4K video whose header says 30000, in **Try my video**.
 2. The job, one video. 3. The batch. 4. The checks for unsupported videos. 5. Docs and help text.
 
 ## Tests added/updated
