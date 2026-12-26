@@ -16,6 +16,7 @@ import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
 import com.splitandmerge.mkvslice.domain.storage.SafeName
+import com.splitandmerge.mkvslice.domain.transport.TransportSplitter
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.ui.components.SLIDER_PARTS
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -362,6 +363,7 @@ class SplitConfigViewModel @Inject constructor(
         // Without a folder or a name the job could only fail later
         if (currentState.outputFolder.isEmpty() || currentState.baseName.isBlank()) return false
         if (currentState.isByteSplit) {
+            if (currentState.predictedPartCount > TransportSplitter.MAX_PARTS) return false
             if (currentState.mode == SplitMode.SIZE_CAP_ONLY) {
                 return isByteSizeCapValid()
             }

@@ -8,7 +8,7 @@ class SplitSummaryTest {
     fun `a video that fits in one part is not said to be split`() {
         assertEquals(
             "This gives one part with the whole video in it. To split the video, pick a smaller size or more parts.",
-            splitSummary(1, 2.1f)
+            splitSummary(1, 2.1f, isValid = true)
         )
         assertEquals("1 file", filesText(1))
     }
@@ -17,8 +17,14 @@ class SplitSummaryTest {
     fun `several parts are counted with their size`() {
         assertEquals(
             "This will split the video into 3 parts, with each part averaging approximately 1.50 GB.",
-            splitSummary(3, 1.5f)
+            splitSummary(3, 1.5f, isValid = true)
         )
         assertEquals("3 files", filesText(3))
+    }
+
+    @Test
+    fun `settings that can't work say why`() {
+        assertEquals("This makes too many parts. At most 65535 are possible.", splitSummary(65536, 0f, isValid = false))
+        assertEquals("Invalid or incomplete split configuration.", splitSummary(0, 0f, isValid = false))
     }
 }
