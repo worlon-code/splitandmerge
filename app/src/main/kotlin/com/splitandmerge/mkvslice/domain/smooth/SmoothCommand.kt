@@ -72,7 +72,10 @@ object SmoothCommand {
         add("-c"); add("copy")
         addAll(SubtitleTracks.conversionArguments(streams))
         add("-map_metadata"); add("1")
-        add("-map_metadata:s:v:0"); add("1:s:v:0")
+        // Naming where one track's details come from would make FFmpeg forget those of all the others
+        video.language?.let { add("-metadata:s:v:0"); add("language=$it") }
+        video.title?.let { add("-metadata:s:v:0"); add("title=$it") }
+        if (video.disposition["default"] == 1) { add("-disposition:v:0"); add("default") }
         add("-map_chapters"); add("1")
         shape(video)?.let { add("-aspect:v:0"); add(it) }
         // A recording can start hours into the day. Players show such a file as hours long

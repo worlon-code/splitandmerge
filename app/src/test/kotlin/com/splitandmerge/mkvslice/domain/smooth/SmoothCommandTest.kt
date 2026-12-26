@@ -62,6 +62,19 @@ class SmoothCommandTest {
     }
 
     @Test
+    fun everyTrackKeepsItsLanguageAndName() {
+        fun join(video: StreamInfo) = SmoothCommand.join("p.ts", "in.mkv", "out.mkv", listOf(video, audio))
+        val named = join(video.copy(language = "jpn", title = "Main", disposition = mapOf("default" to 1)))
+        assertTrue(named.windowed(2).containsAll(listOf(
+            listOf("-metadata:s:v:0", "language=jpn"), listOf("-metadata:s:v:0", "title=Main"), listOf("-disposition:v:0", "default")
+        )))
+        val plain = join(video)
+        assertFalse(plain.any { it.startsWith("-metadata") || it.startsWith("-disposition") })
+        // With this for one track, FFmpeg leaves out the languages of all the others
+        assertFalse((named + plain).any { it.startsWith("-map_metadata:") })
+    }
+
+    @Test
     fun picturesKeepTheirOwnTimes() {
         assertEquals("passthrough", encode().after("-fps_mode"))
         assertEquals("-1", encode().after("-enc_time_base"))
