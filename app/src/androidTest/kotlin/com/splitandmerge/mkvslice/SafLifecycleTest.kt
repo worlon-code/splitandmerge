@@ -207,5 +207,6 @@ class SafLifecycleTest {
         override suspend fun resetDefaultTrackResultsForJob(jobId: String) {}
         override suspend fun recoverStuckJobs() {}
         override suspend fun recoverStuckParts() {}
+        override suspend fun filesStillNeeded(): List<String> = emptyList()
     }
 }

@@ -67,6 +67,8 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-051 | MAJOR | FIXED, not released | When the app was opened again while Set Default Tracks was at work, the Library took the running change for an interrupted one and offered to roll it back, which would have written into the video at the same time. A rollback that failed said nothing, and a deleted job was asked about every time the app opened. |
 | K-052 | MODERATE | FIXED, not released | Two quick presses on the back arrow closed two screens, and from a page right above the Library they left an empty window. Two quick presses on a button opened the next screen twice. |
 | K-053 | MAJOR | FIXED, not released | A split whose video was moved, deleted or no longer readable could stay at "Analyzing" forever instead of failing. FFmpegKit read a random open file of the app in place of the video. |
+| K-054 | MAJOR | FIXED, not released | The app closed while it read a video of several hours, or several long videos one after the other. FFmpegKit kept a list of every picture of the video in memory. |
+| K-055 | MODERATE | FIXED, not released | After a few hundred picked files, the app could lose its access to the output folder. Android remembers 512 files and folders for an app (128 before Android 11) and forgets the oldest. The app never gave any back. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |
