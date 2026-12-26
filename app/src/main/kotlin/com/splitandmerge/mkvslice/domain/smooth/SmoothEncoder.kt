@@ -121,13 +121,13 @@ class SmoothEncoder @Inject constructor(
      * encoder that refuses a video does so at once, and a failure hours later has another cause.
      */
     private suspend fun encodePicture(
-        job: JobEntity, probe: ProbeResult, ways: List<SmoothWay>, decoder: String?, picture: File
+        job: JobEntity, probe: ProbeResult, ways: List<SmoothWay>, decoder: SourceDecoder?, picture: File
     ) {
         var problem = ""
         for (way in ways) {
             Timber.i(
                 "Encoding the picture with %s at %d bits per second, reading it with %s",
-                way.codec, way.bitsPerSecond, decoder ?: "FFmpeg"
+                way.codec, way.bitsPerSecond, decoder?.let { if (it.isAndroidSoftware) "Android's decoder" else it.name } ?: "FFmpeg"
             )
             val started = System.nanoTime()
             var reached = 0.0

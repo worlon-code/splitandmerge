@@ -29,7 +29,7 @@ object SmoothCommand {
      * transport stream doesn't ask for it, so the picture goes into one of those, and [join] puts it
      * together with the rest.
      *
-     * [decoder] is FFmpeg's name of the decoder to use, or null to let it choose.
+     * [decoder] is the one FFmpeg is told to use, or null to let it choose.
      */
     fun encodePicture(
         source: String,
@@ -37,12 +37,15 @@ object SmoothCommand {
         streams: List<StreamInfo>,
         codec: SmoothCodec,
         videoBitsPerSecond: Long,
-        decoder: String? = null,
+        decoder: SourceDecoder? = null,
         profile: String? = null
     ): List<String> = buildList {
         add("-hide_banner"); add("-y")
         // By the track's own number, because a cover picture can come first
-        decoder?.let { add("-c:${mainVideo(streams).index}"); add(it) }
+        decoder?.let {
+            add("-c:${mainVideo(streams).index}"); add(it.name)
+            if (it.isAndroidSoftware) { add("-ndk_codec:${mainVideo(streams).index}"); add("1") }
+        }
         add("-copyts")
         add("-i"); add(source)
         add("-map"); add("0:${mainVideo(streams).index}")

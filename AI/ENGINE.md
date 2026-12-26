@@ -502,10 +502,14 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
 1. **Look** (`SmoothCheck`, `SeekCheck`): HDR, 10 bit, Dolby Vision, 3D, interlaced and odd sizes are refused with
    the reason. A second of the other tracks is copied to an MKV file first, so that a track that MKV can't hold
    stops the job at once and not after hours.
-- **AV1 sources** (`Av1Decoder`): FFmpeg's own `av1` decoder gives no picture without a graphics chip. So
-  `-c:N` goes before the input, with the track's own number: `av1_mediacodec` where the phone's chip decodes AV1 at
-  that size, else `libdav1d`, which is part of the app's FFmpeg (`ffmpeg-kit-video`). A chip decoder that fails
-  while it works is not replaced by dav1d.
+- **AV1 sources** (`Av1Decoder`): FFmpeg's own `av1` decoder gives no picture without a graphics chip. So a decoder
+  goes before the input, with the track's own number: `av1_mediacodec` for the phone's chip, else for Android's
+  software decoder (with `-ndk_codec:N 1`), else `libdav1d`, which is part of the app's FFmpeg. On a Xiaomi Pad 6,
+  reading 60 s of 1080p took 15 s with Android's decoder and 34 s with `libdav1d`. A decoder that fails while it
+  works is not replaced by another.
+- **Speed** (same tablet, 60 s of 1080p): H.264 sources take 14 s, and the encoder is the limit. Two jobs side by
+  side took 18 s together, three took 28 s. Passing pictures from decoder to encoder on the video chip
+  (`-hwaccel_output_format mediacodec`) fails in this FFmpeg package.
 2. **Encode the picture** (`SmoothCommand.encodePicture`) with `h264_mediacodec` or `hevc_mediacodec` into
    `cache/smooth_picture.ts`. Straight into an MKV file, Android's encoder can hang. When an encoder refuses the
    video at the start, the next one of `EncoderChoice.ways` is tried. No progress for 2 minutes counts as stuck.
