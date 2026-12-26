@@ -435,4 +435,21 @@ class SplitConfigViewModelTest {
         org.junit.Assert.assertFalse(viewModel.isConfigValid())
         assertEquals("Signs (+ or -) are not allowed", viewModel.getByteSizeCapError())
     }
+
+    @Test
+    fun aTypedNumberOfPartsThatTheSliderDoesNotHave_isBroughtIntoItsRange() = runTest {
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        fun partsAfterTyping(typed: Int): Int {
+            viewModel.updateByteSplit(true)
+            viewModel.updatePartsCount(typed)
+            viewModel.updateByteSplit(false)
+            return viewModel.state.value.partsCount
+        }
+
+        assertEquals(50, partsAfterTyping(500))
+        assertEquals(2, partsAfterTyping(0))
+        assertEquals(7, partsAfterTyping(7))
+    }
 }
