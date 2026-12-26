@@ -833,6 +833,15 @@ def job_status(name):
     return hit[0].text if hit else None
 
 
+def to_library():
+    """From a job's page, or from the result that it turns into when the job is done."""
+    for _ in range(5):
+        n = find("Back to Library") or find("Close")
+        if not n:
+            return
+        tap_node(n)
+
+
 def wait_status(name, wanted, secs):
     end, now = time.time() + secs, None
     while time.time() < end:
@@ -998,16 +1007,17 @@ def background_time_limit():
         shell("input keyevent 3")  # home: the limit counts while the app is in the background
         time.sleep(20)
         log = adb("logcat", "-d", "-v", "brief")
-        for x in [x for x in log.splitlines() if re.search(r"time limit|timed? ?out|DidNotStop|JobService", x, re.I)][:12]:
+        ours = re.compile(rf"time limit reached|timed? ?out.*{re.escape(PKG)}|{re.escape(PKG)}.*timed? ?out|DidNotStop", re.I)
+        for x in [x for x in log.splitlines() if ours.search(x)][:12]:
             print("  LOG", x[:240])
         crashed("background_time_limit")
+        check("time limit: Android ended the work", bool(ours.search(log)), "")
         check("time limit: the app is still alive", bool(shell(f"pidof {PKG}").strip()), "")
     finally:
         shell("device_config delete activity_manager data_sync_fgs_timeout_duration")
     shell(f"am start -W -n {PKG}/{ACT}")
     time.sleep(2)
-    if find("Close"):
-        tap("Close")
+    to_library()
     got = wait_status("later", ("DONE", "FAILED"), 90)
     screen("86_after_the_time_limit")
     check("time limit: the waiting job runs once the app is open again", got == "DONE", str(got))
