@@ -29,7 +29,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
+import com.splitandmerge.mkvslice.ui.components.PartsSlider
 import com.splitandmerge.mkvslice.ui.components.SizeField
 import com.splitandmerge.mkvslice.ui.components.rememberFolderName
 import com.splitandmerge.mkvslice.util.format.formatSizeGb
@@ -220,18 +220,7 @@ fun SplitConfigScreenTablet(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     if (state.mode == SplitMode.EXACT_PARTS || state.mode == SplitMode.BOTH) {
-                        Text(
-                            text = "Number of Parts: ${state.partsCount}",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        Slider(
-                            value = state.partsCount.toFloat(),
-                            onValueChange = { viewModel.updatePartsCount(it.toInt()) },
-                            valueRange = 2f..50f,
-                            steps = 47,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        PartsSlider(state.partsCount, viewModel::updatePartsCount)
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
