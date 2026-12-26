@@ -1,5 +1,7 @@
 package com.splitandmerge.mkvslice.ui
 
+import android.content.ContextWrapper
+import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -52,7 +54,12 @@ class LibraryScreenTest {
         every { mockDao.observeById("failed-1") } returns flowOf(failedJob)
         coEvery { mockDao.getById("failed-1") } returns failedJob
 
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        // Resume starts the job service, which needs the whole app behind it, so here it is only asked for
+        val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val context = object : ContextWrapper(app) {
+            override fun startForegroundService(service: Intent) = null
+            override fun startService(service: Intent) = null
+        }
         val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, context)
 
         composeTestRule.setContent {
