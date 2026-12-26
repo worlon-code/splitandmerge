@@ -322,7 +322,7 @@ fun SplitConfigScreenTablet(
                 Spacer(modifier = Modifier.weight(1f))
                 
                 Button(
-                    onClick = onConfirm,
+                    onClick = { if (viewModel.isFolderReady()) onConfirm() },
                     enabled = viewModel.isConfigValid(),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
