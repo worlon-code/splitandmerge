@@ -39,6 +39,15 @@ jobs:
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
+
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --warning-mode=summary
 
@@ -120,6 +129,15 @@ jobs:
 
       # The app ships arm64 libraries only, and FFmpeg's crash under the emulator's arm
       # translation (K-009). -PtestAbi adds the x86_64 ones to this debug build alone.
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
+
       - name: Run instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -182,6 +200,15 @@ jobs:
 
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
 
       - name: A release without its key stops
         run: |
@@ -250,6 +277,15 @@ jobs:
 
       - name: Install sample file tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg mkvtoolnix > /dev/null
+
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
 
       - name: Build the debug app
         run: ./gradlew :app:assembleDebug --no-daemon -q -PtestAbi=x86_64
