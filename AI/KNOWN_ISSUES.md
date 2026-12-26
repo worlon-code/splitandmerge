@@ -69,6 +69,7 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-053 | MAJOR | FIXED, not released | A split whose video was moved, deleted or no longer readable could stay at "Analyzing" forever instead of failing. FFmpegKit read a random open file of the app in place of the video. |
 | K-054 | MAJOR | FIXED, not released | The app closed while it read a video of several hours, or several long videos one after the other. FFmpegKit kept a list of every picture of the video in memory. |
 | K-055 | MODERATE | FIXED, not released | After a few hundred picked files, the app could lose its access to the output folder. Android remembers 512 files and folders for an app (128 before Android 11) and forgets the oldest. The app never gave any back. |
+| K-056 | MAJOR | FIXED, not released | A split or merge that failed at its end could be taken for a good one, with a file that was cut short. When FFmpeg printed many lines at once, the message with its result could be dropped. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

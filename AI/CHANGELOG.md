@@ -40,6 +40,7 @@
 - A split whose video was moved or deleted says so at once. It could stay at "Analyzing" forever. (K-053)
 - Splitting a video of several hours, or several long videos in a row, no longer closes the app while it reads them. (K-054)
 - The app keeps its access to the output folder, however many files were picked. (K-055)
+- A split or merge that fails always says so, also when FFmpeg prints many messages at once. (K-056)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.

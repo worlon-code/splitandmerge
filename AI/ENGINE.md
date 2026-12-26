@@ -54,7 +54,6 @@ interface FfmpegEngine {
 sealed class EngineEvent {
     data class Started(val token: String) : EngineEvent()
     data class Progress(val timeSeconds: Double, val speed: Double) : EngineEvent()
-    data class Stderr(val line: String) : EngineEvent()
     data class Completed(val exitCode: Int) : EngineEvent()
 }
 
@@ -71,7 +70,8 @@ object ProgressParser {
 ```
 
 `FfmpegEngine.execute(args)` returns a cold `Flow` that emits
-`Started → many Stderr/Progress → Completed`. Cancellation of the flow's
+`Started → many Progress → Completed`. Progress may be dropped when the collector is
+slow, but `Completed` always arrives (K-056). Cancellation of the flow's
 collector triggers `cancel(token)` which sends `SIGINT` to the child process.
 
 Implementation lives in `engine/impl/`. There is one implementation today,
@@ -247,11 +247,10 @@ override fun execute(args: List<String>): Flow<EngineEvent> = callbackFlow {
     val process = startNative(token, args)              // implementation-specific
     val collector = launch { process.stderr.lineFlow().collect { line ->
         ProgressParser.parseLine(line)?.let { trySend(it) }
-        trySend(EngineEvent.Stderr(line))
     }}
     val exit = process.awaitExit()
     collector.cancel()
-    trySend(EngineEvent.Completed(exit))
+    trySendBlocking(EngineEvent.Completed(exit))
     awaitClose { runCatching { process.signalInt() } } // SIGINT on flow cancel
 }
 ```
