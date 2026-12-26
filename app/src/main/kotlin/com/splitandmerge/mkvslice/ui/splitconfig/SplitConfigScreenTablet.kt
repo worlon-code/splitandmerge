@@ -298,11 +298,9 @@ fun SplitConfigScreenTablet(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = if (viewModel.isConfigValid() && state.predictedPartCount > 0) {
-                                splitSummary(state.predictedPartCount, state.predictedPartSizeGb)
-                            } else {
-                                "Invalid or incomplete split configuration."
-                            },
+                            text = splitSummary(
+                                state.predictedPartCount, state.predictedPartSizeGb, viewModel.isConfigValid()
+                            ),
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontSize = 15.sp,
                             lineHeight = 22.sp

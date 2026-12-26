@@ -391,4 +391,20 @@ class SplitConfigViewModelTest {
         assertEquals(2, partsAfterTyping(0))
         assertEquals(7, partsAfterTyping(7))
     }
+
+    @Test
+    fun moreBytePartsThanAPartFileCanCount_cantBeStarted() = runTest {
+        every { settingsRepository.settingsFlow } returns
+                flowOf(SettingsState(defaultOutputFolderUri = "content://default_folder"))
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        viewModel.updateByteSplit(true)
+        viewModel.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.EXACT_PARTS)
+
+        viewModel.updatePartsCount(65535)
+        org.junit.Assert.assertTrue(viewModel.isConfigValid())
+        viewModel.updatePartsCount(65536)
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+    }
 }
