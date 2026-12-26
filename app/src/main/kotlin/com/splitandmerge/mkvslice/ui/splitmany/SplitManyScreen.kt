@@ -31,7 +31,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
+import com.splitandmerge.mkvslice.ui.components.PartsSlider
 import com.splitandmerge.mkvslice.ui.components.SizeField
 import com.splitandmerge.mkvslice.ui.components.rememberFolderName
 import com.splitandmerge.mkvslice.util.format.formatFileSize
@@ -160,13 +160,7 @@ private fun SplitSettings(state: SplitManyState, viewModel: SplitManyViewModel) 
             }
         }
         if (state.mode != SplitMode.SIZE_CAP_ONLY) {
-            Text("Number of Parts: ${state.partsCount}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Slider(
-                value = state.partsCount.toFloat(),
-                onValueChange = { viewModel.updatePartsCount(it.toInt()) },
-                valueRange = 2f..50f,
-                steps = 47
-            )
+            PartsSlider(state.partsCount, viewModel::updatePartsCount)
         }
         if (state.mode != SplitMode.EXACT_PARTS) {
             SizeField(
