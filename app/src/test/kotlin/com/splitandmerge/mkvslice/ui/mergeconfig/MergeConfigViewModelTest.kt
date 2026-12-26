@@ -44,6 +44,7 @@ class MergeConfigViewModelTest {
         every { context.contentResolver } returns contentResolver
         every { titleCleaner.cleanTitle(any()) } returns "test_merged"
         every { settingsRepository.settingsFlow } returns flowOf(SettingsState())
+        every { outputFolderValidator.validate(any(), any(), any()) } returns OutputFolderValidation.Ok
         io.mockk.mockkStatic(Uri::class)
         val uriMap = mutableMapOf<String, Uri>()
         every { Uri.parse(any()) } answers {
@@ -220,5 +221,25 @@ class MergeConfigViewModelTest {
         viewModel.submitMergeJob {}
 
         coVerify { jobDao.insertJobWithFiles(match { it.outputBaseName == "AC_DC_ Live" }, any(), any()) }
+    }
+
+    @Test
+    fun aFolderThatIsGone_isSaidBeforeAJobIsMade() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://gone"))
+        every { outputFolderValidator.validate("content://gone", any(), any()) } returns OutputFolderValidation.NotReachable
+        val viewModel = MergeConfigViewModel(
+            jobDao, context, titleCleaner, settingsRepository, outputFolderValidator
+        )
+        viewModel.initMock("content://part1,content://part2")
+        viewModel.submitMergeJob {}
+
+        assertEquals(OutputFolderValidation.NotReachable, viewModel.validationResult.value)
+        coVerify(exactly = 0) { jobDao.insertJobWithFiles(any(), any(), any()) }
+
+        // The card is back in the phone
+        every { outputFolderValidator.validate("content://gone", any(), any()) } returns OutputFolderValidation.Ok
+        viewModel.dismissValidation()
+        viewModel.submitMergeJob {}
+        coVerify(exactly = 1) { jobDao.insertJobWithFiles(any(), any(), any()) }
     }
 }

@@ -48,6 +48,7 @@
 - A split or merge that fails always says so, also when FFmpeg prints many messages at once. (K-056)
 - A job that stops unexpectedly ends as failed and says why, and the next job starts. (K-057)
 - Videos with very long names can be split, also names in Telugu or Hindi, where a letter takes three times the space. (K-058)
+- When the saved output folder is gone or full, the app says so before a split or merge starts. (K-059)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.
