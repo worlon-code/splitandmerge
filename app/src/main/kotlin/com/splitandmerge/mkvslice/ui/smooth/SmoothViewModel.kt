@@ -15,6 +15,7 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.rename.READABLE_VIDEO_EXTENSIONS
 import com.splitandmerge.mkvslice.domain.rename.VideoScanner
 import com.splitandmerge.mkvslice.domain.smooth.EncoderChoice
+import com.splitandmerge.mkvslice.domain.smooth.PhoneDecoder
 import com.splitandmerge.mkvslice.domain.smooth.PhoneEncoder
 import com.splitandmerge.mkvslice.domain.smooth.SeekCheck
 import com.splitandmerge.mkvslice.domain.smooth.SmoothCheck
