@@ -6,6 +6,11 @@
 
 Status: `TODO`, `IN-PROGRESS`, `BLOCKED`, `DONE-v<x.y.z>`.
 
+Since 2026-12-26 every bug and feature also has a [GitHub issue](https://github.com/worlon-code/splitandmerge/issues),
+as the owner asked. Labels: `bug`, `feature`, `documentation`, `needs phone test`, `needs decision`.
+Close an issue only when a test that ran shows the fix, with a comment that names the commits and links the
+test run. A fix that was only read in the code stays open with `needs phone test`.
+
 ---
 
 ## Phase 1 — Scaffold
@@ -148,8 +153,8 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | T-136 | DONE, not released | One-file fixes F1 to F18 | agent |
 | T-137 | DONE, not released | Larger fixes, groups A to D. O9 waits for the owner. | agent |
 | T-134 | DONE, not released | Split and merge round trip on the emulator (`SplitMergeRoundTripTest`) | agent |
-| T-138 | PLAN | Re-encode one video or a batch for smooth seeking. Waits for the owner's OK on [the plan](plans/2026-12-26-smooth-seeking.md). | agent |
-| T-139 | LATER | Support more formats than MKV across the app | |
+| T-138 | PLAN | A separate section that re-encodes one video or a batch for smooth seeking ([#43](https://github.com/worlon-code/splitandmerge/issues/43)). Waits for the owner's OK on [the plan](plans/2026-12-26-smooth-seeking.md). | agent |
+| T-139 | LATER | Support more formats than MKV across the app ([#44](https://github.com/worlon-code/splitandmerge/issues/44)) | |
 
 ---
 
@@ -165,7 +170,7 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | T-105 | TODO | Audio / subtitle track filters per job. | v0.0.7 |
 | T-106 | TODO | Hardware-decoder thumbnails on File Details (MediaCodec, **not** for split). | v0.0.8 |
 | T-107 | TODO | Migrate engine to in-house FFmpeg build via Gradle. | v1.1 |
-| T-108 | TODO | Re-encode mode for too-few-keyframes files (K-004). Covered by T-138 once that is approved. | v1.1+ |
+| T-108 | TODO | Re-encode mode for too-few-keyframes files (K-004). Only as part of the separate Smooth seeking section (T-138). Split itself never re-encodes. | v1.1+ |
 | T-111 | TODO | (Optional) DebugCrashCollector: FileObserver on /data/tombstones | v0.0.6 |
 
 ---

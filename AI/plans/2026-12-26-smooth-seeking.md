@@ -13,8 +13,12 @@ format.
 
 `AGENTS.md` says "NEVER re-encode video or audio". This plan asks for one exception: **this feature,
 and only its video track, may be re-encoded.** Audio, subtitles, chapters and fonts are still copied.
-Split, merge, default tracks and rename keep the rule. The rule against GPL parts, such as x264, stays
-for everything.
+Split, merge, default tracks and rename keep the rule.
+
+The owner confirmed this scope on 2026-12-26: re-encoding is a separate new section of the app, and
+the features that exist today don't re-encode. The steps below still wait for the owner's OK.
+
+The rule against GPL parts, such as x264, stays for everything.
 
 ## What was looked at
 
@@ -32,7 +36,8 @@ needs a real phone, and is the first step below.
 
 ## Proposed change
 
-1. **Pick.** A "Smooth seeking" button in the library. Pick one video, several, or a folder.
+1. **A section of its own.** "Smooth seeking" gets its own entry in the library and its own screens. No
+   other feature leads into it or uses it. Pick one video, several, or a folder.
 2. **Look first.** The app reads each video's keyframes and marks it *Needs it*, *Already smooth* (one
    at least every 2 seconds) or *Can't be done here*, with the reason. Only the first kind is ticked, so nothing is
    encoded for no gain.
@@ -90,8 +95,8 @@ The feature is its own packages and one button. Reverting its commits removes it
 
 ## Later, and not part of this
 
-Using the same command for videos with too few keyframes to split (K-004), and wider support for other
-formats across the app (T-139).
+Wider support for other formats across the app (T-139). A video with too few keyframes to split (K-004)
+can be made smooth here first and then split, but Split itself never re-encodes.
 
 ## Sources
 

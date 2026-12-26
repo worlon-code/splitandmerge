@@ -3,6 +3,7 @@
 > Living document. Every "we know it's broken / not yet implemented" goes
 > here, with severity and a planned fix release. The agent appends rows
 > here at the moment of discovery — never silently ignores.
+> Each new one also gets a [GitHub issue](https://github.com/worlon-code/splitandmerge/issues).
 
 Severity legend:
 
