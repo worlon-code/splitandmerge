@@ -39,7 +39,8 @@ versions, which have no saved folder.
 - `LibraryViewModelTest`, `JobEntityTest`, `FinishedPartsTextTest`.
 - On the emulator: `JobDaoTest`, `LibraryScreenTest` (the button), and a real split in
   `SplitMergeRoundTripTest` whose last part breaks off. Only that part is made again.
-- Still to do on a real phone: switch the phone off, or close the app, in the middle of a large split.
+- On the emulator: the app was killed in the middle of a split. Resume made only the missing parts.
+- Still to do on a real phone: the same with a large split, and switching the phone off.
 
 ## Migration notes
 
