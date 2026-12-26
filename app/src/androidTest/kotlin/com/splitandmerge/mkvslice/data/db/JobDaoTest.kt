@@ -10,7 +10,10 @@ import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.PartStatus
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -192,5 +195,20 @@ class JobDaoTest {
             setOf("content://a", "content://film", "content://tracks"),
             dao.filesStillNeeded().filter { it.isNotEmpty() }.toSet()
         )
+    }
+
+    /** Cleaning up after a cancelled job must not wait for an answer from the database. */
+    @Test
+    fun theDatabaseDoesNotAnswerACancelledJob() = runBlocking {
+        dao.upsert(failedJob(JobType.SPLIT))
+        var answered = false
+
+        launch {
+            currentCoroutineContext().cancel()
+            dao.getById("job")
+            answered = true
+        }.join()
+
+        assertEquals(false, answered)
     }
 }

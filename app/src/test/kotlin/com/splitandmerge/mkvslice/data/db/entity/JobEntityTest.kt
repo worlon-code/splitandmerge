@@ -62,4 +62,12 @@ class JobEntityTest {
         ended.forEach { assertNull(it.failedIfNotEnded(IllegalStateException("late"), now = 50L)) }
         assertNull(failed.copy(status = JobStatus.QUEUED).failedIfNotEnded(null, now = 50L))
     }
+
+    @Test
+    fun `only a job that waits or runs can be cancelled`() {
+        // A second tap on Cancel would otherwise stop the job that comes next
+        val open = JobStatus.entries.filter { failed.copy(status = it).canBeCancelled() }
+
+        assertEquals(listOf(JobStatus.QUEUED, JobStatus.RUNNING), open)
+    }
 }

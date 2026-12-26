@@ -365,11 +365,12 @@ class TransportSplitter @Inject constructor(
                 subfolder.findFile("$partName.tmp")?.delete()
                 subfolder.findFile(partName)?.delete()
             }
+            // Before the database is asked: that throws when the job was cancelled
+            if (subfolder !== outDir && subfolder.listFiles().isEmpty()) subfolder.delete()
             // A job the user cancelled stays cancelled instead of turning into a failure
             if (jobDao.getById(jobId)?.status != JobStatus.CANCELLED) {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(e, "Split failed")))
             }
-            if (subfolder !== outDir && subfolder.listFiles().isEmpty()) subfolder.delete()
         }
     }
 }

@@ -50,6 +50,9 @@
 - Videos with very long names can be split, also names in Telugu or Hindi, where a letter takes three times the space. (K-058)
 - When the saved output folder is gone or full, the app says so before a split or merge starts. (K-059)
 - Title cleanup no longer cuts names like "Spider-Man" to "Spider". A cleanup rule that you changed yourself stays as it is. (K-060)
+- Cancelling a byte-exact split no longer leaves an empty folder behind. (K-061)
+- Tapping Cancel twice, or just as a job finishes, no longer cancels the next job or marks the finished one as cancelled. (K-062)
+- A job that was cut off when the app was closed now says so in plain words.
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.
