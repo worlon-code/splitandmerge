@@ -344,8 +344,9 @@ jobs:
           KS: ${{ secrets.KEYSTORE_B64 }}
           PROPS: ${{ secrets.KEYPROPS_B64 }}
         run: |
-          echo "$KS" | base64 -d > keystore.jks
-          echo "$PROPS" | base64 -d > keystore.properties
+          mkdir -p secrets
+          echo "$KS" | base64 -d > secrets/keystore.jks
+          echo "$PROPS" | base64 -d > secrets/keystore.properties
 
       - name: Build the release
         run: ./gradlew :app:assembleRelease -PrequireReleaseKey --no-daemon -q
