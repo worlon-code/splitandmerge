@@ -138,6 +138,16 @@ class SplitConfigViewModel @Inject constructor(
         }
     }
 
+    /** The saved folder can be gone or full by now. False shows the reason, before a job is made. */
+    fun isFolderReady(): Boolean {
+        val current = _state.value
+        val result = outputFolderValidator.validate(
+            current.outputFolder, current.fileSizeBytes, assumePermissionPersisted = false
+        )
+        _validationResult.value = result.takeIf { it !is OutputFolderValidation.Ok }
+        return result is OutputFolderValidation.Ok
+    }
+
     fun dismissValidation() {
         _validationResult.value = null
     }
