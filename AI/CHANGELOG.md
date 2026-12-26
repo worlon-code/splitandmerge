@@ -55,6 +55,8 @@
 - The split screen says so when a video is smaller than the size limit and stays in one part, and Enter no longer adds a line to a name. (K-068)
 - A byte-exact split that fails or is cancelled removes only the parts it made itself, and more parts than the format allows can no longer be started. (K-069)
 - Cancelling a job no longer crashes the app when the video engine ends at the same moment. (K-070)
+- On a tablet, a new job always shows on top of the list. (K-071)
+- A split starts even when its screen closes before the job is stored. (K-072)
 - A job that was cut off when the app was closed now says so in plain words.
 
 ⚡ IMPROVEMENTS
