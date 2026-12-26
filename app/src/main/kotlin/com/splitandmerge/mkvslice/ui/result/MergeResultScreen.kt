@@ -202,6 +202,10 @@ fun MergeResultScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 DetailRow(label = "Filename", value = uiState.outputFilename)
+                                // What the video was made for, so it is not left to the end of a list that scrolls
+                                uiState.longestJumpSeconds?.let {
+                                    DetailRow(label = "Jump Points", value = "At most %.1f seconds apart".format(it))
+                                }
                                 DetailRow(label = "Total Size", value = formatFileSize(uiState.outputSizeBytes))
                                 DetailRow(label = "Duration", value = MergeFormatters.formatDuration(uiState.durationSeconds))
                                 DetailRow(label = "Container", value = if (uiState.outputFilename.endsWith(".mp4", ignoreCase = true)) "MPEG-4 (MP4)" else "Matroska (MKV)")
@@ -212,9 +216,6 @@ fun MergeResultScreen(
                                 }
                                 if (uiState.attachmentCount > 0) {
                                     DetailRow(label = "Attachments", value = uiState.attachmentCount.toString())
-                                }
-                                uiState.longestJumpSeconds?.let {
-                                    DetailRow(label = "Jump Points", value = "At most %.1f seconds apart".format(it))
                                 }
                                 val elapsedSec = uiState.timeTakenMs / 1000L
                                 val elapsedMin = elapsedSec / 60
