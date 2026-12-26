@@ -135,7 +135,15 @@ class SmoothEncoderTest {
 
         smoothEncoder.run(id)
 
-        assertEquals("${jobDao.getById(id)!!.errorMessage} ${videoDecoders()}", JobStatus.DONE, jobDao.getById(id)!!.status)
+        // Not every device has one: the emulator with Android 11 has none. The app has to say so then
+        if (!hasAv1Decoder()) {
+            val message = jobDao.getById(id)!!.errorMessage.orEmpty()
+            assertTrue(message, "this phone can't read that" in message)
+            assertEquals(emptyList<String>(), outDir.list()!!.toList())
+            source.delete()
+            return@runBlocking
+        }
+        assertEquals("${jobDao.getById(id)!!.errorMessage}", JobStatus.DONE, jobDao.getById(id)!!.status)
         val made = File(outDir, "Film (smooth).mkv")
         val after = probeEngine.probe(made.path)
         assertTrue("still ${after.streams.first().codecName}", after.streams.first().codecName in setOf("h264", "hevc"))
@@ -147,10 +155,8 @@ class SmoothEncoderTest {
         Unit
     }
 
-    /** Says what the device has, when a video could not be read. */
-    private fun videoDecoders() = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
-        .filter { info -> !info.isEncoder && info.supportedTypes.any { it.startsWith("video/") } }
-        .joinToString(prefix = "Decoders: ") { "${it.name} ${it.supportedTypes.joinToString("+")}" }
+    private fun hasAv1Decoder() = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+        .any { !it.isEncoder && "video/av01" in it.supportedTypes }
 
     private fun asset(name: String) = File(context.cacheDir, name).apply {
         InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->

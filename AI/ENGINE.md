@@ -505,7 +505,7 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
 - **AV1 sources** (`PhoneDecoder`): FFmpeg's own `av1` decoder in the app's package gives no picture, and there is no
   dav1d in it. So `-c:N av1_mediacodec` goes before the input, with the track's own number. For Android's software
   decoder `-ndk_codec:N 1` is added, because FFmpeg passes over software decoders otherwise. Without any AV1
-  decoder the job stops with that reason.
+  decoder the job stops with that reason. Android 10 and later do not all have one: the Android 11 emulator has none.
 2. **Encode the picture** (`SmoothCommand.encodePicture`) with `h264_mediacodec` or `hevc_mediacodec` into
    `cache/smooth_picture.ts`. Straight into an MKV file, Android's encoder can hang. When an encoder refuses the
    video at the start, the next one of `EncoderChoice.ways` is tried. No progress for 2 minutes counts as stuck.

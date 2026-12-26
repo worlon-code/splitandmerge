@@ -31,7 +31,7 @@ class PhoneDecoder(
 
         /**
          * The decoder that FFmpeg gets on this phone for the picture of [video], or null when there is none.
-         * Android has had one for AV1 since Android 10, also on phones whose chip has none.
+         * Most phones with Android 10 or later have one for AV1, also where the chip has none. Not all do.
          */
         fun of(video: StreamInfo): PhoneDecoder? {
             if (!isNeededFor(video)) return null
