@@ -34,6 +34,9 @@
 - Set Default Tracks: files that already have the right tracks no longer make the job fail. (K-044)
 - Set Default Tracks: Cancel really forgets your choices, and a file that a second "Apply to all similar" leaves out no longer keeps the track of the first one. (K-045)
 - Parts are numbered with the digits 0 to 9 in every phone language. (K-046)
+- Set Default Tracks also updates the checksum of the track list, where a video has one. (K-047)
+- What you typed stays when the phone is turned: the name of a merged video, a new name pattern and "Include subfolders". (K-048)
+- Two quick presses on a start button no longer do the work twice. (K-049)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.

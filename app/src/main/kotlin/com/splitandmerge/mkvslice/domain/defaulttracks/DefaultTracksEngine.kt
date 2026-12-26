@@ -61,8 +61,14 @@ class DefaultTracksEngine @Inject constructor(
             return DefaultTracksEngineResult("UNCHANGED", "", plan.writeStrategy.name)
         }
 
+        val checksumEdit = try {
+            fileSystem.openFileDescriptor(uri, "r")?.use { TracksChecksum.edit(it, parsed, plan.fileEdits) }
+        } catch (e: IOException) {
+            return DefaultTracksEngineResult("SKIPPED", "signature-read-error: ${e.message}")
+        }
+
         // Compute the span
-        val sortedEdits = plan.fileEdits.sortedBy { it.originalOffset }
+        val sortedEdits = (plan.fileEdits + listOfNotNull(checksumEdit)).sortedBy { it.originalOffset }
         val firstChangedOffset = sortedEdits.first().originalOffset
         val lastChangedOffset = sortedEdits.last().originalOffset + sortedEdits.last().originalBytes.size
         val spanSize = (lastChangedOffset - firstChangedOffset).toInt()

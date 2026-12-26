@@ -604,11 +604,14 @@ class DefaultTracksViewModel @Inject constructor(
         }
     }
 
+    private var applying: CoroutineJob? = null
+
     fun applyChanges() {
         val checkedRows = _filesList.value.filter { it.isChecked && it.isMkv }
-        if (checkedRows.isEmpty()) return
+        // A second press can come before the screen has changed
+        if (checkedRows.isEmpty() || applying?.isActive == true) return
 
-        viewModelScope.launch {
+        applying = viewModelScope.launch {
             val jobId = UUID.randomUUID().toString()
             
             // Insert JobEntity
