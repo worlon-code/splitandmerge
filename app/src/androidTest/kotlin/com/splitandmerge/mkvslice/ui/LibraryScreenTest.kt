@@ -118,6 +118,7 @@ class LibraryScreenTest {
         val before = (40 downTo 1).map { job("Job $it", it.toLong()) }
         val stored = MutableStateFlow(before)
         every { mockDao.observeAll() } returns stored
+        every { mockDao.observeFinishedParts() } returns flowOf(emptyList())
 
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, context)
