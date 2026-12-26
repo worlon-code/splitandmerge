@@ -1049,6 +1049,7 @@ def background_time_limit():
     shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
     adb("logcat", "-c")
     try:
+        ours = re.compile(rf"time limit reached|timed? ?out.*{re.escape(PKG)}|{re.escape(PKG)}.*timed? ?out|DidNotStop", re.I)
         start()
         for _ in range(3):
             queue_split("endless.mkv")
@@ -1059,11 +1060,13 @@ def background_time_limit():
             to_library()
             if job_status("endless") == "RUNNING":
                 break
+            # The app is in the background while the file picker is open, so the limit can come there too
+            if ours.search(adb("logcat", "-d", "-v", "brief")):
+                break
             # On a fast machine the long job can be over before the second video is picked
             print("  the long job was already over, so both are started again")
             wait_status("later", ("DONE", "FAILED"), 90)
             shell(f"rm -rf {OUT}/*")
-        ours = re.compile(rf"time limit reached|timed? ?out.*{re.escape(PKG)}|{re.escape(PKG)}.*timed? ?out|DidNotStop", re.I)
         # The limit counts while the app is in the background. A slow emulator can miss the home key
         for _ in range(6):
             shell("input keyevent 3")
