@@ -196,7 +196,7 @@ class SplitConfigViewModelTest {
         every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://gone"))
         every { outputFolderValidator.validate("content://gone", any(), any()) } returns OutputFolderValidation.NotReachable
         val viewModel = SplitConfigViewModel(
-            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
 
         org.junit.Assert.assertFalse(viewModel.isFolderReady())
