@@ -67,6 +67,7 @@ class JobProgressViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("jobId" to jobId)),
             jobDao = mockDao,
             jobProgressTracker = jobProgressTracker,
+            partModeDetector = mockk(relaxed = true),
             context = mockContext
         )
         
@@ -98,6 +99,7 @@ class JobProgressViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("jobId" to jobId)),
             jobDao = mockDao,
             jobProgressTracker = jobProgressTracker,
+            partModeDetector = mockk(relaxed = true),
             context = mockContext
         )
         
@@ -128,6 +130,7 @@ class JobProgressViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("jobId" to jobId)),
             jobDao = mockDao,
             jobProgressTracker = jobProgressTracker,
+            partModeDetector = mockk(relaxed = true),
             context = mockContext
         )
         
@@ -145,5 +148,17 @@ class JobProgressViewModelTest {
         assertEquals(2, currentPart(listOf(part(1, PartStatus.DONE), part(2, PartStatus.RUNNING)), 3))
         assertEquals(3, currentPart(listOf(part(1, PartStatus.DONE), part(2, PartStatus.DONE)), 3))
         assertEquals(3, currentPart((1..3).map { part(it, PartStatus.DONE) }, 3))
+    }
+
+    @Test
+    fun `the label of a merge goes with its percentage`() {
+        assertEquals("Step 1 of 3 · Staging part 1 of 3", mergeLabel(0, 3, false))
+        assertEquals("Step 1 of 3 · Staging part 3 of 3", mergeLabel(32, 3, false))
+        assertEquals("Step 2 of 3 · Merging", mergeLabel(33, 3, false))
+        assertEquals("Step 3 of 3 · Copying to output", mergeLabel(66, 3, false))
+        // Exact parts are put together in one go
+        assertEquals("Merging part 1 of 3", mergeLabel(0, 3, true))
+        assertEquals("Merging part 2 of 3", mergeLabel(50, 3, true))
+        assertEquals("Merging part 3 of 3", mergeLabel(100, 3, true))
     }
 }
