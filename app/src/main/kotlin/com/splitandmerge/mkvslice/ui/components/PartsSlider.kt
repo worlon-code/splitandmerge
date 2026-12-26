@@ -10,7 +10,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-/** How many parts to make, from 2 to 50. */
+/** What [PartsSlider] can be set to. */
+val SLIDER_PARTS = 2..50
+
+/** How many parts to make. */
 @Composable
 fun PartsSlider(parts: Int, onPartsChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
@@ -19,8 +22,8 @@ fun PartsSlider(parts: Int, onPartsChange: (Int) -> Unit, modifier: Modifier = M
             value = parts.toFloat(),
             // The place for 7 can come as 6.9999995, so cutting off the decimals would give 6
             onValueChange = { onPartsChange(it.roundToInt()) },
-            valueRange = 2f..50f,
-            steps = 47,
+            valueRange = SLIDER_PARTS.first.toFloat()..SLIDER_PARTS.last.toFloat(),
+            steps = SLIDER_PARTS.count() - 2,
             modifier = Modifier.fillMaxWidth()
         )
     }
