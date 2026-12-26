@@ -63,6 +63,8 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-047 | MINOR | FIXED, not released | Set Default Tracks left the checksum of the track list as it was, so it no longer fitted. FFmpeg writes one, also into the parts that this app makes. Players that were tried play such a file, but a checking tool can call it damaged. |
 | K-048 | MINOR | FIXED, not released | Turning the phone threw away what was typed: the name of the merged video went back to the suggested one, a new name pattern was lost, and "Include subfolders" was cleared. |
 | K-049 | MAJOR | FIXED, not released | Two quick presses on Start Merge, Start Lossless Split or Apply made two jobs, so the whole work was done twice. |
+| K-050 | MINOR | FIXED, not released | The progress screen of a merge could name the wrong step, such as "Staging" while the parts were already being merged. A merge of byte-exact parts has no such steps, and showed them too. |
+| K-051 | MAJOR | FIXED, not released | When the app was opened again while Set Default Tracks was at work, the Library took the running change for an interrupted one and offered to roll it back, which would have written into the video at the same time. A rollback that failed said nothing, and a deleted job was asked about every time the app opened. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |
