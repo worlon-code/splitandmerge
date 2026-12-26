@@ -59,7 +59,17 @@ class LongVideoTest {
             assertNull(withTimeoutOrNull(50) { engine.keyframes(video.path) })
         }
         assertEquals(9000, withTimeout(120_000) { engine.keyframes(video.path) }.size)
-        assertTrue(context.cacheDir.list().orEmpty().none { it.endsWith(".pipe") })
+        assertTrue(context.cacheDir.list().orEmpty().none { it.startsWith("ffprobe-") })
+    }
+
+    @Test
+    fun manyVideosCanBeReadOneAfterAnother() = runBlocking {
+        val short = File(dir, "short.mkv")
+        // FFmpegKit has ten threads. What one run leaves behind on its thread must not break a later one.
+        repeat(25) { n ->
+            assertEquals("run $n", 300, withTimeout(60_000) { engine.keyframes(short.path) }.size)
+            assertEquals("run $n", 1, withTimeout(60_000) { engine.probe(short.path) }.streams.size)
+        }
     }
 
     private fun ffmpeg(vararg arguments: String) {
