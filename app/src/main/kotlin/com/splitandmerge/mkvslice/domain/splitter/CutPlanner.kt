@@ -141,7 +141,7 @@ internal class PartSizes(val duration: Double, val total: Long, private val keyf
         keyframes.last().position!! <= total
 
     /** Leaves some room, since a cut is not at the same byte for sound and picture. */
-    fun limitFor(cap: Long): Double = cap * if (isKnown) 0.97 else 0.95
+    fun limitFor(cap: Long): Double = cap * if (isKnown) SIZE_LIMIT_SHARE else 0.95
 
     /** Bytes from [start], or the start of the video, to [end]. */
     fun between(start: Double?, end: Double): Long = at(end) - (if (start == null) 0L else at(start))
@@ -158,3 +158,6 @@ internal class PartSizes(val duration: Double, val total: Long, private val keyf
 }
 
 private const val ROUNDING = 0.001
+
+/** How much of the size limit a part may fill. */
+internal const val SIZE_LIMIT_SHARE = 0.97

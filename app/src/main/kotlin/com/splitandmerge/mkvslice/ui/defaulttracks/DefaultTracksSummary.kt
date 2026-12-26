@@ -33,6 +33,13 @@ fun summarize(files: List<FileRowState>): DefaultTracksSummary {
     )
 }
 
+/** Why a whole job failed, in the words that the summary uses. [reasons] has one for each file it tried. */
+fun whyJobFailed(reasons: List<String>): String = when {
+    reasons.size == 1 -> reasons.single()
+    reasons.distinct().size == 1 -> "None of the files could be changed. ${reasons.first()}"
+    else -> "None of the files could be changed."
+}
+
 /** Turns the short codes of the engine and the file check into words. */
 fun whyNotChanged(status: String, reason: String): String = when {
     status in NEEDS_A_LOOK ->

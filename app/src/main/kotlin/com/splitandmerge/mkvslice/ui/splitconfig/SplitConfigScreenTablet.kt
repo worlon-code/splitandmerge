@@ -309,7 +309,7 @@ fun SplitConfigScreenTablet(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = splitSummary(
-                                state.predictedPartCount, state.predictedPartSizeGb, viewModel.isConfigValid()
+                                state.predictedPartCount, state.predictedPartSizeGb, viewModel.isConfigValid(), state.isPartCountAGuess
                             ),
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontSize = 15.sp,

@@ -14,6 +14,10 @@
 
 🔧 BUG FIXES
 - A split stops with a message when a part comes out empty, instead of saying that it was successful. (K-074)
+- Set Default Tracks can change the parts and merged videos that this app makes, and other files written by FFmpeg. (K-026)
+- The details of a job open fully, so that Resume, Retry and Delete are not under the phone's navigation bar. (K-075)
+- The number of parts shown before a split uses the limit that the split uses, and says "about" where it is a guess. (K-076)
+- When no track could be changed, the job in the library says why. (K-077)
 - Set Default Tracks no longer damages videos in which several tracks have no stored flag, and a job in which every file failed no longer says Done.
 - Merging keeps every video, audio and subtitle track, chapters, fonts, covers, the title, and the default and forced tracks.
 - Parts start exactly where the last one ended, so a merged video has every picture once and the right length.
@@ -75,7 +79,7 @@
 - Plain words when a file can't be read.
 
 📋 KNOWN ISSUES
-- Set Default Tracks skips files written by FFmpeg, and so files that this app made (K-026).
+- In a file written by FFmpeg, Set Default Tracks can only make a subtitle forced when the file has spare space (K-026).
 
 ## [0.0.16] — 2026-06-29
 
