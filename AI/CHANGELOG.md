@@ -38,6 +38,7 @@
 - The Library no longer offers to roll back a change that is still being made, and says whether a rollback worked. (K-051)
 - Two quick presses on the back arrow no longer leave an empty window, and a button opens its screen once. (K-052)
 - A split whose video was moved or deleted says so at once. It could stay at "Analyzing" forever. (K-053)
+- Splitting a video of several hours, or several long videos in a row, no longer closes the app while it reads them. (K-054)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.
