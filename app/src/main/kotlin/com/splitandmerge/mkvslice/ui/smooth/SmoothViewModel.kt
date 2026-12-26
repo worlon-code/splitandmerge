@@ -156,7 +156,8 @@ class SmoothViewModel @Inject constructor(
         try {
             val encoders = PhoneEncoder.all()
             val probe = ffprobeEngine.probeForEncoding(video.uri)
-            val problem = SmoothCheck.problem(probe, encoders)
+            val decoder = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover }?.let { PhoneDecoder.of(it) }
+            val problem = SmoothCheck.problem(probe, encoders, decoder)
             if (problem != null) return@withContext video.copy(need = SmoothNeed.IMPOSSIBLE, problem = problem)
             val gap = longestGapOf(ffprobeEngine, video.uri, probe)
             val isNeeded = gap > SeekCheck.SMOOTH_SECONDS

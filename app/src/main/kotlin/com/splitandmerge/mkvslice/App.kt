@@ -2,6 +2,7 @@ package com.splitandmerge.mkvslice
 
 import android.app.Application
 import android.content.SharedPreferences
+import android.os.Build
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.di.ApplicationScope
@@ -40,7 +41,7 @@ class App : Application() {
         appScope.launch(Dispatchers.IO) {
             try {
                 val logsDir = File(cacheDir, "logs")
-                Timber.plant(FileLoggingTree(logsDir))
+                Timber.plant(FileLoggingTree(logsDir, about = aboutAppAndPhone()))
                 LogPurger.purgeOldLogs(logsDir, 7)
             } catch (e: Exception) {
                 android.util.Log.e("MKVSliceApp", "Failed to plant FileLoggingTree or purge logs", e)
@@ -79,4 +80,8 @@ class App : Application() {
             }
         }
     }
+
+    private fun aboutAppAndPhone() =
+        "App ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE}), " +
+            "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}"
 }

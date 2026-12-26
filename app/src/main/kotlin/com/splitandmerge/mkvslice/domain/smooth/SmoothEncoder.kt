@@ -68,14 +68,15 @@ class SmoothEncoder @Inject constructor(
 
             val probe = ffprobeEngine.probeForEncoding(job.sourceUri)
             val encoders = PhoneEncoder.all()
-            SmoothCheck.problem(probe, encoders)?.let { throw SmoothException("This video can't be re-encoded here. $it") }
+            val decoder = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover }?.let { PhoneDecoder.of(it) }
+            SmoothCheck.problem(probe, encoders, decoder)?.let { throw SmoothException("This video can't be re-encoded here. $it") }
             val ways = EncoderChoice.ways(probe, SmoothSize.of(job.smoothSize), encoders)
             checkSpace(job, EncoderChoice.resultBytes(probe, ways))
             checkOtherTracks(job, probe, result)
             val oldKeyframes = ffprobeEngine.keyframes(job.sourceUri).map { it.time }
 
             jobProgressTracker.setPhaseHint(jobId, null)
-            encodePicture(job, probe, ways, picture)
+            encodePicture(job, probe, ways, decoder, picture)
 
             jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Finalizing)
             covers = ffmpegEngine.extractAttachedFiles(
@@ -119,10 +120,15 @@ class SmoothEncoder @Inject constructor(
      * Tries the [ways] in order. The next one only gets its turn when the last one failed at the start: an
      * encoder that refuses a video does so at once, and a failure hours later has another cause.
      */
-    private suspend fun encodePicture(job: JobEntity, probe: ProbeResult, ways: List<SmoothWay>, picture: File) {
+    private suspend fun encodePicture(
+        job: JobEntity, probe: ProbeResult, ways: List<SmoothWay>, decoder: PhoneDecoder?, picture: File
+    ) {
         var problem = ""
         for (way in ways) {
-            Timber.i("Encoding the picture with %s at %d bits per second", way.codec, way.bitsPerSecond)
+            Timber.i(
+                "Encoding the picture with %s at %d bits per second, reading it with %s",
+                way.codec, way.bitsPerSecond, decoder?.let { if (it.isSoftware) "Android's decoder" else "the phone's decoder" } ?: "FFmpeg"
+            )
             val started = System.nanoTime()
             var reached = 0.0
             val command = SmoothCommand.encodePicture(
@@ -130,9 +136,10 @@ class SmoothEncoder @Inject constructor(
                 output = picture.absolutePath,
                 streams = probe.streams,
                 codec = way.codec,
-                videoBitsPerSecond = way.bitsPerSecond
+                videoBitsPerSecond = way.bitsPerSecond,
+                decoder = decoder
             )
-            val exitCode = try {
+            val end = try {
                 runUnlessStuck(command, probe) { seconds, speed ->
                     reached = seconds
                     showProgress(job.id, seconds, probe.format.durationSeconds, speed)
@@ -141,24 +148,29 @@ class SmoothEncoder @Inject constructor(
                 // This job itself can have been cancelled too
                 currentCoroutineContext().ensureActive()
                 Timber.w("%s stopped after %.1f seconds of video", way.codec, reached)
-                STUCK
+                null
             }
-            if (exitCode == 0) {
+            if (end?.exitCode == 0) {
                 rememberSpeed(probe, (System.nanoTime() - started) / 1e9)
                 return
             }
-            problem = if (exitCode == STUCK) "The phone's encoder stopped answering." else "The phone's encoder can't handle this video."
+            problem = when {
+                end == null -> "The phone's encoder stopped answering."
+                // Not one picture came out, so the encoder never had its turn
+                end.couldNotDecode && reached == 0.0 -> "The picture of this video can't be read on this phone."
+                else -> "The phone's encoder can't handle this video."
+            }
             if (reached > EARLY_SECONDS) break
         }
         throw SmoothException("$problem Your original video is unchanged.")
     }
 
-    /** FFmpeg's exit code. Throws [TimeoutCancellationException] when nothing moves for a while. */
+    /** How FFmpeg ended. Throws [TimeoutCancellationException] when nothing moves for a while. */
     @OptIn(FlowPreview::class)
     private suspend fun runUnlessStuck(
         command: List<String>, probe: ProbeResult, onProgress: suspend (seconds: Double, speed: Double) -> Unit
-    ): Int {
-        var exitCode = -1
+    ): EngineEvent.Completed {
+        var end = EngineEvent.Completed(-1)
         var last = -1.0
         val length = probe.format.durationSeconds
         ffmpegEngine.execute(command)
@@ -172,11 +184,11 @@ class SmoothEncoder @Inject constructor(
                         val late = if (last > length + 1) probe.format.startTime else 0.0
                         onProgress((last - late).coerceIn(0.0, length), event.speed)
                     }
-                    is EngineEvent.Completed -> exitCode = event.exitCode
+                    is EngineEvent.Completed -> end = event
                     else -> {}
                 }
             }
-        return exitCode
+        return end
     }
 
     private suspend fun showProgress(jobId: String, seconds: Double, length: Double, speed: Double) {
@@ -300,7 +312,6 @@ class SmoothEncoder @Inject constructor(
         /** How much of the bar the picture gets. */
         internal const val PICTURE_PERCENT = 95
 
-        private const val STUCK = -2
         private const val STUCK_SECONDS = 120
         private const val EARLY_SECONDS = 10.0
     }

@@ -36,6 +36,10 @@ class PhoneEncoder(
     }
 }
 
+/** The picture is handled in whole blocks of 16 pixels, and the rest is cut off when it is shown. */
+internal fun takes(width: Int, height: Int, fits: (width: Int, height: Int) -> Boolean): Boolean =
+    fits(width, height) || fits((width + 15) / 16 * 16, (height + 15) / 16 * 16)
+
 /** One way to encode a video's picture. */
 data class SmoothWay(val codec: SmoothCodec, val bitsPerSecond: Long)
 
@@ -86,12 +90,8 @@ object EncoderChoice {
         val width = video.width ?: return false
         val height = video.height ?: return false
         val sideways = video.rotation % 180 != 0
-        return if (sideways) takes(height, width) else takes(width, height)
+        return if (sideways) takes(height, width, fits) else takes(width, height, fits)
     }
-
-    /** FFmpeg gives the encoder whole blocks of 16 pixels and has the rest cut off when it is shown. */
-    private fun PhoneEncoder.takes(width: Int, height: Int) =
-        fits(width, height) || fits((width + 15) / 16 * 16, (height + 15) / 16 * 16)
 
     private val EFFICIENT = setOf("hevc", "vp9", "av1", "vvc")
     private const val PICTURE_SHARE = 0.95
