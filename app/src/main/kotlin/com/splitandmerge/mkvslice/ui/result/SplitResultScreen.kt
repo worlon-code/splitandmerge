@@ -1,7 +1,7 @@
 package com.splitandmerge.mkvslice.ui.result
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.splitandmerge.mkvslice.ui.components.SHORT_SCREEN
 import com.splitandmerge.mkvslice.ui.components.shareVideo
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
@@ -75,12 +76,13 @@ fun SplitResultScreen(
             )
         }
     ) { padding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
         ) {
+            val isShort = maxHeight < SHORT_SCREEN
             when {
                 uiState.isLoading -> {
                     CircularProgressIndicator(
@@ -129,149 +131,156 @@ fun SplitResultScreen(
                             .fillMaxSize()
                             .padding(24.dp)
                     ) {
-                        Column(
+                        LazyColumn(
                             modifier = Modifier.weight(1f)
                         ) {
-                            // Success banner
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                            item {
+                                // Success banner
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Success",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.width(32.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            text = "Split Completed Successfully!",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = "Success",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.width(32.dp)
                                         )
-                                        Text(
-                                            text = "${uiState.partCount} part${if (uiState.partCount != 1) "s" else ""} generated from source video.",
-                                            fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column {
+                                            Text(
+                                                text = "Split Completed Successfully!",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 16.sp,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                            Text(
+                                                text = "${uiState.partCount} part${if (uiState.partCount != 1) "s" else ""} generated from source video.",
+                                                fontSize = 13.sp,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                            )
+                                        }
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.height(24.dp))
+
+                                Text(
+                                    text = "Generated Files",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.padding(bottom = 12.dp)
+                                )
                             }
 
-                            Spacer(modifier = Modifier.height(24.dp))
-
-                            Text(
-                                text = "Generated Files",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
-
-                            LazyColumn(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                itemsIndexed(uiState.outputs) { index, outputFile ->
-                                    Card(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 6.dp),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.surface
-                                        )
+                            itemsIndexed(uiState.outputs) { index, outputFile ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(16.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Movie,
-                                                contentDescription = "Video file",
-                                                tint = MaterialTheme.colorScheme.primary
+                                        Icon(
+                                            imageVector = Icons.Default.Movie,
+                                            contentDescription = "Video file",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(16.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = outputFile.name,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
-                                            Spacer(modifier = Modifier.width(16.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = outputFile.name,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                            Text(
+                                                text = if (outputFile.sizeBytes > 0L) {
+                                                    "Size: ${formatFileSize(outputFile.sizeBytes)}"
+                                                } else {
+                                                    "Size: —"
+                                                },
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        // Splits from before the addresses were saved can't be shared from here
+                                        if (outputFile.uri.isNotEmpty()) {
+                                            IconButton(onClick = { shareVideo(context, outputFile.uri) }) {
+                                                Icon(
+                                                    Icons.Default.Share,
+                                                    contentDescription = "Share",
+                                                    tint = MaterialTheme.colorScheme.secondary
                                                 )
-                                                Text(
-                                                    text = if (outputFile.sizeBytes > 0L) {
-                                                        "Size: ${formatFileSize(outputFile.sizeBytes)}"
-                                                    } else {
-                                                        "Size: —"
-                                                    },
-                                                    fontSize = 12.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                            // Splits from before the addresses were saved can't be shared from here
-                                            if (outputFile.uri.isNotEmpty()) {
-                                                IconButton(onClick = { shareVideo(context, outputFile.uri) }) {
-                                                    Icon(
-                                                        Icons.Default.Share,
-                                                        contentDescription = "Share",
-                                                        tint = MaterialTheme.colorScheme.secondary
-                                                    )
-                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Button(
-                                onClick = onMergePartsShortcut,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                            ) {
-                                Icon(Icons.Default.CallMerge, contentDescription = "Merge parts")
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    "Merge these parts back",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            OutlinedButton(
-                                onClick = onNavigateHome,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                            ) {
-                                Text("Back to Library", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            if (isShort) {
+                                item { SplitResultButtons(onMergePartsShortcut, onNavigateHome) }
                             }
                         }
+
+                        if (!isShort) SplitResultButtons(onMergePartsShortcut, onNavigateHome)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SplitResultButtons(onMergePartsShortcut: () -> Unit, onNavigateHome: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+    ) {
+        Button(
+            onClick = onMergePartsShortcut,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Icon(Icons.Default.CallMerge, contentDescription = "Merge parts")
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                "Merge these parts back",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = onNavigateHome,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Text("Back to Library", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

@@ -86,6 +86,7 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-070 | MAJOR | FIXED, not released | The app could crash when a running job was cancelled, by the user or by the time limit of Android 15. It happened when the video engine ended at the same moment as the request to stop it. |
 | K-071 | MINOR | FIXED, not released | On a tablet with a long list, a new job could stay hidden above the jobs that show. The list held on to the job that was on top before. |
 | K-072 | MINOR | FIXED, not released | A split could get lost, or wait in the queue without being started, when its screen closed before the job was stored. Found by reading the code, not seen in a run. |
+| K-073 | MAJOR | FIXED, not released | With the phone held sideways, "Cancel Job" was below the edge of the progress screen and couldn't be reached, and the result screens had no room for the details of a merge or the list of parts. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

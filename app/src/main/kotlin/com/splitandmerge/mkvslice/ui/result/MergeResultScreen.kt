@@ -1,7 +1,7 @@
 package com.splitandmerge.mkvslice.ui.result
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.merger.MergeFormatters
+import com.splitandmerge.mkvslice.ui.components.SHORT_SCREEN
 import com.splitandmerge.mkvslice.ui.components.playVideo
 import com.splitandmerge.mkvslice.ui.components.shareVideo
 import com.splitandmerge.mkvslice.ui.splitconfirm.DetailRow
@@ -57,7 +58,6 @@ fun MergeResultScreen(
     onNavigateHome: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -74,12 +74,13 @@ fun MergeResultScreen(
             )
         }
     ) { padding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
         ) {
+            val isShort = maxHeight < SHORT_SCREEN
             if (uiState.isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center)
@@ -215,55 +216,63 @@ fun MergeResultScreen(
                                 DetailRow(label = "Time Taken", value = elapsedStr)
                             }
                         }
+
+                        if (isShort) MergeResultButtons(uiState.outputUri, onNavigateHome)
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Button(
-                            onClick = { playVideo(context, uiState.outputUri) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = "Play Video")
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Play Video", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedButton(
-                            onClick = { shareVideo(context, uiState.outputUri) },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                        ) {
-                            Icon(Icons.Default.Share, contentDescription = "Share")
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Share File", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedButton(
-                            onClick = onNavigateHome,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                        ) {
-                            Text("Back to Library", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                    if (!isShort) MergeResultButtons(uiState.outputUri, onNavigateHome)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MergeResultButtons(outputUri: String, onNavigateHome: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+    ) {
+        Button(
+            onClick = { playVideo(context, outputUri) },
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Icon(Icons.Default.PlayArrow, contentDescription = "Play Video")
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Play Video", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = { shareVideo(context, outputUri) },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Icon(Icons.Default.Share, contentDescription = "Share")
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Share File", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = onNavigateHome,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Text("Back to Library", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
