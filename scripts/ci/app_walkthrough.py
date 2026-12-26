@@ -684,17 +684,30 @@ def byte_split_and_merge():
 
 @step
 def default_tracks():
+    set_default_tracks("defaults.mkv", f"{WORK}/src.mkv", "40_defaults")
+
+
+@step
+def default_tracks_without_room():
+    """A file that FFmpeg wrote, such as every part and merge of this app, has no spare room."""
+    adb("push", f"{WORK}/tmp.mkv", f"{DEV}/no_room.mkv")
+    set_default_tracks("no_room.mkv", f"{WORK}/tmp.mkv", "46_no_room")
+    shell(f"rm -f {DEV}/no_room.mkv")
+
+
+def set_default_tracks(name, src, tag):
+    """Makes the English audio the default one."""
     start()
     tap("Set defaults", contains=True)
     time.sleep(1)
-    t = screen("40_defaults_home")
+    screen(f"{tag}_1_home")
     tap("Select MKV File")
-    pick_file("AA_In", "defaults.mkv")
+    pick_file("AA_In", name)
     time.sleep(3)
-    t = screen("41_defaults_list")
-    tap("defaults.mkv", contains=True)
+    screen(f"{tag}_2_list")
+    tap(name, contains=True)
     time.sleep(1)
-    screen("42_defaults_editor", scrolls=1)
+    screen(f"{tag}_3_editor", scrolls=1)
     ns = nodes()
     eng = [n for n in ns if n.text.startswith("Track ") and re.search(r"\(ENG?\)", n.text)]
     print("  english rows", [(n.text, n.b) for n in eng])
@@ -702,27 +715,29 @@ def default_tracks():
         tap_node(eng[0])
     if find("Confirm"):
         tap("Confirm")
-    t = screen("43_defaults_ready", scrolls=1)
+    t = screen(f"{tag}_4_ready", scrolls=1)
     lab = next((x for x in t if x.lower().startswith("apply") and "similar" not in x.lower()), None)
     if lab:
         tap(lab)
         time.sleep(3)
         n = find("Apply") or find("Confirm") or find("Continue")
         if n:
-            screen("43b_defaults_confirm")
+            screen(f"{tag}_5_confirm")
             tap_node(n)
         wait("Processing Results Summary", 40)
-    screen("44_defaults_result", scrolls=1)
-    dst = f"{WORK}/defaults_after.mkv"
-    adb("pull", f"{DEV}/defaults.mkv", dst)
-    s, m = probe(f"{WORK}/src.mkv"), probe(dst)
-    changed = sha(dst) != sha(f"{WORK}/src.mkv")
+    screen(f"{tag}_6_result", scrolls=1)
+    dst = f"{WORK}/after_{name}"
+    adb("pull", f"{DEV}/{name}", dst)
+    s, m = probe(src), probe(dst)
+    changed = sha(dst) != sha(src)
     print(sh("mkvmerge", "-i", dst))
-    head = sh("ffprobe", "-v", "error", "-show_entries", "stream=index:stream_tags=language:stream_disposition=default", "-of", "csv=p=0", dst)
-    print("  default flags after:", head.replace("\n", " "))
-    check("default tracks: the change is written", changed, "")
-    check("default tracks: the video still opens", s == m, f"changed={changed} source {s} after {m}")
-    crashed("default_tracks")
+    rows = sh("ffprobe", "-v", "error", "-show_entries", "stream=codec_type:stream_tags=language:stream_disposition=default",
+              "-of", "csv=p=0", dst).split()
+    print("  default flags after:", rows)
+    check(f"{name}: the change is written", changed and "audio,1,eng" in rows and "audio,0,jpn" in rows, str(rows))
+    check(f"{name}: same size, and the video still opens",
+          s == m and os.path.getsize(src) == os.path.getsize(dst), f"changed={changed} source {s} after {m}")
+    crashed(name)
 
 
 @step
@@ -1030,6 +1045,8 @@ def resume_after_the_app_is_killed():
     t = screen("88_job_to_resume")
     check("resume: the job offers it and counts the finished parts", got == "FAILED" and "Resume" in t and
           any("parts are finished" in x or "part is finished" in x or "is finished" in x for x in t), f"{got} {str(t)[:300]}")
+    low = find("Resume")
+    check("resume: its button is above the phone's own bar", low and low.b[3] <= SIZE[1] - 126, f"{low and low.b} of {SIZE}")
     tap("Resume")
     end = wait_job(["Completed Successfully", "Failed"], 240) if find("Cancel Job") or wait("Cancel Job", 5) else None
     if not end:  # the list stays on the screen: follow the job there

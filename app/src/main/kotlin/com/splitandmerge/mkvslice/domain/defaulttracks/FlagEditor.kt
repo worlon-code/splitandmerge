@@ -7,6 +7,7 @@ class FlagEditor {
 
     companion object {
         private const val TRACKS_ID_LEN = 4
+        private const val NO_ROOM = "no-void-for-insert"
 
         fun getVintWidth(value: Long): Int {
             if (value < 0) throw IllegalArgumentException("Negative VINT value: $value")
@@ -144,6 +145,26 @@ class FlagEditor {
             return EditPlan(emptyList(), WriteStrategy.SKIPPED, "webm-write-not-supported-in-a0")
         }
 
+        val plan = planFor(parsed, trackEdits)
+        if (plan.skipReason != NO_ROOM) return plan
+        return planFor(parsed, trackEdits.map { it.insteadOfNoLacing() ?: it })
+    }
+
+    /**
+     * FFmpeg leaves no room for a missing default flag, but it stores in every track that no lacing is
+     * used. That is only a hint: each block of a track says itself whether it is laced. "Not the
+     * default track" takes the same three bytes, which differ in the first one only, so it can take
+     * the place of the hint.
+     */
+    private fun TrackEditRequirement.insteadOfNoLacing(): TrackEditRequirement? {
+        if (this !is TrackEditRequirement.PathB || fieldName != "FlagDefault") return null
+        val offset = track.noLacingOffset ?: return null
+        return TrackEditRequirement.PathA(
+            track, fieldName, offset, newValue = EbmlReader.FLAG_DEFAULT_ID.toInt(), oldValue = EbmlReader.FLAG_LACING_ID.toInt()
+        )
+    }
+
+    private fun planFor(parsed: ParsedMkv, trackEdits: List<TrackEditRequirement>): EditPlan {
         val pathAOps = trackEdits.filterIsInstance<TrackEditRequirement.PathA>()
         val pathBOps = trackEdits.filterIsInstance<TrackEditRequirement.PathB>()
 
@@ -190,7 +211,7 @@ class FlagEditor {
                 val taken = (growthByVoid[v.offset] ?: 0L) + growth
                 val need = if (v.type == 3) taken + tracksSizeFieldGrowth(parsed, taken) else taken
                 need <= v.payloadSize
-            } ?: return EditPlan(emptyList(), WriteStrategy.SKIPPED, "no-void-for-insert")
+            } ?: return EditPlan(emptyList(), WriteStrategy.SKIPPED, NO_ROOM)
 
             growthByVoid[donor.offset] = (growthByVoid[donor.offset] ?: 0L) + growth
             if (donor.type == 3) tracksGrowth += growth
@@ -201,7 +222,7 @@ class FlagEditor {
         }
 
         if (tracksGrowth > 0L) {
-            val sizeOffset = parsed.tracksOffset + TRACKS_ID_LEN
+            val sizeOffset = parsed.tracksOffset!! + TRACKS_ID_LEN
             val newSize = tracksPayloadSize(parsed) + tracksGrowth
             val newWidth = maxOf(parsed.tracksSizeVintWidth, getVintWidth(newSize))
             replacements.add(Replacement(sizeOffset, sizeOffset + parsed.tracksSizeVintWidth, encodeVint(newSize, newWidth)))

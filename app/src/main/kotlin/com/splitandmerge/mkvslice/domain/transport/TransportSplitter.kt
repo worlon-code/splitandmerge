@@ -23,6 +23,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.ceil
 
 @Singleton
 class TransportSplitter @Inject constructor(
@@ -101,11 +102,8 @@ class TransportSplitter @Inject constructor(
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Byte split requires a target cap size"))
                 return@withContext
             }
-            // Each part also holds a few bytes that describe it. They count too, since an upload or
-            // a memory card refuses a file that is one byte too large.
-            val partOverhead = 64L + 32L + 32L + 4L + originalFilename.toByteArray(Charsets.UTF_8).size
-            val payloadCap = if (capBytes > 2 * partOverhead) capBytes - partOverhead else capBytes
-            val count = Math.ceil(originalTotalSize.toDouble() / payloadCap).toLong().coerceAtLeast(1L)
+            val payloadSize = payloadCap(capBytes, originalFilename)
+            val count = partCount(originalTotalSize, capBytes, originalFilename)
             if (count > MAX_PARTS) {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Total parts exceed the limit of 65535"))
                 return@withContext
@@ -114,9 +112,9 @@ class TransportSplitter @Inject constructor(
             partPayloadSizes = LongArray(totalParts)
             for (idx in 0 until totalParts) {
                 partPayloadSizes[idx] = if (idx < totalParts - 1) {
-                    payloadCap
+                    payloadSize
                 } else {
-                    originalTotalSize - (totalParts - 1) * payloadCap
+                    originalTotalSize - (totalParts - 1) * payloadSize
                 }
             }
         }
@@ -373,5 +371,19 @@ class TransportSplitter @Inject constructor(
     companion object {
         /** The part files have room for two bytes of "part x of y". */
         const val MAX_PARTS = 65535
+
+        /**
+         * How much of the video fits in a part of [capBytes]. Each part also holds a few bytes that
+         * describe it. They count too, since an upload or a memory card refuses a file that is one
+         * byte too large.
+         */
+        private fun payloadCap(capBytes: Long, filename: String): Long {
+            val partOverhead = 64L + 32L + 32L + 4L + filename.toByteArray(Charsets.UTF_8).size
+            return if (capBytes > 2 * partOverhead) capBytes - partOverhead else capBytes
+        }
+
+        /** How many byte-exact parts a file of [sizeBytes] gives. */
+        fun partCount(sizeBytes: Long, capBytes: Long, filename: String): Long =
+            ceil(sizeBytes.toDouble() / payloadCap(capBytes, filename)).toLong().coerceAtLeast(1L)
     }
 }

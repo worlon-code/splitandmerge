@@ -47,6 +47,15 @@ class DefaultTracksSummaryTest {
     }
 
     @Test
+    fun `a failed job says what the summary says`() {
+        val noRoom = whyNotChanged("SKIPPED", "no-void-for-insert")
+        val notRead = whyNotChanged("SKIPPED", "provider-rejects-r")
+        assertEquals(noRoom, whyJobFailed(listOf(noRoom)))
+        assertEquals("None of the files could be changed. $noRoom", whyJobFailed(listOf(noRoom, noRoom)))
+        assertEquals("None of the files could be changed.", whyJobFailed(listOf(noRoom, notRead)))
+    }
+
+    @Test
     fun `no code of the engine reaches the screen`() {
         val codes = listOf(
             "SKIPPED" to "provider-rejects-r", "SKIPPED" to "not-mkv", "SKIPPED" to "parse-error: Segment element not found",

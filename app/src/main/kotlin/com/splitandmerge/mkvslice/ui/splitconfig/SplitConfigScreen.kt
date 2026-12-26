@@ -294,7 +294,7 @@ fun SplitConfigScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = splitSummary(
-                                state.predictedPartCount, state.predictedPartSizeGb, viewModel.isConfigValid()
+                                state.predictedPartCount, state.predictedPartSizeGb, viewModel.isConfigValid(), state.isPartCountAGuess
                             ),
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontSize = 14.sp

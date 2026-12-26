@@ -153,7 +153,7 @@ fun SplitConfirmScreen(
                         }
 
                         DetailRow(label = "Estimated Part Size", value = formatSizeGb(state.predictedPartSizeGb))
-                        DetailRow(label = "Estimated Outputs", value = filesText(state.predictedPartCount))
+                        DetailRow(label = "Estimated Outputs", value = filesText(state.predictedPartCount, state.isPartCountAGuess))
                     }
                 }
 
