@@ -22,6 +22,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
 
+import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -36,11 +37,16 @@ class ProcessFfprobeEngine @Inject constructor(
     /**
      * Runs ffprobe and waits for it. Reading the keyframes of a large file takes minutes, so the
      * wait has to end when the job is cancelled.
+     *
+     * Each run has a thread of its own. FFmpegKit keeps the name after `-o` for as long as the thread
+     * lives, and the next run with `-o` on the same thread fails.
      */
     private suspend fun run(vararg args: String): FFprobeSession = suspendCancellableCoroutine { cont ->
-        val session = FFprobeKit.executeWithArgumentsAsync(arrayOf(*args)) { finished ->
+        val ownThread = Executors.newSingleThreadExecutor()
+        val session = FFprobeKit.executeWithArgumentsAsync(arrayOf(*args), { finished ->
             if (cont.isActive) cont.resume(finished)
-        }
+        }, ownThread)
+        ownThread.shutdown() // after this run
         cont.invokeOnCancellation {
             Timber.tag("ENGINE").d("cancel ffprobe sessionId=%d", session.sessionId)
             FFmpegKit.cancel(session.sessionId)
