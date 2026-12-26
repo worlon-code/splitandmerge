@@ -2,6 +2,7 @@ package com.splitandmerge.mkvslice.smooth
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.SurfaceView
@@ -10,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +73,9 @@ class SmoothTrialActivity : ComponentActivity() {
                             Button(onClick = { start { trySamples(small = false) } }, enabled = !busy) { Text("Run the trial") }
                             Button(onClick = { pick.launch(arrayOf("video/*", "application/*")) }, enabled = !busy) { Text("Try my video") }
                         }
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            Button(onClick = { start { makeTestVideo() } }, enabled = !busy) { Text("Make a test video") }
+                        }
                         AndroidView(factory = { player }, modifier = Modifier.width(160.dp).height(90.dp))
                         val scroll = rememberScrollState()
                         LaunchedEffect(lines.size) { scroll.animateScrollTo(scroll.maxValue) }
@@ -97,6 +102,12 @@ class SmoothTrialActivity : ComponentActivity() {
             run(makeSample(1920, 1080, 30, 60, 8, SmoothCodec.H264.encoder).path, WAYS, player.holder.surface)
             run(makeSample(3840, 2160, 24, 20, 30, SmoothCodec.H264.encoder).path, listOf(BEST, BEST.copy(phoneDecoder = true)), player.holder.surface)
         }
+    }
+
+    /** About 1 GB */
+    @RequiresApi(29)
+    private suspend fun makeTestVideo() {
+        trial().makeTestVideo(seconds = 240, height = 1080, megabits = 35, encoder = SmoothCodec.H264.encoder)
     }
 
     private suspend fun tryOwnVideo(uri: Uri) {

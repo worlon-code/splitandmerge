@@ -1,5 +1,6 @@
 package com.splitandmerge.mkvslice.smooth
 
+import android.content.ContentValues
 import android.content.Context
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
@@ -7,7 +8,9 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.view.Surface
+import androidx.annotation.RequiresApi
 import com.antonkarpenko.ffmpegkit.FFmpegKit
 import com.antonkarpenko.ffmpegkit.FFmpegSession
 import com.antonkarpenko.ffmpegkit.FFprobeKit
@@ -81,11 +84,13 @@ class SmoothTrial(
     }
 
     /**
-     * Makes a video that is hard to jump in: a keyframe only every 20 seconds, moving
+     * Makes a video that is hard to jump in: a keyframe only every 20 seconds or so, moving
      * pictures with grain, two audio tracks and subtitles. [encoder] makes the picture. The one that
-     * is built into FFmpeg works on every phone.
+     * is built into FFmpeg works on every phone. A keyframe comes every [gap] seconds.
      */
-    suspend fun makeSample(width: Int, height: Int, rate: Int, seconds: Int, megabits: Int, encoder: String = "mpeg4"): File {
+    suspend fun makeSample(
+        width: Int, height: Int, rate: Int, seconds: Int, megabits: Int, encoder: String = "mpeg4", gap: Int = 20
+    ): File {
         val words = File(dir, "words.srt").apply {
             writeText("1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:04,000 --> 00:00:05,000\nGoodbye\n")
         }
@@ -96,13 +101,13 @@ class SmoothTrial(
         ffmpeg(
             "-y",
             "-f", "lavfi", "-i", "testsrc2=size=${width}x$height:rate=$rate:duration=$seconds,noise=alls=10:allf=t",
-            "-c:v", encoder, "-b:v", "${megabits}M", "-g", "${rate * 20}", "-bf", "0",
+            "-c:v", encoder, "-b:v", "${megabits}M", "-g", "${rate * gap}", "-bf", "0",
             "-pix_fmt", if (encoder == "mpeg4") "yuv420p" else "nv12",
             "-muxdelay", "0", "-muxpreload", "0", "-f", "mpegts", picture.path
         ).let { check(ReturnCode.isSuccess(it.returnCode)) { "Making the sample's picture failed: ${reason(it)}" } }
         ffmpeg(
             "-y", "-i", picture.path,
-            "-f", "lavfi", "-i", "sine=frequency=440:duration=$seconds",
+            "-f", "lavfi", "-i", "sine=frequency=440:beep_factor=4:duration=$seconds",
             "-f", "lavfi", "-i", "sine=frequency=880:duration=$seconds",
             "-i", words.path,
             "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s",
@@ -113,6 +118,35 @@ class SmoothTrial(
         picture.delete()
         say("Sample ${width}x$height, $rate fps, $seconds s made in ${seconds(start)} s")
         return file
+    }
+
+    /**
+     * Puts a video to split and merge in the folder Download/[TEST_FOLDER], for a phone that has none. The
+     * picture shows its time and the sound beeps every second, so a bad join can be seen and heard.
+     */
+    @RequiresApi(29)
+    suspend fun makeTestVideo(seconds: Int, height: Int, megabits: Int, encoder: String = "mpeg4"): Uri {
+        val sample = makeSample(height * 16 / 9, height, 30, seconds, megabits, encoder, gap = 2)
+        val resolver = context.contentResolver
+        val entry = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "Test video.mkv")
+            put(MediaStore.Downloads.MIME_TYPE, "video/x-matroska")
+            put(MediaStore.Downloads.RELATIVE_PATH, "Download/$TEST_FOLDER")
+        }
+        val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, entry)) { "Download can't be written to" }
+        try {
+            withContext(Dispatchers.IO) {
+                checkNotNull(resolver.openOutputStream(uri)) { "The video can't be written" }.use { out ->
+                    sample.inputStream().use { it.copyTo(out, 1 shl 20) }
+                }
+            }
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+        say("Test video: ${megabytes(sample.length())} MB, in Download/$TEST_FOLDER")
+        sample.delete()
+        return uri
     }
 
     /** Encodes [source] in every one of [ways]. With a [surface], a player then tries to jump in each result. */
@@ -272,9 +306,11 @@ class SmoothTrial(
 
     private fun megabytes(bytes: Long) = number(bytes / 1e6)
 
-    private companion object {
+    companion object {
+        const val TEST_FOLDER = "Splitter test"
+
         /** What is left for the picture in a normal video, after its sound. */
-        const val PICTURE_SHARE = 0.95
-        val PLACES = listOf(0.97, 0.13, 0.62, 0.31, 0.88, 0.05, 0.49, 0.74, 0.22, 0.55)
+        private const val PICTURE_SHARE = 0.95
+        private val PLACES = listOf(0.97, 0.13, 0.62, 0.31, 0.88, 0.05, 0.49, 0.74, 0.22, 0.55)
     }
 }

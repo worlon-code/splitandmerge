@@ -80,8 +80,9 @@ needs a real phone, and is the first step below.
    If the phone's encoder is not good enough, stop here and report.
    *Built on 2026-12-26:* debug builds have a second icon, "Smooth trial". **Run the trial** makes its
    own test videos on the phone (1080p for 60 seconds, then 4K), re-encodes them in several ways and
-   shows the speed, size, quality, tracks and jump times. **Try my video** does it with any video. The
-   results are also in `Android/data/com.splitandmerge.mkvslice/files/smooth-trial.txt`.
+   shows the speed, size, quality, tracks and jump times. **Try my video** does it with any video.
+   **Make a test video** puts a video of about 1 GB in the folder Download/Splitter test, to split and
+   merge on a phone that has no videos. The results are also in `Android/data/com.splitandmerge.mkvslice/files/smooth-trial.txt`.
    *First result, 2026-12-26:* on GitHub's Android 11 emulator, FFmpeg hung when it encoded straight
    into an MKV file with Android's encoder. In two steps it worked: the picture alone into a transport
    stream, then together with the copied tracks. A 10-second test video kept every picture, sound and
