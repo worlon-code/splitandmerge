@@ -155,6 +155,7 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | T-134 | DONE, not released | Split and merge round trip on the emulator (`SplitMergeRoundTripTest`) | agent |
 | T-138 | PLAN | A separate section that re-encodes one video or a batch for smooth seeking ([#43](https://github.com/worlon-code/splitandmerge/issues/43)). Waits for the owner's OK on [the plan](plans/2026-12-26-smooth-seeking.md). | agent |
 | T-139 | LATER | Support more formats than MKV across the app ([#44](https://github.com/worlon-code/splitandmerge/issues/44)) | |
+| T-140 | DONE, not released | Split several videos with the same settings ([#47](https://github.com/worlon-code/splitandmerge/issues/47), [plan](plans/2026-12-26-split-several.md)) | agent |
 
 ---
 

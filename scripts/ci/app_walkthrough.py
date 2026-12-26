@@ -792,6 +792,38 @@ def split_without_subtitles():
 
 
 @step
+def split_several():
+    """Picks two videos at once. Each one is split by a job of its own."""
+    before = set(files_on_device(OUT))
+    start()
+    tap("Split", last=True)
+    pick_files("AA_In", ["My.Show.S01E01.1080p.WEB-DL.x264.mkv", "defaults.mkv"])
+    time.sleep(3)
+    t = screen("65_several_1", scrolls=3)
+    if not check("several videos: one screen for all of them", "Split Several Videos" in t, str(t)[:300]):
+        return
+    check("several videos: the button counts them", "Split 2 videos" in t, str(t)[-300:])
+    tap("Split 2 videos")
+    time.sleep(3)
+    t = screen("66_several_queue")
+    check("several videos: the library shows the queue", "Video Splitter" in t, str(t)[:200])
+    folders = {}
+    for _ in range(30):
+        folders = {}
+        for p in set(files_on_device(OUT)) - before:
+            if p.endswith(".mkv"):
+                folders.setdefault(os.path.dirname(p), []).append(os.path.basename(p))
+        t = texts()
+        if len(folders) == 2 and not any(re.search(r"running|queued|waiting|pending", x, re.I) for x in t):
+            break
+        time.sleep(4)
+    screen("67_several_done")
+    check("several videos: each one has its parts in its own folder",
+          len(folders) == 2 and all(len(x) > 1 for x in folders.values()), str(folders)[:400])
+    crashed("split_several")
+
+
+@step
 def tablet():
     global SIZE
     shell("wm size 1600x2560; wm density 320; settings put system user_rotation 0")

@@ -19,6 +19,7 @@ The app uses 17 screens + 3 modal dialogs. Most reuse the same Stitch
 | S4 | File Details | `FileDetailsScreen` | `FileDetailsViewModel` | `file_details_light`, `file_details_dark` |
 | S5 | Split Configuration (phone) | `SplitConfigScreen` | `SplitConfigViewModel` | `split_configuration_light`, `split_configuration_dark` |
 | S5 | Split Configuration tablet | `SplitConfigScreenTablet` | same | `split_configuration_tablet_light`, `split_configuration_tablet_dark` |
+| S5m | Split Several Videos | `SplitManyScreen` | `SplitManyViewModel` | none (same parts as S5) |
 | S6 | Split Confirmation | `SplitConfirmScreen` | (derived state) | `split_confirmation_light`, `split_confirmation_dark` |
 | S7 | Split Progress | `JobProgressScreen` | `JobProgressViewModel` | `split_progress_light`, `split_progress_dark` |
 | S8 | Split Complete | `SplitResultScreen` | `SplitResultViewModel` | `split_complete_light`, `split_complete_dark` |
@@ -111,6 +112,15 @@ Notes / edge cases
   parts are NOT individually playable".
   **Audio and Subtitles** (normal splits only) says which tracks are kept. "Choose" opens the list, with a
   tick for each track (`TrackPicker`). S6 shows "1 of 2" when something is left out.
+
+### S5m — Split Several Videos
+
+- **Purpose:** Split several videos with the same mode, parts, cap and output folder.
+- **Inputs:** Two or more SAF URIs from the picker on S2. One video goes to S4 as before.
+- **Outputs:** One job per video, in the order of the list. Returns to S2, where the queue is.
+- **Notes:** Each video has its own name and can be taken off the list. A file that can't be read is marked
+  and skipped. Every track is kept. When the folder is too small for all of them, the app asks first.
+  Used on phones and tablets.
 
 ### S6 — Split Confirmation
 

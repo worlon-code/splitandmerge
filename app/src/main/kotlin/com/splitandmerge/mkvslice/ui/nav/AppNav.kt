@@ -32,6 +32,7 @@ import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreenTablet
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
 import com.splitandmerge.mkvslice.ui.splitconfirm.SplitConfirmScreen
+import com.splitandmerge.mkvslice.ui.splitmany.SplitManyScreen
 import com.splitandmerge.mkvslice.ui.oss.OssNoticesScreen
 import com.splitandmerge.mkvslice.ui.logs.LogViewerScreen
 import com.splitandmerge.mkvslice.ui.logs.LogViewerViewModel
@@ -96,7 +97,8 @@ fun AppNav(
                     },
                     onNavigateToMergeResult = { jobId ->
                         navController.navigate(Routes.mergeResult(jobId))
-                    }
+                    },
+                    onStartSplitManyFlow = { uris -> navController.navigate(Routes.splitMany(uris)) }
                 )
             } else {
                 LibraryScreen(
@@ -113,7 +115,8 @@ fun AppNav(
                     },
                     onNavigateToMergeResult = { jobId ->
                         navController.navigate(Routes.mergeResult(jobId))
-                    }
+                    },
+                    onStartSplitManyFlow = { uris -> navController.navigate(Routes.splitMany(uris)) }
                 )
             }
         }
@@ -169,6 +172,18 @@ fun AppNav(
                     onConfirm = { navController.navigate(Routes.SPLIT_CONFIRM) }
                 )
             }
+        }
+
+        composable(
+            route = Routes.SPLIT_MANY,
+            arguments = listOf(navArgument("uris") { type = NavType.StringType })
+        ) {
+            SplitManyScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.popBackStack() },
+                // The library shows the queue
+                onStarted = { navController.popBackStack(Routes.LIBRARY, inclusive = false) }
+            )
         }
 
         composable(Routes.SPLIT_CONFIRM) {

@@ -13,6 +13,7 @@ import com.splitandmerge.mkvslice.domain.cleanup.TitleCleaner
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.SplitMode
+import com.splitandmerge.mkvslice.domain.splitter.PartEstimate
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
 import com.splitandmerge.mkvslice.domain.tracks.TrackChoice
@@ -224,27 +225,8 @@ class SplitConfigViewModel @Inject constructor(
         } else {
             val totalSizeGb = fileSizeBytes.toFloat() / (1024f * 1024f * 1024f)
             val actualSizeGb = if (totalSizeGb > 0f) totalSizeGb else 0.1f
-            when {
-                // A field was emptied, so there is nothing to work out yet
-                currentMode != SplitMode.EXACT_PARTS && capGb <= 0f -> {
-                    predCount = 0
-                }
-                currentMode == SplitMode.EXACT_PARTS -> {
-                    predCount = parts
-                    predSize = if (parts > 0) actualSizeGb / parts else 0f
-                }
-                currentMode == SplitMode.SIZE_CAP_ONLY -> {
-                    val count = Math.ceil((actualSizeGb / capGb).toDouble()).toInt().coerceAtLeast(1)
-                    predCount = count
-                    predSize = actualSizeGb / count
-                }
-                else -> {
-                    val countFromCap = Math.ceil((actualSizeGb / capGb).toDouble()).toInt()
-                    val count = Math.max(parts, countFromCap).coerceAtLeast(1)
-                    predCount = count
-                    predSize = actualSizeGb / count
-                }
-            }
+            predCount = PartEstimate.count(currentMode, parts, capGb, fileSizeBytes)
+            predSize = if (predCount > 0) actualSizeGb / predCount else 0f
         }
         _state.value = _state.value.copy(
             predictedPartCount = predCount,
