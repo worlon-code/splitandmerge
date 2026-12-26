@@ -1073,10 +1073,17 @@ def background_time_limit():
             print("  the long job was already over, so both are started again")
             wait_status("later", ("DONE", "FAILED"), 90)
             shell(f"rm -rf {OUT}/*")
-        shell("input keyevent 3")  # home: the limit counts while the app is in the background
-        time.sleep(20)
-        log = adb("logcat", "-d", "-v", "brief")
         ours = re.compile(rf"time limit reached|timed? ?out.*{re.escape(PKG)}|{re.escape(PKG)}.*timed? ?out|DidNotStop", re.I)
+        # The limit counts while the app is in the background. A slow emulator can miss the home key
+        for _ in range(6):
+            shell("input keyevent 3")
+            time.sleep(10)
+            log = adb("logcat", "-d", "-v", "brief")
+            if ours.search(log):
+                break
+        else:
+            print("  in front:", shell("dumpsys activity activities | grep -i ResumedActivity").strip()[:300])
+            print("  service:", " ".join(shell(f"dumpsys activity services {PKG} | grep -iE 'foreground|fgs|timeout'").split())[:600])
         for x in [x for x in log.splitlines() if ours.search(x)][:12]:
             print("  LOG", x[:240])
         crashed("background_time_limit")
