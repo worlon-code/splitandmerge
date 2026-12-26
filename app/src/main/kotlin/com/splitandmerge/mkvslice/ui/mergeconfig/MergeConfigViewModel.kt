@@ -81,9 +81,9 @@ class MergeConfigViewModel @Inject constructor(
         _state.value = _state.value.copy(outputBaseName = name)
     }
 
-    fun updateOutputFolder(uri: String) {
+    private fun sizeOfAllParts(): Long {
         val parts = _state.value.partsUris.split(",").filter { it.isNotBlank() }
-        val needed = parts.mapNotNull { uriStr ->
+        return parts.mapNotNull { uriStr ->
             try {
                 Uri.parse(uriStr)
             } catch (e: Exception) {
@@ -105,8 +105,10 @@ class MergeConfigViewModel @Inject constructor(
                 0L
             }
         }
+    }
 
-        val result = outputFolderValidator.validate(uri, needed, assumePermissionPersisted = false)
+    fun updateOutputFolder(uri: String) {
+        val result = outputFolderValidator.validate(uri, sizeOfAllParts(), assumePermissionPersisted = false)
         _validationResult.value = result
         if (result is OutputFolderValidation.Ok) {
             try {
@@ -137,6 +139,14 @@ class MergeConfigViewModel @Inject constructor(
     fun submitMergeJob(onSuccess: (String) -> Unit) {
         // The button can still be pressed while the next screen comes in
         if (isStarted) return
+        // The saved folder can be gone or full by now. Say so before a job is made.
+        val folder = outputFolderValidator.validate(
+            _state.value.outputFolder, sizeOfAllParts(), assumePermissionPersisted = false
+        )
+        if (folder !is OutputFolderValidation.Ok) {
+            _validationResult.value = folder
+            return
+        }
         isStarted = true
         viewModelScope.launch {
             val currentState = _state.value

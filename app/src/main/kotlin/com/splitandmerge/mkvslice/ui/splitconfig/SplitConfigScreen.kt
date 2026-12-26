@@ -315,7 +315,7 @@ fun SplitConfigScreen(
             }
 
             Button(
-                onClick = onConfirm,
+                onClick = { if (viewModel.isFolderReady()) onConfirm() },
                 enabled = viewModel.isConfigValid(),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
