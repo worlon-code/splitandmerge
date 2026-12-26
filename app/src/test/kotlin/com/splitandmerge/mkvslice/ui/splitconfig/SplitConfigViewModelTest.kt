@@ -285,9 +285,13 @@ class SplitConfigViewModelTest {
         viewModel.updateByteSizeCapInput("1.5")
         org.junit.Assert.assertTrue(viewModel.isConfigValid())
         assertNull(viewModel.getByteSizeCapError())
-        viewModel.startSplitJob(context)
+        val started = viewModel.startSplitJob(context)
         assertEquals(1, capturedJobs.size)
         assertEquals(1610612736L, capturedJobs[0].targetCapBytes)
+
+        // A second press of the same button doesn't start it again
+        assertEquals(started, viewModel.startSplitJob(context))
+        assertEquals(1, capturedJobs.size)
 
         // (b) "0.5" + MB -> targetCapBytes == 524288
         viewModel.updateByteSplitSizeUnit(SizeUnit.MB)
