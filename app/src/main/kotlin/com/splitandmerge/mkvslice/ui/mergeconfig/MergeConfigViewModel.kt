@@ -55,8 +55,11 @@ class MergeConfigViewModel @Inject constructor(
         }
     }
 
-    // For now, mock some URIs if none provided
+    private var isStarted = false
+
+    /** The screen asks for this again after the phone is turned. What was typed since then stays. */
     fun initMock(uris: String) {
+        if (uris == _state.value.partsUris) return
         var baseName = "Merged_Output"
         val firstUriStr = uris.split(",").firstOrNull { it.isNotBlank() }
         if (firstUriStr != null) {
@@ -131,6 +134,9 @@ class MergeConfigViewModel @Inject constructor(
     }
 
     fun submitMergeJob(onSuccess: (String) -> Unit) {
+        // The button can still be pressed while the next screen comes in
+        if (isStarted) return
+        isStarted = true
         viewModelScope.launch {
             val currentState = _state.value
             val jobId = UUID.randomUUID().toString()

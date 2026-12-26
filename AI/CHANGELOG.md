@@ -32,6 +32,10 @@
 - Set Default Tracks: Cancel really forgets your choices, and a file that a second "Apply to all similar" leaves out no longer keeps the track of the first one. (K-045)
 - Parts are numbered with the digits 0 to 9 in every phone language. (K-046)
 - Set Default Tracks also updates the checksum of the track list, where a video has one. (K-047)
+- What you typed stays when the phone is turned: the name of a merged video, a new name pattern and "Include subfolders". (K-048)
+- Two quick presses on a start button no longer do the work twice. (K-049)
+- The progress screen of a merge names the step that is really running. (K-050)
+- The Library no longer offers to roll back a change that is still being made, and says whether a rollback worked. (K-051)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.

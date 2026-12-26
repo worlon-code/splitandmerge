@@ -121,7 +121,8 @@ class DefaultTracksViewModelTest {
         // Mock database calls
         coEvery { jobDao.insertJobWithFiles(any(), any(), any()) } just Runs
 
-        // Apply changes
+        // Apply changes. A second press right after it does nothing
+        viewModel.applyChanges()
         viewModel.applyChanges()
         testScheduler.advanceUntilIdle()
 

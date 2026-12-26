@@ -367,13 +367,18 @@ class SplitConfigViewModel @Inject constructor(
         return true
     }
 
+    private var started: Pair<SplitConfigState, String>? = null
+
+    /** The button can still be pressed while the next screen comes in, so the same split starts once. */
     fun startSplitJob(context: Context): String {
-        val jobId = UUID.randomUUID().toString()
         val currentState = _state.value
+        started?.let { (options, id) -> if (options == currentState) return id }
+        val jobId = UUID.randomUUID().toString()
 
         if (!isConfigValid()) {
             return jobId
         }
+        started = currentState to jobId
 
         viewModelScope.launch {
             val targetCapBytes = if (currentState.isByteSplit) {

@@ -157,6 +157,7 @@ class ScreenshotTest {
         savedStateHandle = mockSavedStateHandle,
         jobDao = mockJobDao,
         jobProgressTracker = mockJobProgressTracker,
+        partModeDetector = mockPartModeDetector,
         context = mockContext
     )
     private val mockMergeOrderViewModel = MergeOrderViewModel(
