@@ -21,10 +21,12 @@ import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.ui.components.SLIDER_PARTS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 
@@ -434,10 +436,11 @@ class SplitConfigViewModel @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
                 splitFormat = if (currentState.isByteSplit) "BYTE" else "STRUCTURAL"
             )
-            jobDao.upsert(jobEntity)
-
-            val intent = Intent(context, JobService::class.java)
-            context.startForegroundService(intent)
+            // This screen closes right away. The job is still stored and started when that comes first
+            withContext(NonCancellable) {
+                jobDao.upsert(jobEntity)
+                context.startForegroundService(Intent(context, JobService::class.java))
+            }
         }
 
         return jobId

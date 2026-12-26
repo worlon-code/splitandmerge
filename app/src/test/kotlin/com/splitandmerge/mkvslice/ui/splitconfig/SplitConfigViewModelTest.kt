@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.data.settings.SettingsState
@@ -11,11 +12,15 @@ import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.cleanup.TitleCleaner
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -406,5 +411,22 @@ class SplitConfigViewModelTest {
         org.junit.Assert.assertTrue(viewModel.isConfigValid())
         viewModel.updatePartsCount(65536)
         org.junit.Assert.assertFalse(viewModel.isConfigValid())
+    }
+
+    @Test
+    fun aSplitStartsAlsoWhenItsScreenIsGoneBeforeTheJobIsStored() = runTest {
+        every { settingsRepository.settingsFlow } returns
+                flowOf(SettingsState(defaultOutputFolderUri = "content://default_folder"))
+        val stored = CompletableDeferred<Unit>()
+        coEvery { jobDao.upsert(any()) } coAnswers { stored.await() }
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+
+        viewModel.startSplitJob(context)
+        viewModel.viewModelScope.cancel()
+        stored.complete(Unit)
+
+        verify(exactly = 1) { context.startForegroundService(any()) }
     }
 }
