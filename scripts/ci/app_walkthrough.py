@@ -196,7 +196,7 @@ def crashed(name):
     adb("logcat", "-c", "-b", "crash")
     if ("FATAL EXCEPTION" in log or "Fatal signal" in log) and (PKG in log or ".mkvslice.debug" in log):
         # A native crash says why at the top and has a long list of calls under it
-        why = [x[31:] for x in log.splitlines() if re.search(r"signal|Abort message|FATAL|Exception|Error|#[01][0-9] pc", x)]
+        why = [x[31:] for x in log.splitlines() if re.search(r"signal|Abort message|FATAL|Exception|Error|#[01][0-9] pc|at com.splitandmerge|at kotlin.collections", x)]
         print("CRASH " + name + "\n" + "\n".join(x[:300] for x in why[:45]) + "\n...\n" + log[-1200:], flush=True)
         check(name + ": no crash", False, "the app crashed")
     if f"ANR in {PKG}" in adb("logcat", "-d", "-s", "ActivityManager:E"):
