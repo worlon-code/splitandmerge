@@ -36,6 +36,7 @@
 - Two quick presses on a start button no longer do the work twice. (K-049)
 - The progress screen of a merge names the step that is really running. (K-050)
 - The Library no longer offers to roll back a change that is still being made, and says whether a rollback worked. (K-051)
+- Two quick presses on the back arrow no longer leave an empty window, and a button opens its screen once. (K-052)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.
