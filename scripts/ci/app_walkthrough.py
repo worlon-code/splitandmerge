@@ -174,9 +174,12 @@ def start(clear=False):
         shell(f"pm clear {PKG}")
     for _ in range(4):
         shell(f"am start -W -n {PKG}/{ACT}")
-        time.sleep(3)
-        top = shell("dumpsys activity activities | grep -m1 -i resumedactivity")
-        if "launcher" not in top.lower():
+        # Two looks: the home screen can still take over a moment after the app opened, and in between nothing is resumed
+        looks = []
+        for _ in range(2):
+            time.sleep(2)
+            looks.append(shell("dumpsys activity activities | grep -m1 -i resumedactivity").strip().lower())
+        if all(top and "launcher" not in top for top in looks):
             break
         # Just after the start of Android its home screen can come up over the app. A crash is found elsewhere
         print("  the home screen came up over the app; opening it again")
