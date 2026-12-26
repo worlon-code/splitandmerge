@@ -54,7 +54,7 @@ class SmoothCommandTest {
     @Test
     fun picturesKeepTheirOwnTimes() {
         assertEquals("passthrough", build().after("-fps_mode"))
-        assertEquals("demux", build().after("-enc_time_base"))
+        assertEquals("-1", build().after("-enc_time_base"))
         assertEquals("0", build().after("-bf"))
     }
 

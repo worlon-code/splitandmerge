@@ -105,7 +105,8 @@ object SmoothCommand {
         add("-pix_fmt"); add("nv12")
         // Every picture keeps its own time, also in videos whose frame rate changes
         add("-fps_mode"); add("passthrough")
-        add("-enc_time_base"); add("demux")
+        // -1 is the source's own clock. Newer FFmpeg calls it "demux", which the app's FFmpeg does not know
+        add("-enc_time_base"); add("-1")
     }
 
     private fun ending(
