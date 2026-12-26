@@ -31,6 +31,7 @@ class EbmlReader {
         const val FLAG_DEFAULT_ID = 0x88L
         const val FLAG_FORCED_ID = 0x55AAL
         const val FLAG_ENABLED_ID = 0xB9L
+        const val FLAG_LACING_ID = 0x9CL
         const val CUES_ID = 0x1C53BB6BL
         const val CLUSTER_ID = 0x1F43B675L
     }
@@ -332,6 +333,7 @@ class EbmlReader {
         var flagForced = 0 // implied
         var flagDefaultOffset: Long? = null
         var flagForcedOffset: Long? = null
+        var noLacingOffset: Long? = null
         var name: String? = null
         var codec = ""
         val voidsInTrackEntry = mutableListOf<VoidDonor>()
@@ -385,6 +387,9 @@ class EbmlReader {
                         flagDefaultOffset = el.payloadOffset
                     }
                 }
+                FLAG_LACING_ID -> {
+                    if (el.sizeLen == 1 && el.size == 1L && readInt(fd, el.payloadOffset, 1) == 0L) noLacingOffset = el.offset
+                }
                 FLAG_FORCED_ID -> {
                     if (el.size == 1L) {
                         flagForced = readInt(fd, el.payloadOffset, 1).toInt()
@@ -414,7 +419,8 @@ class EbmlReader {
             flagForcedOffset = flagForcedOffset,
             trackEntryEnd = end,
             voidDonors = voidsInTrackEntry,
-            sizeVintWidth = sizeVintWidth
+            sizeVintWidth = sizeVintWidth,
+            noLacingOffset = noLacingOffset
         )
     }
 

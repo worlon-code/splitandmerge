@@ -58,6 +58,9 @@ data class SplitConfigState(
     val leftOut: Set<Int> = emptySet(),
     val hasVideo: Boolean = true
 ) {
+    /** The size limit is kept, but the video can only be cut at a keyframe. The number is then a guess. */
+    val isPartCountAGuess: Boolean get() = !isByteSplit && mode != SplitMode.EXACT_PARTS
+
     /** An audio file whose tracks are all left out. */
     val nothingLeft: Boolean
         get() = !isByteSplit && !hasVideo && tracks.isNotEmpty() && tracks.all { it.index in leftOut }
@@ -225,9 +228,8 @@ class SplitConfigViewModel @Inject constructor(
                 else -> {
                     val capBytes = parseTargetCapBytes(currentState.byteSizeCapInput, currentState.byteSplitSizeUnit)
                     if (capBytes != null && capBytes > 0L) {
-                        val capBytesBd = java.math.BigDecimal(capBytes)
-                        val countBd = fileSizeBytesBd.divide(capBytesBd, 0, java.math.RoundingMode.CEILING)
-                        predCount = countBd.toInt().coerceAtLeast(1)
+                        predCount = TransportSplitter.partCount(fileSizeBytes, capBytes, currentState.filename)
+                            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                         val sizeBytesBd = fileSizeBytesBd.divide(java.math.BigDecimal(predCount), 9, java.math.RoundingMode.HALF_UP)
                         val sizeGbBd = sizeBytesBd.divide(java.math.BigDecimal(1024L * 1024L * 1024L), 9, java.math.RoundingMode.HALF_UP)
                         predSize = sizeGbBd.toFloat()

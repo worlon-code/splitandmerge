@@ -934,6 +934,57 @@ class DefaultTracksEngineTest {
         assertFalse(TracksChecksum.isRight(wrong, EbmlReader().parse(wrong)))
     }
 
+    /** A track as FFmpeg writes it. It leaves the flag out of a default track, and says that no lacing is used. */
+    private fun ffmpegTrack(number: Long, type: Int, isDefault: Boolean) = makeTrackEntry(
+        number, type, if (isDefault) null else 0, extra = makeElement(0x9CL, byteArrayOf(0)) + makeElement(0x86L, "A_AAC".toByteArray())
+    )
+
+    @Test
+    fun `a file without spare room, such as one that this app made, can be changed`() {
+        val tracks = tracksWithChecksum(
+            ffmpegTrack(1, 1, true) + ffmpegTrack(2, 2, true) + ffmpegTrack(3, 2, false) + ffmpegTrack(4, 17, true)
+        )
+        val data = makeValidMkv(tracksPayload = tracks)
+        // The fake file system writes into the array that it gets
+        fakeFileSystem.files["part"] = FakeFileDescriptor(data.copyOf())
+        val engine = DefaultTracksEngine(fakeFileSystem)
+        fun flags() = EbmlReader().parse(FakeFileDescriptor(fakeFileSystem.files["part"]!!.data)).tracks.map { it.flagDefault }
+
+        val result = engine.processFile("part", EditSpec(3L, null, false), "job1", 0)
+        assertEquals(result.reason, "DONE", result.status)
+        assertEquals(listOf(1, 0, 1, 0), flags())
+
+        // Only the first byte of two flags, the value of a third one and the checksum are other than before
+        val changed = fakeFileSystem.files["part"]!!.data
+        assertEquals(data.size, changed.size)
+        val checksum = EbmlReader().parse(FakeFileDescriptor(data)).tracksChecksumOffset!!.toInt()
+        val elsewhere = data.indices.filter { data[it] != changed[it] && it !in checksum until checksum + 4 }
+        assertEquals(3, elsewhere.size)
+        assertEquals(2, elsewhere.count { data[it] == 0x9C.toByte() && changed[it] == 0x88.toByte() })
+        assertTrue(FakeFileDescriptor(changed).let { TracksChecksum.isRight(it, EbmlReader().parse(it)) })
+
+        // The flag is there now, so the way back is a change like any other
+        assertEquals("DONE", engine.processFile("part", EditSpec(2L, 4L, false), "job2", 0).status)
+        assertEquals(listOf(1, 1, 0, 1), flags())
+    }
+
+    @Test
+    fun `lacing that is in use is left alone, and so is a file with spare room`() {
+        val laced = makeTrackEntry(1, 2, null, extra = makeElement(0x9CL, byteArrayOf(1))) + makeTrackEntry(2, 2, 0)
+        val plan = FlagEditor().planEdits(
+            EbmlReader().parse(FakeFileDescriptor(makeValidMkv(tracksPayload = makeElement(0x1654AE6BL, laced)))), EditSpec(2L, null, false)
+        )
+        assertEquals("no-void-for-insert", plan.skipReason)
+
+        val withRoom = makeValidMkv(
+            tracksPayload = makeElement(0x1654AE6BL, ffmpegTrack(1, 2, true) + ffmpegTrack(2, 2, false)),
+            segmentPostTracksPayload = makeElement(0xECL, ByteArray(60))
+        )
+        assertEditKeepsRestOfFile(withRoom, EditSpec(2L, null, false))
+        val after = EbmlReader().parse(FakeFileDescriptor(fakeFileSystem.files["shared_void_file"]!!.data))
+        assertNotNull("the lacing flag is still there", after.tracks[0].noLacingOffset)
+    }
+
     @Test
     fun testFlagEditorDoesNotUsePaddingOfAnotherTrack() {
         // The only padding is inside track 2, so a flag for track 1 cannot be written there.

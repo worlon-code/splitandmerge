@@ -26,6 +26,8 @@ import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
 import com.splitandmerge.mkvslice.domain.defaulttracks.DefaultTracksEngine
 import com.splitandmerge.mkvslice.domain.defaulttracks.FILE_IS_RIGHT
 import com.splitandmerge.mkvslice.domain.defaulttracks.defaultTracksJobStatus
+import com.splitandmerge.mkvslice.ui.defaulttracks.whyJobFailed
+import com.splitandmerge.mkvslice.ui.defaulttracks.whyNotChanged
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
@@ -194,6 +196,7 @@ class JobService : Service() {
 
         // How it went for the files that this job was to change
         val outcomes = mutableListOf<String>()
+        val problems = mutableListOf<String>()
         try {
             rows.forEachIndexed { index, row ->
                 if (!kotlin.coroutines.coroutineContext.isActive) {
@@ -224,11 +227,12 @@ class JobService : Service() {
                 )
                 defaultTrackFileResultDao.insert(updatedRow)
                 outcomes += result.status
+                if (result.status !in FILE_IS_RIGHT) problems += whyNotChanged(result.status, result.reason)
             }
 
             val finished = defaultTracksJobStatus(outcomes)
             if (finished == JobStatus.FAILED) {
-                jobDao.getById(jobId)?.let { jobDao.upsert(it.copy(errorMessage = "None of the files could be changed.")) }
+                jobDao.getById(jobId)?.let { jobDao.upsert(it.copy(errorMessage = whyJobFailed(problems))) }
             }
             jobDao.updateProgress(jobId, finished, 100, null, null, totalRows, System.currentTimeMillis())
             jobProgressTracker.clearFileProgress()

@@ -123,15 +123,9 @@ class FlagVerifier {
         }
 
         if (writeStrategy == WriteStrategy.IN_PLACE_PATCH) {
-            // Path A: count == number of flips (each a 1-byte region)
-            if (changedRegions.size != expectedFlipsCount) {
+            // Path A: one byte for each flip. Two of them can be next to each other.
+            if (changedRegions.sumOf { it.endInclusive - it.start + 1 } != expectedFlipsCount.toLong()) {
                 return false
-            }
-            for (region in changedRegions) {
-                val len = region.endInclusive - region.start + 1
-                if (len != 1L) {
-                    return false
-                }
             }
         } else if (writeStrategy == WriteStrategy.VOID_REUSE) {
             // Void-reuse: count == exactly 1 contiguous region (the write span)

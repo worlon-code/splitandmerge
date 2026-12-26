@@ -13,5 +13,7 @@ data class TrackInfo(
     val flagForcedOffset: Long?,
     val trackEntryEnd: Long,
     val voidDonors: List<VoidDonor>,
-    val sizeVintWidth: Int = 2
+    val sizeVintWidth: Int = 2,
+    /** Where a stored "no lacing" flag starts, when it takes as many bytes as a default flag. Null if there is none. */
+    val noLacingOffset: Long? = null
 )

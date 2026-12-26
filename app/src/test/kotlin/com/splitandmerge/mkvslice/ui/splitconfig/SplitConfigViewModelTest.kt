@@ -105,6 +105,7 @@ class SplitConfigViewModelTest {
 
         assertEquals(viewModel.state.value.predictedPartCount, shownFirst)
         assertEquals(4, shownFirst)
+        org.junit.Assert.assertTrue(viewModel.state.value.isPartCountAGuess)
     }
 
     @Test
@@ -369,6 +370,18 @@ class SplitConfigViewModelTest {
         vm2.updateByteSplitSizeUnit(SizeUnit.GB)
         vm2.updateByteSizeCapInput("0.3")
         assertEquals(3, vm2.state.value.predictedPartCount)
+        org.junit.Assert.assertFalse(vm2.state.value.isPartCountAGuess)
+
+        // Three times the limit, but each part also holds a few bytes that describe it
+        val exactlyThree = SplitConfigViewModel(
+            SavedStateHandle(mapOf("uri" to "content://video", "filename" to "test.mkv", "sizeBytes" to "${300L shl 20}")),
+            jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+        )
+        exactlyThree.updateByteSplit(true)
+        exactlyThree.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.SIZE_CAP_ONLY)
+        exactlyThree.updateByteSplitSizeUnit(SizeUnit.MB)
+        exactlyThree.updateByteSizeCapInput("100")
+        assertEquals(4, exactlyThree.state.value.predictedPartCount)
 
         // (g) FLOOR-TO-ZERO — "0.0000001" + MB (floors to 0) -> action DISABLED / invalid, not committed
         viewModel.updateByteSplitSizeUnit(SizeUnit.MB)
