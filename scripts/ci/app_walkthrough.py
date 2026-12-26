@@ -1056,12 +1056,14 @@ def background_time_limit():
     push_long_video("endless", hours=20, crf=32)  # must still be at work when the limit comes
     new_copy("later.mkv")
     shell(f"am force-stop {PKG}; rm -rf {OUT}/*")
-    shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
+    # Google's services set Android's settings back to their own values now and then
+    shell("device_config set_sync_disabled_for_tests persistent")
     adb("logcat", "-c")
     try:
         ours = re.compile(rf"time limit reached|timed? ?out.*{re.escape(PKG)}|{re.escape(PKG)}.*timed? ?out|DidNotStop", re.I)
         start()
         for _ in range(3):
+            shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
             queue_split("endless.mkv")
             wait("Cancel Job", 10)
             tap("Close")
@@ -1095,6 +1097,7 @@ def background_time_limit():
         check("time limit: the app is still alive", bool(shell(f"pidof {PKG}").strip()), "")
     finally:
         shell("device_config delete activity_manager data_sync_fgs_timeout_duration")
+        shell("device_config set_sync_disabled_for_tests none")
     shell(f"am start -W -n {PKG}/{ACT}")
     time.sleep(2)
     to_library()
