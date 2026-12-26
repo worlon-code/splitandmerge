@@ -46,7 +46,6 @@ import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
 import com.splitandmerge.mkvslice.ui.components.PartsSlider
 import com.splitandmerge.mkvslice.ui.components.SizeField
 import com.splitandmerge.mkvslice.ui.components.rememberFolderName
-import com.splitandmerge.mkvslice.util.format.formatSizeGb
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,6 +151,7 @@ fun SplitConfigScreenTablet(
                                 value = state.byteSizeCapInput,
                                 onValueChange = { viewModel.updateByteSizeCapInput(it) },
                                 label = { Text("Max size per part") },
+                                singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 isError = sizeCapError != null,
                                 supportingText = sizeCapError?.let { { Text(it) } },
@@ -186,6 +186,7 @@ fun SplitConfigScreenTablet(
                                 viewModel.updatePartsCount(count)
                             },
                             label = { Text("Number of parts") },
+                            singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -239,6 +240,7 @@ fun SplitConfigScreenTablet(
                     value = state.baseName,
                     onValueChange = { viewModel.updateBaseName(it) },
                     label = { Text("Output Base Name") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -297,7 +299,7 @@ fun SplitConfigScreenTablet(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = if (viewModel.isConfigValid() && state.predictedPartCount > 0) {
-                                "This will split the video into ${state.predictedPartCount} parts, with each part averaging approximately ${formatSizeGb(state.predictedPartSizeGb)}."
+                                splitSummary(state.predictedPartCount, state.predictedPartSizeGb)
                             } else {
                                 "Invalid or incomplete split configuration."
                             },

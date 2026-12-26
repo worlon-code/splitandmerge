@@ -66,6 +66,7 @@ fun MergeConfigScreen(
                     value = state.outputBaseName,
                     onValueChange = { viewModel.updateBaseName(it) },
                     label = { Text("Output Base Name") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 

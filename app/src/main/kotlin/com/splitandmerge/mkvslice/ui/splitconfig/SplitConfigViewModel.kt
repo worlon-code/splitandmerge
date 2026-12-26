@@ -17,6 +17,7 @@ import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
 import com.splitandmerge.mkvslice.domain.storage.SafeName
 import com.splitandmerge.mkvslice.service.JobService
+import com.splitandmerge.mkvslice.ui.components.SLIDER_PARTS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -232,9 +233,12 @@ class SplitConfigViewModel @Inject constructor(
         } else {
             currentMode
         }
+        val parts = _state.value.partsCount
         _state.value = _state.value.copy(
             isByteSplit = isByteSplit,
-            mode = newMode
+            mode = newMode,
+            // Byte-exact parts are typed, and can be any number or none. The slider has its limits.
+            partsCount = if (isByteSplit) parts else parts.coerceIn(SLIDER_PARTS)
         )
         recalculatePredictions()
     }
