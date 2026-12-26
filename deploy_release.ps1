@@ -19,7 +19,7 @@ $tagName = "v$versionName"
 Write-Host "Detected Version: $versionName ($versionCode)"
 
 # 2. Extract changelog from AI/CHANGELOG.md for the current version
-$changelogContent = Get-Content -Path "AI\CHANGELOG.md" -Raw
+$changelogContent = Get-Content -Path "AI\CHANGELOG.md" -Raw -Encoding UTF8 # Windows PowerShell reads it as ANSI otherwise
 $changelogPattern = "(?sm)## \[$versionName\][^\n]*\n(.*?)(\n## \[[0-9]|\Z)"
 $changelogMatch = [regex]::Match($changelogContent, $changelogPattern)
 

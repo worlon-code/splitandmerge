@@ -195,6 +195,28 @@ class MergeOrderViewModelTest {
         assertTrue(viewModel.state.value.notice!!.contains("Add Part"))
     }
 
+    /** Checking the parts takes seconds with large files, and nobody waits for it between two taps. */
+    @Test
+    fun test_quickChanges_areAllKept() = runTest {
+        probeWorks()
+        val viewModel = newViewModel()
+        viewModel.addParts(listOf("content://x/a.mkv", "content://x/b.mkv", "content://x/c.mkv", "content://x/d.mkv"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        var check = 0
+        coEvery { mockMergeValidator.validate(any()) } coAnswers { delay(if (check++ == 0) 5000 else 100) } // the first one ends last
+
+        val names = { viewModel.state.value.parts.map { it.name } }
+        viewModel.removePart(viewModel.state.value.parts[0].id)
+        viewModel.reorderParts(2, 1)
+        viewModel.reorderParts(1, 0)
+        assertEquals(listOf("d.mkv", "b.mkv", "c.mkv"), names())
+        assertTrue(viewModel.state.value.checking)
+
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("d.mkv", "b.mkv", "c.mkv"), names())
+        assertFalse(viewModel.state.value.checking)
+    }
+
     private fun part(index: Int, uri: String) = mockk<PartEntity>(relaxed = true).also {
         every { it.index } returns index
         every { it.sourceUri } returns uri

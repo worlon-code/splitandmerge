@@ -208,6 +208,18 @@ class ByteSplitEngineTest {
     }
 
     @Test
+    fun `a whole part file stays within the size limit`() = runTest {
+        val sourceBytes = ByteArray(2_500) { it.toByte() }
+        val (_, streams) = setupMockSAF(sourceBytes, 1_000L)
+
+        splitter.runSplit("test_job")
+
+        val sizes = streams.filterKeys { "part_" in it.toString() }.values.map { it.size() }
+        assertEquals(3, sizes.size)
+        assertTrue("$sizes", sizes.all { it <= 1_000 })
+    }
+
+    @Test
     fun testChunkingMathExactMultiple() = runTest {
         // T = 20 bytes, C = 10 bytes -> parts: 10, 10. NO zero-byte trailing part
         val sourceBytes = ByteArray(20) { it.toByte() }

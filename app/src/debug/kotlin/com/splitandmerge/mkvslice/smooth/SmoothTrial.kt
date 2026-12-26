@@ -116,7 +116,7 @@ class SmoothTrial(
         val video = before.streams.first { it.codecType == "video" && !it.isCover }
         val length = before.format.durationSeconds
         val bits = (before.format.sizeBytes * 8 / length * PICTURE_SHARE).toLong()
-        val gap = SeekCheck.longestGap(probe.keyframes(source), length)
+        val gap = SeekCheck.longestGap(probe.keyframes(source).map { it.time }, length)
         val packets = packets(source)
         say(
             "Source: ${video.codecName} ${video.pixelFormat} ${video.width}x${video.height}, ${number(video.frameRate ?: 0.0)} fps, " +
@@ -169,7 +169,7 @@ class SmoothTrial(
             return Outcome(way, error = why)
         }
         val after = probe.probe(output.path)
-        val gap = SeekCheck.longestGap(probe.keyframes(output.path), after.format.durationSeconds)
+        val gap = SeekCheck.longestGap(probe.keyframes(output.path).map { it.time }, after.format.durationSeconds)
         val kept = packets(output.path)
         val likeness = likeness(source, output.path)
         val result = after.streams.first { it.codecType == "video" && !it.isCover }

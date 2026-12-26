@@ -59,7 +59,11 @@ data class ProbeResult(
     val chapters: List<ChapterInfo> = emptyList()
 )
 
+/** A picture that starts a new part. [position] is where it is in the file, in bytes, if that is known. */
+data class Keyframe(val time: Double, val position: Long? = null)
+
 interface FfprobeEngine {
     suspend fun probe(uri: String): ProbeResult
-    suspend fun keyframes(uri: String): List<Double>
+    /** The places at which the video can be cut, in order of time. */
+    suspend fun keyframes(uri: String): List<Keyframe>
 }
