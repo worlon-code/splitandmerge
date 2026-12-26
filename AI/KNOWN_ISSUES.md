@@ -33,11 +33,19 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-021 | MINOR | OPEN | Merged output ~571 KB smaller than sum of parts. 3-part input totals 1,029,345,683 bytes; merged output is 1,028,760,434 bytes (~571 KB delta). Likely cause: MKV container header dedup during concat. Applies to FFmpeg structural merge only; Transport byte-exact merge is byte-identical. Planned investigation in v0.0.11+. |
 | K-022 | MINOR | OPEN | Use du instead of df for verification cache sampling. df samples partition-wide bytes, contaminated by background app I/O during Step 3-v2. Action: replace `df` with `du` via run-as in the verification protocol. Planned process improvement in v0.0.11+. |
 | K-025 | KNOWN | OPEN | Byte-split parts (`part_NN_TT.mkv`) carry an `.mkv` extension but are NOT individually playable — they are raw binary chunks with a 64-byte `MKVSLICE` frame header prefix. Players will attempt to open them and show garbage or errors. User is warned in the Split Config screen. No fix planned; this is an architectural consequence of byte-exact split. |
+| K-026 | MAJOR | OPEN | Set Default Tracks skips files written by FFmpeg, and so every file this app makes, because they have no spare space next to the track list. Needs the owner's decision: use the free space elsewhere in the file, or say why in plain words. (O9 in the [app check](APP_CHECK_2026-12-26.md).) |
+| K-027 | MINOR | OPEN | Parts made by version 0.0.16 or earlier don't carry their exact length. A merge works it out from the sound, which can be off by a picture or two at a join. New parts are exact. |
+| K-028 | KNOWN | OPEN | On Android 15 and later the background work of all jobs together is limited to 6 hours in 24. A job that hits it stops, says so and can be retried. It starts from the beginning (K-001). |
+| K-029 | KNOWN | OPEN | Splitting and merging are built around MKV. Other formats can be split, but the parts are always MKV. Wider support is a far-future feature (T-139). |
 
 ## Resolved
 
 | ID | Severity | Status | Title |
 |---|---|---|---|
+| K-030 | BLOCK | FIXED, not released | Set Default Tracks could overwrite video data when two or more tracks had no stored flag. (F1) |
+| K-031 | BLOCK | FIXED, not released | A merge kept one track of each kind and dropped the rest. A byte-exact merge deleted a file with the original's name. (F2, F3) |
+| K-032 | MAJOR | FIXED, not released | Parts overlapped or lost pictures at the cuts, and merges lost chapters, fonts, track flags and exact times. (F4, O1, O3) |
+| K-033 | MAJOR | FIXED, not released | Everything else in the [app check of 2026-12-26](APP_CHECK_2026-12-26.md): F5 to F18, O2, O4 to O8, O10 to O18, O20 to O30 and N1 to N7. One GitHub issue each. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

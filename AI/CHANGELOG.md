@@ -7,6 +7,30 @@
 
 ## [Unreleased]
 
+🔧 BUG FIXES
+- Set Default Tracks no longer damages videos in which several tracks have no stored flag, and a job in which every file failed no longer says Done.
+- Merging keeps every video, audio and subtitle track, chapters, fonts, covers, the title, and the default and forced tracks.
+- Parts start exactly where the last one ended, so a merged video has every picture once and the right length.
+- Byte-exact merge no longer deletes a file with the original's name, uses the name you typed, and keeps the file type.
+- MP4 files with built-in text subtitles can be split. Only the subtitle text is converted.
+- Splits check for free space first, clean up after a failure, and never replace a part that is already there.
+- Play Video, Share and "Merge these parts back" work.
+- Failed and waiting jobs open from the library, on phones and tablets. Retry runs the same job again. Waiting jobs can be cancelled.
+- Long jobs stop cleanly when Android 15 ends the background work, and can be retried.
+- Rename Videos: the list and buttons stay in view, a second folder is cleaned too, the screen no longer freezes, and Cancel works.
+- The estimated size and number of parts use the real size of the file and your size limit.
+
+⚡ IMPROVEMENTS
+- Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.
+- Parts are sorted by number in the merge list, and repeats are left out.
+- A folder scan says what it left out.
+- The built-in cleanup patterns can be reset from the menu.
+- A video opened from another app starts the split flow.
+- Plain words when a file can't be read.
+
+📋 KNOWN ISSUES
+- Set Default Tracks skips files written by FFmpeg, and so files that this app made (K-026).
+
 ## [0.0.16] — 2026-06-29
 
 ⚡ IMPROVEMENTS

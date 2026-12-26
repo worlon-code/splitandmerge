@@ -1,6 +1,7 @@
 # Fix the open issues from the 2026-12-26 app check
 
-Status: APPROVED (2026-12-26, all four groups, including converting built-in MP4 subtitle text)
+Status: APPROVED (2026-12-26, all four groups, including converting built-in MP4 subtitle text). DONE on
+branch `fix/app-check-verified`, not released.
 
 ## Problem
 
@@ -24,8 +25,8 @@ Four groups, each its own set of commits, so that you can approve all or only so
   on GitHub for every change. The release build stays arm64 only. Real checks in the tests that always
   skip (O28), corrected docs (O29), and no file addresses in logs (O27).
 
-Left out, because they need your decision: O9 (default tracks on files this app made) and O19 (the
-signing key's password, which you would change yourself).
+Left out, because they need your decision: O9 (default tracks on files this app made) and O19 (a
+project setting that only you can change).
 
 ## Files touched (paths + intent)
 

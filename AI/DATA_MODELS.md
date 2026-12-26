@@ -195,6 +195,8 @@ data class JobEntity(
     val manifestPath: String? = null,
     // v0.0.12 — byte-exact Transport split
     val splitFormat: String? = null,    // "BYTE" | null (null → structural FFmpeg)
+    // v7
+    val outputUri: String? = null,      // MERGE: the finished file, for Play and Share
 )
 
 enum class JobType { SPLIT, MERGE }
@@ -215,6 +217,7 @@ data class PartEntity(
     val jobId: String,
     val index: Int,                     // 1-based for display
     val name: String,
+    val sourceUri: String? = null,      // MERGE: the part to read. SPLIT: the part that was written
     val startSec: Double,
     val endSec: Double,
     val sizeBytes: Long? = null,        // null until written
@@ -278,6 +281,11 @@ Stored under `com.splitandmerge.mkvslice.preferences_pb`:
 | v2 → v3 | MergeOrder/MergeConfig columns | Migration_2_3 |
 | v3 → v4 | `cleanup_patterns` table | Migration_3_4 |
 | v4 → v5 | `jobs.splitFormat TEXT`, `parts.payloadOffset INTEGER`, `parts.partSha256 TEXT` | Migration_4_5 |
+| v5 → v6 | Tables for Set Default Tracks | Migration_5_6 |
+| v6 → v7 | `jobs.outputUri TEXT` | Migration_6_7 |
+
+A job and its parts or files are saved in one transaction (`JobDao`), so the service can't pick up a
+job that is only half saved. Retry puts the same row back in the queue (`JobDao.requeueJob`).
 
 ## 3. JSON shapes
 

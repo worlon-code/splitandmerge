@@ -137,6 +137,22 @@ T-134 is PLANNED only and NOT implemented this release; UI Automator split->merg
 
 ---
 
+## App check of 2026-12-26 (branch `fix/app-check-verified`, not released)
+
+Tracked as GitHub issues, one per bug or feature. Plan:
+[2026-12-26-fix-open-issues.md](plans/2026-12-26-fix-open-issues.md).
+
+| ID | Status | Title | Owner |
+|---|---|---|---|
+| T-135 | DONE, not released | Full check of the app and its report | agent |
+| T-136 | DONE, not released | One-file fixes F1 to F18 | agent |
+| T-137 | DONE, not released | Larger fixes, groups A to D. O9 waits for the owner. | agent |
+| T-134 | DONE, not released | Split and merge round trip on the emulator (`SplitMergeRoundTripTest`) | agent |
+| T-138 | PLAN | Re-encode one video or a batch for smooth seeking. Waits for the owner's OK on [the plan](plans/2026-12-26-smooth-seeking.md). | agent |
+| T-139 | LATER | Support more formats than MKV across the app | |
+
+---
+
 ## Backlog (post-v1)
 
 | ID | Status | Title | Target |
@@ -149,7 +165,7 @@ T-134 is PLANNED only and NOT implemented this release; UI Automator split->merg
 | T-105 | TODO | Audio / subtitle track filters per job. | v0.0.7 |
 | T-106 | TODO | Hardware-decoder thumbnails on File Details (MediaCodec, **not** for split). | v0.0.8 |
 | T-107 | TODO | Migrate engine to in-house FFmpeg build via Gradle. | v1.1 |
-| T-108 | TODO | Re-encode mode for too-few-keyframes files (K-004). | v1.1+ |
+| T-108 | TODO | Re-encode mode for too-few-keyframes files (K-004). Covered by T-138 once that is approved. | v1.1+ |
 | T-111 | TODO | (Optional) DebugCrashCollector: FileObserver on /data/tombstones | v0.0.6 |
 
 ---
