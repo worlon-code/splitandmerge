@@ -57,6 +57,8 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-041 | COSMETIC | FIXED, not released | The update text showed garbled symbols (the release script read the changelog with the wrong encoding), and File Details could show the size of a cover picture as the video's resolution. |
 | K-042 | MINOR | FIXED, not released | Rename Videos: two files that would get the same name were both skipped, also after one of them was unticked. |
 | K-043 | MAJOR | FIXED, not released | Set Default Tracks, Apply to all similar: a language that a file writes with two letters was unknown unless it was one of 29, so Telugu (`te`), Tamil (`ta`) and Malayalam (`ml`) all counted as the same one. A track with no language was unknown too, while Matroska says that it is English. |
+| K-044 | MINOR | FIXED, not released | Set Default Tracks: a job whose files all had the right tracks already was shown as failed. |
+| K-045 | MAJOR | FIXED, not released | Set Default Tracks remembered choices it should not: after Cancel, a file picked again still had them, and a file left out by a second "Apply to all similar" kept the track of the first one, without showing it. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

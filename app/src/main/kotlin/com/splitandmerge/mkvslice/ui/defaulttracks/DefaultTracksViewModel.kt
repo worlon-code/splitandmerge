@@ -174,6 +174,9 @@ class DefaultTracksViewModel @Inject constructor(
         activeJob?.cancel()
         activeJob = null
         _filesList.value = emptyList()
+        // The choices of a batch end with it. They would come back when the same file is picked again.
+        _drafts.value = emptyMap()
+        savedStateHandle["edit_specs"] = emptyMap<String, String>()
         scanNotice = null
         _applyHint.value = null
         _uiState.value = DefaultTracksUiState.Idle
@@ -580,9 +583,15 @@ class DefaultTracksViewModel @Inject constructor(
                         )
                     }
                     RowState.UNCHECKED -> {
+                        // An earlier "Apply to all similar" may have chosen tracks for this file. Only
+                        // what the user chose in the file itself stays.
+                        val ownChoice = file.audioChoice != null || file.subChoice != null
+                        val spec = if (ownChoice) file.chosenSpec else file.currentSpec
+                        spec?.let { putSpec(file.uri, it) }
                         file.copy(
                             isChecked = false,
-                            status = "UNCHANGED",
+                            chosenSpec = spec,
+                            status = if (spec != file.currentSpec) "WILL_CHANGE" else "UNCHANGED",
                             reason = matchRes.reason ?: "",
                             note = null,
                             matchState = RowState.UNCHECKED
