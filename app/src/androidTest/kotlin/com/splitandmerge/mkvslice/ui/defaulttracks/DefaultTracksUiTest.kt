@@ -2,6 +2,7 @@ package com.splitandmerge.mkvslice.ui.defaulttracks
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.TrackInfo
@@ -94,16 +95,19 @@ class DefaultTracksUiTest {
         }
 
         // Initially subtitle is "None", so forced switch should be disabled
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Forced Subtitle"))
         composeTestRule.onNodeWithText("Forced Subtitle").assertExists()
         composeTestRule.onNode(isOn()).assertDoesNotExist() // no switch is checked
 
         // English subtitle track should exist
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Track 2 (EN)"))
         composeTestRule.onNodeWithText("Track 2 (EN)").assertExists()
         
         // Select Track 2
         composeTestRule.onNodeWithText("Track 2 (EN)").performClick()
         
         // Forced switch should now be enabled. Let's toggle it.
+        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Forced Subtitle"))
         composeTestRule.onNode(isToggleable()).performClick()
         
         // Click confirm
@@ -114,6 +118,39 @@ class DefaultTracksUiTest {
         assertTrue(confirmedSub is SubChoice.Track)
         assertEquals(2L, (confirmedSub as SubChoice.Track).trackNumber)
         assertEquals(true, confirmedForced)
+    }
+
+    @Test
+    fun theResultsNameAFileThatNeedsALook() {
+        val files = listOf(
+            FileRowState("uri1", "good.mkv", 100L, true, status = "DONE"),
+            FileRowState("uri2", "half changed.mkv", 100L, true, status = "NEEDS_MANUAL_REVIEW", reason = "earlier-change-not-undone")
+        )
+        val mockViewModel = mockk<DefaultTracksViewModel>(relaxed = true)
+        every { mockViewModel.filesList } returns MutableStateFlow(files)
+        every { mockViewModel.scanNotice } returns null
+        composeTestRule.setContent { ResultsContent(jobId = "job", viewModel = mockViewModel, onDone = {}) }
+
+        composeTestRule.onNodeWithText("Need a look").assertExists()
+        composeTestRule.onNodeWithText("half changed.mkv").assertExists()
+        composeTestRule.onNodeWithText("still plays", substring = true).assertExists()
+        composeTestRule.onNodeWithText("good.mkv").assertDoesNotExist()
+    }
+
+    @Test
+    fun theEditorShowsTheTitleOfATrack() {
+        val file = FileRowState(
+            "uri1", "film.mkv", 100L, true,
+            audioTracks = listOf(
+                TrackInfo(1L, 2, "eng", 1, 0, "Surround", "A_AC3", 0L, null, null, 0L, emptyList()),
+                TrackInfo(2L, 2, "eng", 0, 0, "Director's commentary", "A_AC3", 0L, null, null, 0L, emptyList())
+            )
+        )
+        composeTestRule.setContent {
+            TrackEditorScreen(file, AudioChoice.KeepCurrent, SubChoice.KeepCurrent, false, { _, _, _ -> }, {}, { _, _, _ -> })
+        }
+        composeTestRule.onNodeWithText("Director's commentary").assertExists()
+        composeTestRule.onNodeWithText("Surround").assertExists()
     }
 
     @Test

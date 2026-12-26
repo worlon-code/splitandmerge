@@ -402,6 +402,15 @@ Process:
 5. If the component renders text, add the strings to `res/values/strings.xml`
    and pass them in via parameters (no inlined string literals).
 
+### Added by the app check of 2026-12-26
+
+| File | What it is for |
+|---|---|
+| `NoticeBar.kt` | One line of plain information above a list, for example what a folder scan left out |
+| `SizeField.kt` | Number box for a size. Keeps what is typed, so `1.` and an empty box work |
+| `FolderNameState.kt` | The readable name of a picked folder |
+| `VideoIntents.kt` | Play and Share for a finished file |
+
 ## 7. Anti-patterns
 
 - ❌ Components that read from a ViewModel directly. They take state via

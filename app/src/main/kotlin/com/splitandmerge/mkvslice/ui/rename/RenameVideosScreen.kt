@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitandmerge.mkvslice.ui.components.NoticeBar
 import com.splitandmerge.mkvslice.domain.rename.RenameDecision
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,15 +83,16 @@ fun RenameVideosScreenMobile(
         }
     }
     val filesList by viewModel.filesList.collectAsState()
+    val scanNotice by viewModel.scanNotice.collectAsState()
     val autoSuffixSet by viewModel.perRowAutoSuffix.collectAsState()
     val patterns by viewModel.cleanupPatterns.collectAsState(initial = emptyList())
     val selectedPatternIds by viewModel.selectedPatternIds.collectAsState()
     val inlineCreateState by viewModel.inlineCreateState.collectAsState()
 
-    var includeSubfolders by remember { mutableStateOf(false) }
+    var includeSubfolders by rememberSaveable { mutableStateOf(false) }
     var editingRow by remember { mutableStateOf<RenameFileRowState?>(null) }
     var patternPanelExpanded by remember { mutableStateOf(true) }
-    var showInlineCreate by remember { mutableStateOf(false) }
+    var showInlineCreate by rememberSaveable { mutableStateOf(false) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = remember {
@@ -288,6 +291,15 @@ fun RenameVideosScreenMobile(
                             TextButton(onClick = { viewModel.selectNone() }) {
                                 Text("Select None")
                             }
+                        }
+
+                        scanNotice?.let { notice ->
+                            NoticeBar(
+                                text = notice,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
                         }
 
                         LazyColumn(
@@ -630,7 +642,14 @@ fun PatternSubsetPanel(
                 enter = expandVertically(),
                 exit = shrinkVertically()
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                // The rules scroll in their own space: at full height the default twelve push the
+                // file list and the Rename button off a phone's screen.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.35f).dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     HorizontalDivider()
 
                     if (patterns.isEmpty()) {

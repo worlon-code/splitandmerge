@@ -9,7 +9,11 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.PartName
+import com.splitandmerge.mkvslice.engine.EngineError
 import com.splitandmerge.mkvslice.platform.io.FileSystem
+import com.splitandmerge.mkvslice.util.format.formatFileSize
+import com.splitandmerge.mkvslice.util.log.jobErrorMessage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,7 +57,9 @@ class TransportSplitter @Inject constructor(
                 pfd.statSize
             } ?: throw IOException("Cannot resolve source size")
         } catch (e: Exception) {
-            jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
+            Timber.e(e, "Can't open the video")
+            val error = EngineError.InputUnreadable(job.sourceUri, "not found")
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(error, "Split failed")))
             return@withContext
         }
 
@@ -77,7 +83,7 @@ class TransportSplitter @Inject constructor(
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "more parts than bytes"))
                 return@withContext
             }
-            if (N > 65535) {
+            if (N > MAX_PARTS) {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Total parts exceed the limit of 65535"))
                 return@withContext
             }
@@ -95,21 +101,22 @@ class TransportSplitter @Inject constructor(
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Byte split requires a target cap size"))
                 return@withContext
             }
-            totalParts = if (originalTotalSize == 0L) {
-                1
-            } else {
-                Math.ceil(originalTotalSize.toDouble() / capBytes).toLong().toInt().coerceAtLeast(1)
-            }
-            if (totalParts > 65535) {
+            // Each part also holds a few bytes that describe it. They count too, since an upload or
+            // a memory card refuses a file that is one byte too large.
+            val partOverhead = 64L + 32L + 32L + 4L + originalFilename.toByteArray(Charsets.UTF_8).size
+            val payloadCap = if (capBytes > 2 * partOverhead) capBytes - partOverhead else capBytes
+            val count = Math.ceil(originalTotalSize.toDouble() / payloadCap).toLong().coerceAtLeast(1L)
+            if (count > MAX_PARTS) {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Total parts exceed the limit of 65535"))
                 return@withContext
             }
+            totalParts = count.toInt()
             partPayloadSizes = LongArray(totalParts)
             for (idx in 0 until totalParts) {
                 partPayloadSizes[idx] = if (idx < totalParts - 1) {
-                    capBytes
+                    payloadCap
                 } else {
-                    originalTotalSize - (totalParts - 1) * capBytes
+                    originalTotalSize - (totalParts - 1) * payloadCap
                 }
             }
         }
@@ -136,7 +143,8 @@ class TransportSplitter @Inject constructor(
                 is OutputFolderValidation.NotWritable -> "Output folder is not writable: ${(validation as OutputFolderValidation.NotWritable).reason}"
                 is OutputFolderValidation.InsufficientSpace -> {
                     val v = validation as OutputFolderValidation.InsufficientSpace
-                    "Insufficient storage space: needed ${v.needed} bytes, but only ${v.have} bytes are available"
+                    "Insufficient storage space: the parts need ${formatFileSize(v.needed)}, " +
+                        "and only ${formatFileSize(v.have)} is free in the output folder."
                 }
             }
             jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = msg))
@@ -149,7 +157,7 @@ class TransportSplitter @Inject constructor(
         } else {
             DocumentFile.fromTreeUri(context, outDirUri)
         } ?: run {
-            jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Output folder not reachable"))
             return@withContext
         }
 
@@ -161,20 +169,29 @@ class TransportSplitter @Inject constructor(
 
         var totalBytesRead = 0L
         var finalWholeShaBytes: ByteArray? = null
+        // The part being written. Storage providers may add an extension to the name asked for
+        // ("x.mkv.tmp" becomes "x.mkv.tmp.mkv"), so it can't be found again by name.
+        var unfinishedPart: DocumentFile? = null
+        // Only these are removed when the split fails. The folder can hold parts of another split,
+        // if no new folder could be made.
+        val finishedParts = mutableListOf<DocumentFile>()
 
         try {
-            context.contentResolver.openInputStream(sourceUri)?.use { inp ->
+            val source = context.contentResolver.openInputStream(sourceUri)
+                ?: throw IOException("Cannot open the source file")
+            source.use { inp ->
                 for (i in 1..totalParts) {
                     val currentJob = jobDao.getById(jobId)
                     if (currentJob?.status == JobStatus.CANCELLED) {
                         throw IOException("Job cancelled")
                     }
 
-                    val partName = String.format("%s.part_%0${padWidth}d_%0${padWidth}d.mkv", job.outputBaseName, i, totalParts)
+                    val partName = PartName.ofBytePart(job.outputBaseName, i, totalParts, padWidth)
                     
                     // SAF atomicity: Write to a .tmp file then rename. D1: MIME = video/x-matroska
                     val tmpDocFile = subfolder.createFile("video/x-matroska", "$partName.tmp")
                         ?: throw IOException("Cannot create temp file for part $i")
+                    unfinishedPart = tmpDocFile
 
                     val payloadLen = partPayloadSizes[i - 1]
                     val payloadOffset = partPayloadOffsets[i - 1]
@@ -199,7 +216,9 @@ class TransportSplitter @Inject constructor(
                         headerCrc = 0L
                     )
 
-                    context.contentResolver.openOutputStream(tmpDocFile.uri)?.use { out ->
+                    val target = context.contentResolver.openOutputStream(tmpDocFile.uri)
+                        ?: throw IOException("Cannot write part $i")
+                    target.use { out ->
                         FrameCodec.writeHeader(out, header)
 
                         val buffer = ByteArray(8 * 1024 * 1024) // 8 MB buffer
@@ -298,11 +317,14 @@ class TransportSplitter @Inject constructor(
                         throw IOException("Rename check failed: expected name '$partName' but got '${finalFile.name}'")
                     }
 
+                    unfinishedPart = null
+                    finishedParts += finalFile
                     jobDao.upsertPart(PartEntity(
                         id = UUID.randomUUID().toString(),
                         jobId = jobId,
                         index = i,
                         name = partName,
+                        sourceUri = finalFile.uri.toString(),
                         startSec = 0.0,
                         endSec = 0.0,
                         sizeBytes = header.headerLen + payloadLen + trailerLen,
@@ -337,13 +359,19 @@ class TransportSplitter @Inject constructor(
         } catch (e: Exception) {
             Timber.e(e, "Transport split failed")
             // Clean up partial files
-            val actualTotal = totalParts
-            for (i in 1..actualTotal) {
-                val partName = String.format("%s.part_%0${padWidth}d_%0${padWidth}d.mkv", job.outputBaseName, i, actualTotal)
-                subfolder.findFile("$partName.tmp")?.delete()
-                subfolder.findFile(partName)?.delete()
+            try { unfinishedPart?.delete() } catch (ignored: Exception) {}
+            finishedParts.forEach { part -> try { part.delete() } catch (ignored: Exception) {} }
+            // Before the database is asked: that throws when the job was cancelled
+            if (subfolder !== outDir && subfolder.listFiles().isEmpty()) subfolder.delete()
+            // A job the user cancelled stays cancelled instead of turning into a failure
+            if (jobDao.getById(jobId)?.status != JobStatus.CANCELLED) {
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(e, "Split failed")))
             }
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = e.message))
         }
+    }
+
+    companion object {
+        /** The part files have room for two bytes of "part x of y". */
+        const val MAX_PARTS = 65535
     }
 }

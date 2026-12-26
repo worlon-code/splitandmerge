@@ -5,12 +5,16 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
+import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import org.junit.After
 import com.splitandmerge.mkvslice.domain.model.Manifest
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
+import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
+import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
 import com.splitandmerge.mkvslice.engine.EngineEvent
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
@@ -19,6 +23,7 @@ import com.splitandmerge.mkvslice.engine.ProbeResult
 import io.mockk.*
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,6 +39,10 @@ class SplitterCollisionTest {
     private val manifestWriter = mockk<ManifestWriter>(relaxed = true)
     private val jobProgressTracker = mockk<JobProgressTracker>(relaxed = true)
     private val transportSplitter = mockk<com.splitandmerge.mkvslice.domain.transport.TransportSplitter>(relaxed = true)
+
+    private val outputFolderValidator = mockk<OutputFolderValidator>(relaxed = true) {
+        every { validate(any(), any(), any()) } returns OutputFolderValidation.Ok
+    }
 
     private lateinit var classUnderTest: Splitter
 
@@ -70,7 +79,8 @@ class SplitterCollisionTest {
             mockUri
         }
         classUnderTest = Splitter(
-            context, jobDao, ffprobeEngine, ffmpegEngine, cutPlanner, manifestWriter, jobProgressTracker, transportSplitter
+            context, jobDao, ffprobeEngine, ffmpegEngine, cutPlanner, manifestWriter, jobProgressTracker, transportSplitter,
+            outputFolderValidator
         )
     }
 
@@ -122,8 +132,8 @@ class SplitterCollisionTest {
         coEvery { ffprobeEngine.keyframes(any()) } returns emptyList()
 
         // Mock planner returning 2 cuts -> 3 parts
-        val plan = CutPlan(listOf(10.0, 20.0), 3, SplitMode.SIZE_CAP_ONLY, 3, 50L, 50L)
-        every { cutPlanner.plan(any(), any(), any(), any(), any(), any(), any()) } returns plan
+        val plan = CutPlan(listOf(10.0, 20.0))
+        every { cutPlanner.plan(any(), any(), any(), any(), any(), any()) } returns plan
 
         val cacheDir = File(System.getProperty("java.io.tmpdir"))
         every { context.cacheDir } returns cacheDir
@@ -139,6 +149,8 @@ class SplitterCollisionTest {
         }
         coEvery { ffmpegEngine.version() } returns "mock-version"
 
+        val savedParts = mutableListOf<PartEntity>()
+        coEvery { jobDao.upsertPart(capture(savedParts)) } just Runs
         val manifestSlot = slot<Manifest>()
         val baseNameSlot = slot<String>()
         coEvery { manifestWriter.writeManifest(any(), capture(baseNameSlot), capture(manifestSlot)) } returns Result.success(Unit)
@@ -154,5 +166,86 @@ class SplitterCollisionTest {
         assertTrue("Part 1 name should match pattern", manifest.parts[0].name == "Bahubali (1).part001.mkv")
         assertTrue("Part 2 name should match pattern", manifest.parts[1].name == "Bahubali (1).part002.mkv")
         assertTrue("Part 3 name should match pattern", manifest.parts[2].name == "Bahubali (1).part003.mkv")
+
+        // Where each part is, for Share and for merging the parts back
+        val finished = savedParts.filter { it.status == PartStatus.DONE }
+        assertEquals(3, finished.size)
+        assertTrue(finished.all { it.sourceUri == destDocFile.uri.toString() })
+    }
+
+    private fun job() = JobEntity(
+        id = "job1",
+        type = JobType.SPLIT,
+        mode = SplitMode.SIZE_CAP_ONLY,
+        sourceUri = "file:///source",
+        outputDirUri = "content://outdir",
+        outputBaseName = "Bahubali",
+        outputContainer = ".mkv",
+        status = JobStatus.QUEUED,
+        progressPct = 0,
+        createdAt = 0L,
+        updatedAt = 0L
+    )
+
+    private fun videoOf(sizeBytes: Long) {
+        coEvery { jobDao.getById("job1") } returns job()
+        coEvery { ffprobeEngine.probe(any()) } returns
+            ProbeResult(FormatInfo("video", 1, "mkv", 30.0, sizeBytes, 0L), emptyList())
+        coEvery { ffprobeEngine.keyframes(any()) } returns emptyList()
+        every { cutPlanner.plan(any(), any(), any(), any(), any(), any()) } returns
+            CutPlan(listOf(10.0, 20.0))
+    }
+
+    @Test
+    fun `a split that can't fit on the phone stops before FFmpeg starts`() = runTest {
+        videoOf(10_000_000_000L)
+        every { DocumentFile.fromTreeUri(context, any()) } returns mockk(relaxed = true)
+        every { context.cacheDir } returns mockk<File>(relaxed = true) { every { usableSpace } returns 1_000L }
+
+        classUnderTest.runSplit("job1")
+
+        verify(exactly = 0) { ffmpegEngine.execute(any()) }
+        coVerify {
+            jobDao.upsert(match { it.status == JobStatus.FAILED && it.errorMessage!!.contains("Insufficient storage") })
+        }
+    }
+
+    @Test
+    fun `a split that can't fit in the output folder stops before FFmpeg starts`() = runTest {
+        videoOf(1_000L)
+        every { DocumentFile.fromTreeUri(context, any()) } returns mockk(relaxed = true)
+        every { context.cacheDir } returns File(System.getProperty("java.io.tmpdir")!!)
+        every { outputFolderValidator.validate(any(), any(), any()) } returns
+            OutputFolderValidation.InsufficientSpace(1_000L, 10L)
+
+        classUnderTest.runSplit("job1")
+
+        verify(exactly = 0) { ffmpegEngine.execute(any()) }
+        coVerify { jobDao.upsert(match { it.errorMessage!!.contains("10 bytes is free") }) }
+    }
+
+    @Test
+    fun `a part that fails leaves no temporary file and no empty folder`() = runTest {
+        videoOf(1_000L)
+        val folder = mockk<DocumentFile>(relaxed = true) {
+            every { name } returns "Bahubali failing"
+            every { findFile(any()) } returns null
+            every { listFiles() } returns emptyArray()
+        }
+        every { DocumentFile.fromTreeUri(context, any()) } returns mockk(relaxed = true) {
+            every { createDirectory(any()) } returns folder
+        }
+        val cacheDir = File(System.getProperty("java.io.tmpdir")!!)
+        every { context.cacheDir } returns cacheDir
+        every { ffmpegEngine.execute(any()) } answers {
+            File(firstArg<List<String>>().last()).writeText("half a part")
+            flowOf(EngineEvent.Completed(1))
+        }
+
+        classUnderTest.runSplit("job1")
+
+        assertTrue(cacheDir.list()!!.none { it.startsWith("Bahubali failing") })
+        verify { folder.delete() }
+        coVerify { jobDao.upsert(match { it.status == JobStatus.FAILED }) }
     }
 }

@@ -1,5 +1,6 @@
 package com.splitandmerge.mkvslice.domain.defaulttracks
 
+import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.WriteStrategy
 import com.splitandmerge.mkvslice.platform.io.FileSystem
@@ -28,6 +29,13 @@ class DefaultTracksEngine @Inject constructor(
         fileIndex: Int,
         onProgress: (Int) -> Unit = {}
     ): DefaultTracksEngineResult {
+        // An earlier run of this job was interrupted in the middle of this file. Its saved bytes are the
+        // only way back, so they go back before anything else is written.
+        val leftOver = FlagJournal(fileSystem.cacheDir(), jobId, fileIndex)
+        if (leftOver.exists() && !undo(leftOver, uri)) {
+            return DefaultTracksEngineResult("NEEDS_MANUAL_REVIEW", "earlier-change-not-undone")
+        }
+
         onProgress(5)
         // 1. Analyse phase (read-only)
         val readFd = fileSystem.openFileDescriptor(uri, "r")
@@ -53,8 +61,14 @@ class DefaultTracksEngine @Inject constructor(
             return DefaultTracksEngineResult("UNCHANGED", "", plan.writeStrategy.name)
         }
 
+        val checksumEdit = try {
+            fileSystem.openFileDescriptor(uri, "r")?.use { TracksChecksum.edit(it, parsed, plan.fileEdits) }
+        } catch (e: IOException) {
+            return DefaultTracksEngineResult("SKIPPED", "signature-read-error: ${e.message}")
+        }
+
         // Compute the span
-        val sortedEdits = plan.fileEdits.sortedBy { it.originalOffset }
+        val sortedEdits = (plan.fileEdits + listOfNotNull(checksumEdit)).sortedBy { it.originalOffset }
         val firstChangedOffset = sortedEdits.first().originalOffset
         val lastChangedOffset = sortedEdits.last().originalOffset + sortedEdits.last().originalBytes.size
         val spanSize = (lastChangedOffset - firstChangedOffset).toInt()
@@ -222,4 +236,17 @@ class DefaultTracksEngine @Inject constructor(
             }
         }
     }
+
+    private fun undo(journal: FlagJournal, uri: String): Boolean = try {
+        fileSystem.openFileDescriptor(uri, "rw")?.use { journal.rollback(it) } is RollbackResult.SUCCESS
+    } catch (e: Exception) {
+        false
+    }
 }
+
+/** A job succeeds when at least one file ends up as it was asked to be, also when it already was. */
+internal fun defaultTracksJobStatus(outcomes: List<String>): JobStatus =
+    if (outcomes.isEmpty() || outcomes.any { it in FILE_IS_RIGHT }) JobStatus.DONE else JobStatus.FAILED
+
+/** The outcomes of [DefaultTracksEngine.processFile] after which a file has the tracks it should have. */
+internal val FILE_IS_RIGHT = setOf("DONE", "UNCHANGED")

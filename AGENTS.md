@@ -121,7 +121,12 @@ D — POST-BUILD VERIFICATION
 
 E — APK SIGNING
   Reads `keystore.properties` if present (gitignored) and signs release.
-  If absent, falls back to debug signing config — DO NOT block the build.
+  The file sits in the repo root and holds, one per line, `storePassword=`,
+  and `keyPassword=` if it differs. Optional: `keyAlias=` (default
+  `releasekey`) and `storeFile=`, a path from the repo root. Without it, the
+  key is `keystore.jks` in the repo root or in `app/`.
+  If the file is absent, falls back to debug signing config — DO NOT block the build.
+  A release on GitHub is built with `-PrequireReleaseKey`, which stops instead.
   No in-app signing UI (Q10 = scaffolded only, hidden from UI).
 
 ═══════════════════════════════════════════════════════

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitandmerge.mkvslice.ui.components.NoticeBar
 import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.domain.rename.RenameDecision
 
@@ -62,20 +64,21 @@ fun RenameVideosScreenTablet(
         }
     }
     val filesList by viewModel.filesList.collectAsState()
+    val scanNotice by viewModel.scanNotice.collectAsState()
     val autoSuffixSet by viewModel.perRowAutoSuffix.collectAsState()
     val patterns by viewModel.cleanupPatterns.collectAsState(initial = emptyList())
     val selectedPatternIds by viewModel.selectedPatternIds.collectAsState()
     val inlineCreateState by viewModel.inlineCreateState.collectAsState()
 
     var patternPanelExpanded by remember { mutableStateOf(true) }
-    var showInlineCreate by remember { mutableStateOf(false) }
+    var showInlineCreate by rememberSaveable { mutableStateOf(false) }
 
     val selectedRowId = (uiState as? RenameVideosUiState.ReadyList)?.selectedRowId
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Batch Rename Videos (Tablet Mode)", fontWeight = FontWeight.Bold) },
+                title = { Text("Batch Rename Videos", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = {
                         if (uiState !is RenameVideosUiState.Idle) {
@@ -124,7 +127,7 @@ fun RenameVideosScreenTablet(
                             }
                         }
 
-                        var includeSubfolders by remember { mutableStateOf(false) }
+                        var includeSubfolders by rememberSaveable { mutableStateOf(false) }
                         val folderPickerLauncher = rememberLauncherForActivityResult(
                             contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
                         ) { uri ->
@@ -251,6 +254,15 @@ fun RenameVideosScreenTablet(
                                 TextButton(onClick = { viewModel.selectNone() }) {
                                     Text("Select None", fontWeight = FontWeight.Bold)
                                 }
+                            }
+
+                            scanNotice?.let { notice ->
+                                NoticeBar(
+                                    text = notice,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
                             }
 
                             LazyColumn(

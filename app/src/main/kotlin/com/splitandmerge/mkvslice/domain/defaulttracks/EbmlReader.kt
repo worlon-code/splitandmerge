@@ -19,6 +19,7 @@ class EbmlReader {
         const val SEEKID_ID = 0x53ABL
         const val SEEKPOSITION_ID = 0x53ACL
         const val VOID_ID = 0xECL
+        const val CRC32_ID = 0xBFL
         const val TRACKS_ID = 0x1654AE6BL
         const val TRACK_ENTRY_ID = 0xAEL
         const val TRACK_NUMBER_ID = 0xD7L
@@ -95,6 +96,7 @@ class EbmlReader {
         var tracksOffset: Long? = null
         var tracksSize: Long? = null
         var tracksSizeVintWidth = 2
+        var tracksChecksumOffset: Long? = null
         var cuesOffset: Long? = null
         var firstClusterOffset: Long? = null
         
@@ -117,6 +119,9 @@ class EbmlReader {
                     tracksOffset = el.offset
                     tracksSize = el.totalSize
                     tracksSizeVintWidth = el.sizeLen
+                    // Always the first thing in Tracks, if it is there at all
+                    tracksChecksumOffset = readElementHeader(fd, el.payloadOffset, el.endOffset)
+                        ?.takeIf { it.id == CRC32_ID && it.sizeLen == 1 && it.size == 4L }?.payloadOffset
                     val (tracksList, voidsInTracks) = parseTracks(fd, el.payloadOffset, el.endOffset, segmentEnd)
                     trackEntriesList.addAll(tracksList)
                     allVoids.addAll(voidsInTracks)
@@ -187,7 +192,8 @@ class EbmlReader {
             segmentSizeVintWidth = segment.sizeLen,
             segmentSize = segment.size,
             multiSegment = multiSegment,
-            tracksSizeVintWidth = tracksSizeVintWidth
+            tracksSizeVintWidth = tracksSizeVintWidth,
+            tracksChecksumOffset = tracksChecksumOffset
         )
     }
 
@@ -318,7 +324,10 @@ class EbmlReader {
         var offset = start
         var trackNum = 0L
         var trackType = 0
-        var language = "und"
+        // A file may leave the language out. Matroska then says that it is English.
+        var language = "eng"
+        // The newer way to write the language. It counts more than the older one, whichever comes first.
+        var ietfLanguage: String? = null
         var flagDefault = 1 // implied
         var flagForced = 0 // implied
         var flagDefaultOffset: Long? = null
@@ -344,7 +353,8 @@ class EbmlReader {
                         val buf = ByteArray(el.size.toInt())
                         fd.seek(el.payloadOffset, 0)
                         fd.read(buf, 0, buf.size)
-                        language = String(buf).trimEnd { it == '\u0000' }
+                        val value = String(buf).trimEnd { it == '\u0000' }
+                        if (el.id == LANGUAGE_IETF_ID) ietfLanguage = value else language = value
                     }
                 }
                 CODEC_ID_ID -> {
@@ -394,7 +404,7 @@ class EbmlReader {
         return TrackInfo(
             trackNumber = trackNum,
             trackType = trackType,
-            language = language,
+            language = ietfLanguage?.takeIf { it.isNotBlank() && it != "und" } ?: language,
             flagDefault = flagDefault,
             flagForced = flagForced,
             name = name,

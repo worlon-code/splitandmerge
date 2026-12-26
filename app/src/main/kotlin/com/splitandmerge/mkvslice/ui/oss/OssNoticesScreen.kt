@@ -136,7 +136,7 @@ private fun OssNoticesList(notices: List<LicenseNotice>) {
                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
             )
             Text(
-                text = "The following open-source dependencies make MKV Slice possible.",
+                text = "The following open-source dependencies make Video Splitter possible.",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp)

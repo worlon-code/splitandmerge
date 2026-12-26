@@ -54,14 +54,13 @@ interface FfmpegEngine {
 sealed class EngineEvent {
     data class Started(val token: String) : EngineEvent()
     data class Progress(val timeSeconds: Double, val speed: Double) : EngineEvent()
-    data class Stderr(val line: String) : EngineEvent()
     data class Completed(val exitCode: Int) : EngineEvent()
 }
 
 // engine/FfprobeEngine.kt
 interface FfprobeEngine {
     suspend fun probe(uri: String): ProbeResult
-    suspend fun keyframes(uri: String): List<Double>
+    suspend fun keyframes(uri: String): List<Keyframe>
 }
 
 // engine/ProgressParser.kt — pure Kotlin, fully unit-tested
@@ -71,7 +70,8 @@ object ProgressParser {
 ```
 
 `FfmpegEngine.execute(args)` returns a cold `Flow` that emits
-`Started → many Stderr/Progress → Completed`. Cancellation of the flow's
+`Started → many Progress → Completed`. Progress may be dropped when the collector is
+slow, but `Completed` always arrives (K-056). Cancellation of the flow's
 collector triggers `cancel(token)` which sends `SIGINT` to the child process.
 
 Implementation lives in `engine/impl/`. There is one implementation today,
@@ -80,32 +80,41 @@ stderr. A `StubFfmpegEngine` exists for the JVM unit tests.
 
 ## 3. Split — exact FFmpeg command
 
+Built by `SplitCommand.build`. One run per part:
+
 ```bash
 ffmpeg -hide_banner -y \
-  -ss <part_start_seconds>           \   # fast input seek (BEFORE -i)
-  -i <inputUri or path or pipe:>     \
-  -to <part_end_seconds>             \   # absolute end time, used with -copyts
-  -map 0                             \   # all video / audio / subtitle streams
-  -map 0:t?                          \   # all attached fonts (optional)
-  -c copy                            \   # NO re-encoding, ever
-  -avoid_negative_ts make_zero       \   # part PTS starts at 0 (subs included)
-  -copyts                            \   # preserve original ts pre-rewrite
-  -map_metadata 0                    \
-  -map_chapters 0                    \
-  -f matroska                        \   # always MKV when subs need it
+  -seek_timestamp 1                  \   # -ss is a time as stored in the file
+  -ss <keyframe where the part starts> \
+  -i <inputUri or path>              \
+  -t <length of the part>            \   # left out for the last part
+  -map 0 -map -0:d?                  \   # every track but data tracks
+  -map -0:<cover>                    \   # covers are attached as files instead
+  -c copy                            \   # video and audio are never re-encoded
+  -c:s:<n> srt                       \   # only for MP4 text subtitles (mov_text)
+  -copypriorss 0                     \   # parts after the first: nothing before the cut
+  -bsf:s:<n> noise=drop=<filter>     \   # converted subtitles from before the cut, which -copypriorss misses
+  -bsf:v noise=drop=<filter>         \   # pictures that belong to the parts next to this one
+  -avoid_negative_ts make_zero       \
+  -map_metadata 0 -map_chapters 0    \
+  -metadata MKVSLICE_PART_SECONDS=<exact length> \
+  -f matroska \
   <outputDir>/<base>.partNNN.mkv
 ```
 
 Notes:
-- `-ss` BEFORE `-i` = fast seek; FFmpeg lands on the keyframe at-or-before
-  the value. We always pass an exact keyframe.
-- We use **`-to`**, not `-t`, with `-copyts`, so logic is "from this PTS to
-  that PTS" rather than "for this duration".
-- `-c copy` is the only flag that matters for losslessness. Never replace.
-- `-f matroska` is enforced when the input is `.mp4` / `.avi` / `.mov` /
-  `.ts` AND has bitmap subtitles (PGS / VobSub). Otherwise we keep input's
-  container.
-- Subtitle timestamp shift is automatic via `-avoid_negative_ts make_zero`.
+- `-ss` before `-i` = fast seek. We pass a keyframe's time less 5 microseconds, and the same goes for
+  the end. ffprobe rounds times to a millionth of a second, while MP4 and TS store finer ones. If the
+  rounded time falls after its keyframe, `-copypriorss 0` drops everything up to the next one: about
+  a second of picture in the test video (`SplitMergeRoundTripTest`, `SplitCommandTest`).
+- The time window is a length (`-t`), not an end time, and starts exactly where the last part ended.
+- A video is stored in decoding order, so pictures near a keyframe can belong to the other side of the
+  cut. The `noise=drop` filter removes whole packets there and changes nothing in the ones it keeps.
+- The next part's keyframe is kept in both parts, because the last pictures of an HEVC part can need
+  it. A merge puts both copies at the same time.
+- `MKVSLICE_PART_SECONDS` lets a merge start the next part at its exact place (O3 in the
+  [app check](APP_CHECK_2026-12-26.md)).
+- Subtitles that MKV can't hold and that aren't text stop the job with an explanation.
   See [SUBTITLES.md](SUBTITLES.md).
 
 ## 4. Merge — exact FFmpeg command & Disk Optimization
@@ -119,22 +128,26 @@ To bypass JNI crash/segmentation faults (K-013) that occur when FFmpeg's backgro
 5. **Move:** Copy the output file from cache to the final SAF destination directory if output staging was used.
 6. **Cleanup:** Always delete any remaining staged files and temporary output file in a `finally` block.
 
-The FFmpeg command runs using the `file` protocol:
+The FFmpeg command is built by `MergePlan.command` and runs using the `file` protocol:
 
 ```bash
 ffmpeg -hide_banner -y \
-  -f concat -safe 0                  \   # demuxer mode
-  -i concat.txt                      \   # absolute local file paths inside
-  -map 0 -c copy                     \
-  -avoid_negative_ts make_zero       \
-  -f matroska                        \
+  -f concat -safe 0 -i concat.txt    \   # the parts
+  -f ffmetadata -i metadata.txt      \   # title, tags and the chapters of all parts
+  -map 0:<n> …                       \   # every video, audio and subtitle track
+  -map_metadata 1 -map_chapters 1    \
+  -c copy                            \
+  -disposition:<n> <flags of part 1> \   # FFmpeg would pick the default tracks itself
+  -attach <font or cover> …          \   # taken from part 1
   <cache>/merge_tmp.mkv
 ```
 
-`concat.txt` content (lines, one per part):
+`concat.txt` content (one block per part). Real paths are quoted. `duration` is how long after this
+part the next one starts, and is left out where that isn't known:
 ```
-file /data/user/0/com.splitandmerge.mkvslice.debug/cache/staged_part_0.mkv
-file /data/user/0/com.splitandmerge.mkvslice.debug/cache/staged_part_1.mkv
+file '/data/user/0/com.splitandmerge.mkvslice.debug/cache/staged_part_0.mkv'
+duration 20.020000
+file '/data/user/0/com.splitandmerge.mkvslice.debug/cache/staged_part_1.mkv'
 …
 ```
 
@@ -153,20 +166,28 @@ ffprobe -v error -hide_banner \
   -of json <input>
 ```
 
-Then parses the JSON via `kotlinx.serialization`. We deliberately avoid
-`-show_packets` here — too much output on multi-hour HEVC files. Instead:
+Then parses the JSON via `kotlinx.serialization`.
 
 `FfprobeEngine.keyframes(uri)` runs:
 
 ```bash
 ffprobe -v error -hide_banner \
-  -select_streams v:0 -skip_frame nokey \
-  -show_frames -show_entries frame=pkt_pts_time \
-  -of csv=p=0 <input>
+  -select_streams v:0 \
+  -show_packets -show_entries packet=pts_time,pos,flags \
+  -of csv=p=0 -o <pipe> <input>
 ```
 
-Output is one timestamp per line. We parse to `List<Double>` and cache it
-along with the probe result for the duration of the screen.
+This reads packet headers and decodes nothing. The output is one line per packet, and `KeyframeReader`
+keeps those whose flags start with `K`, with their time and place in the file.
+
+The output must not go through FFmpegKit's session log. FFmpegKit makes several log entries of each
+line and keeps them for its last ten sessions, so a video of a few hours used up the app's memory
+(K-054). `FfprobePipe` gives ffprobe a named pipe in the cache folder as its output file and reads it
+while ffprobe works. That needs no free space either.
+
+Every ffprobe run gets a thread of its own. FFmpegKit remembers the name after `-o` for as long as the
+thread lives, so on its shared threads the next run with `-o` stopped with an error, and a plain
+`probe()` had no output (`LongVideoTest.manyVideosCanBeReadOneAfterAnother`).
 
 ## 6. Cut planner
 
@@ -174,61 +195,39 @@ along with the probe result for the duration of the screen.
 
 ```kotlin
 class CutPlanner @Inject constructor() {
-
     fun plan(
         mode: SplitMode,
-        requestedParts: Int?,                  // required for EXACT_PARTS / BOTH
-        targetCapBytes: Long,                  // 9 GB by default
-        ceilingBytes: Long,                    // 9.5 GB; never exceeded
+        requestedParts: Int?,        // required for EXACT_PARTS / BOTH
+        targetCapBytes: Long,        // the size limit the user picked; any size
         durationSeconds: Double,
         totalSizeBytes: Long,
-        keyframes: List<Double>,
-    ): CutPlan {
-        require(durationSeconds > 0)
-        require(keyframes.first() == 0.0 || keyframes.isNotEmpty())
-
-        val cuts = when (mode) {
-            SplitMode.EXACT_PARTS   -> exactParts(requestedParts!!, durationSeconds, keyframes)
-            SplitMode.SIZE_CAP_ONLY -> sizeCap(durationSeconds, totalSizeBytes, ceilingBytes, keyframes)
-            SplitMode.BOTH          -> both(requestedParts!!, durationSeconds, totalSizeBytes, ceilingBytes, keyframes)
-        }
-        return finalise(cuts, durationSeconds, totalSizeBytes, mode, requestedParts, targetCapBytes, ceilingBytes)
-    }
-
-    private fun nearestKeyframeAtOrBefore(t: Double, kf: List<Double>): Double {
-        val idx = kf.binarySearch(t)
-        return if (idx >= 0) kf[idx] else kf[(-idx - 1 - 1).coerceAtLeast(0)]
-    }
-
-    // ... see analysis/03-SPLIT-ALGORITHM.md §3.3 for the full algorithm
+        keyframes: List<Keyframe>,   // time, and the place in the file where ffprobe knows it
+    ): CutPlan                       // cuts in seconds, and the planned bytes of each part
 }
 ```
+
+A size limit is planned with the real bytes between keyframes, from the packet
+positions that ffprobe gives (`packet=pts_time,pos,flags`), and not with the average
+bitrate: a busy scene can hold ten times the data of a calm one. Parts are planned to
+97 % of the limit, or 95 % when the positions are unknown and the sizes are estimated
+from the length.
 
 Key invariants tested in `CutPlannerTest`:
 
 - `plan(EXACT_PARTS, n=N).cuts.size == N - 1`.
-- `plan(SIZE_CAP_ONLY).expectedPartSizes.all { it <= ceilingBytes }`.
-- `plan(BOTH)`: cap wins when equal-parts would exceed it.
+- `plan(SIZE_CAP_ONLY).partBytes.all { it <= targetCapBytes }`, for calm and busy scenes too.
+- `plan(BOTH)`: the limit wins when equal parts would exceed it, and there are never fewer
+  parts than asked for.
 - All cuts are members of the keyframe list.
-- Empty-keyframe fallback returns a single cut at duration / 2.
 
-## 7. Verification + auto-resplit
+One group of pictures larger than the limit can't be cut without re-encoding, so such a
+part stays larger.
 
-After all parts written:
-
-```kotlin
-parts.forEach { p ->
-    val sz = saf.length(p.uri)
-    if (sz > job.plan.ceilingBytes) {
-        // Re-split this part in half at its midpoint keyframe.
-        // Rare. Backed by an integration test.
-        splitter.resplit(p, halfwayKeyframe(p))
-    }
-}
-```
+## 7. Verification
 
 We always verify with `ffprobe -v error -show_format <uri>` to confirm a
-valid file before marking the part DONE.
+valid file before marking the part DONE. There is no re-split after the fact: the
+size limit is kept by the plan (section 6).
 
 ## 8. Manifest
 
@@ -252,11 +251,10 @@ override fun execute(args: List<String>): Flow<EngineEvent> = callbackFlow {
     val process = startNative(token, args)              // implementation-specific
     val collector = launch { process.stderr.lineFlow().collect { line ->
         ProgressParser.parseLine(line)?.let { trySend(it) }
-        trySend(EngineEvent.Stderr(line))
     }}
     val exit = process.awaitExit()
     collector.cancel()
-    trySend(EngineEvent.Completed(exit))
+    trySendBlocking(EngineEvent.Completed(exit))
     awaitClose { runCatching { process.signalInt() } } // SIGINT on flow cancel
 }
 ```
@@ -306,9 +304,8 @@ The padding/multiplier accounts for staging requirements and container overhead.
 FFmpeg cannot natively read Android `content://` URIs. We use FFmpegKit's SAF protocol integration to bridge this **for split operations only**:
 
 ```kotlin
-// 1. Get a saf: protocol descriptor
-val safPath = FFmpegKitConfig.getSafParameterForRead(context, uri)
-    ?: throw EngineError.InputUnreadable(uri.toString(), "saf parameter unavailable")
+// 1. Get a saf: protocol descriptor. Always through FfmpegInput, never from FFmpegKitConfig directly
+val safPath = FfmpegInput.pathOf(context, uri) // throws EngineError.InputUnreadable
 
 // 2. Use it in arguments (must enable saf in protocol_whitelist)
 val args = listOf("-protocol_whitelist", "file,crypto,data,saf", "-i", safPath, ...)
@@ -322,6 +319,9 @@ Merge operations **do not** use SAF protocol directly in FFmpeg to avoid native 
 
 Caveats:
 - The `saf:` protocol requires the array-form `FFmpegKit.executeWithArgumentsAsync` to bypass tokenization issues.
+- **CRITICAL**: a file that can't be opened has to be refused before FFmpeg starts, which `FfmpegInput`
+  does. When FFmpegKit's `safOpen` fails, its native side takes the number in `saf:<number>` for an open
+  file. FFmpeg then reads whatever the app has open under that number, and can wait forever (K-053).
 - **CRITICAL**: Do NOT call `closeFFmpegPipe` on `saf:` paths. That is for named pipes only. Calling it on SAF paths will cause a double-close SIGSEGV.
 
 ## 13. Output staging

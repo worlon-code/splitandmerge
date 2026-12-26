@@ -9,8 +9,11 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.freeFileName
 import com.splitandmerge.mkvslice.domain.transport.FrameCodec
 import com.splitandmerge.mkvslice.platform.io.FileSystem
+import com.splitandmerge.mkvslice.util.format.formatFileSize
+import com.splitandmerge.mkvslice.util.log.jobErrorMessage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -67,7 +70,8 @@ class TransportMerger @Inject constructor(
                 is OutputFolderValidation.NotWritable -> "Output folder is not writable: ${(validation as OutputFolderValidation.NotWritable).reason}"
                 is OutputFolderValidation.InsufficientSpace -> {
                     val v = validation as OutputFolderValidation.InsufficientSpace
-                    "Insufficient storage space: needed ${v.needed} bytes, but only ${v.have} bytes are available"
+                    "Insufficient storage space: the merged file needs ${formatFileSize(v.needed)}, " +
+                        "and only ${formatFileSize(v.have)} is free in the output folder."
                 }
             }
             jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = msg))
@@ -142,10 +146,11 @@ class TransportMerger @Inject constructor(
             return@withContext
         }
 
-        // Delete existing file with target name to avoid SAF naming collisions
-        baseOutDir.findFile(originalName)?.delete()
+        // The file that is there may be the user's own original, and nothing has been checked yet.
+        // Never replace it: write next to it under a free name.
+        val outputName = freeFileName(baseOutDir, mergedName(job.outputBaseName, originalName))
 
-        val outputDocFile = baseOutDir.createFile("video/x-matroska", originalName)
+        val outputDocFile = baseOutDir.createFile(mimeTypeFor(outputName), outputName)
             ?: run {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Could not create output file"))
                 return@withContext
@@ -157,7 +162,9 @@ class TransportMerger @Inject constructor(
         var writeCompleted = false
 
         try {
-            context.contentResolver.openOutputStream(outputDocFile.uri)?.use { out ->
+            val target = context.contentResolver.openOutputStream(outputDocFile.uri)
+                ?: throw IOException("Could not write the merged file")
+            target.use { out ->
                 val buffer = ByteArray(8 * 1024 * 1024) // 8MB buffer
 
                 var lastProgressWriteTime = 0L
@@ -170,7 +177,9 @@ class TransportMerger @Inject constructor(
                     }
 
                     val uriStr = sortedUris[i - 1]
-                    context.contentResolver.openInputStream(Uri.parse(uriStr))?.use { inp ->
+                    val source = context.contentResolver.openInputStream(Uri.parse(uriStr))
+                        ?: throw IOException("Part $i can't be opened. It may have been moved or deleted.")
+                    source.use { inp ->
                         val header = FrameCodec.readHeader(inp)
                         var remaining = header.payloadLen
                         partDigest.reset()
@@ -228,6 +237,7 @@ class TransportMerger @Inject constructor(
             writeCompleted = (bytesWritten == originalTotalSize)
 
             // Finalize Verification
+            val keptName = outputDocFile.name?.ifBlank { null } ?: outputName
             val actualWholeSha = wholeFileDigest.digest()
 
             if (bytesWritten != originalTotalSize) {
@@ -235,16 +245,19 @@ class TransportMerger @Inject constructor(
                 jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
                 jobDao.upsert(job.copy(
                     status = JobStatus.FAILED,
-                    errorMessage = "size mismatch: expected $originalTotalSize bytes, wrote $bytesWritten bytes. Output path: ${outputDocFile.uri}"
+                    errorMessage = "size mismatch: expected ${formatFileSize(originalTotalSize)}, wrote ${formatFileSize(bytesWritten)}. " +
+                        "The file was kept as \"${keptName}\"."
                 ))
             } else if (!actualWholeSha.contentEquals(expectedWholeSha)) {
                 // Row 12: Whole-file SHA-256 mismatch
                 jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
                 jobDao.upsert(job.copy(
                     status = JobStatus.FAILED,
-                    errorMessage = "hash mismatch: source changed / corrupt. Output path: ${outputDocFile.uri}"
+                    errorMessage = "hash mismatch: the merged file is not the same as the original, so a part may be damaged. " +
+                        "The file was kept as \"${keptName}\"."
                 ))
             } else {
+                jobDao.setOutputUri(jobId, outputDocFile.uri.toString())
                 jobDao.updateProgress(jobId, JobStatus.DONE, 100, null, null, totalParts, System.currentTimeMillis())
             }
 
@@ -260,10 +273,23 @@ class TransportMerger @Inject constructor(
             }
             val currentJob = jobDao.getById(jobId)
             if (currentJob?.status != JobStatus.CANCELLED) {
-                val errorMsg = e.message ?: "Merge failed"
+                val errorMsg = jobErrorMessage(e, "Merge failed")
                 jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
                 jobDao.upsert(currentJob!!.copy(status = JobStatus.FAILED, errorMessage = errorMsg))
             }
         }
+    }
+
+    companion object {
+        /** The name that the user picked, with the ending of the original file. */
+        internal fun mergedName(baseName: String, originalName: String): String {
+            val base = baseName.trim().ifEmpty { return originalName }
+            val extension = originalName.substringAfterLast('.', "")
+            return if (extension.isEmpty()) base else "$base.$extension"
+        }
+
+        /** Android adds ".mkv" to any other name that is saved as a Matroska video. */
+        internal fun mimeTypeFor(name: String): String =
+            if (name.endsWith(".mkv", ignoreCase = true)) "video/x-matroska" else "application/octet-stream"
     }
 }

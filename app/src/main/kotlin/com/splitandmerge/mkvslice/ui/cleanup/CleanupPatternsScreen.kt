@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -69,9 +70,20 @@ fun CleanupPatternsScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var editingPattern by remember { mutableStateOf<CleanupPatternEntity?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    if (showResetDialog) {
+        ResetPatternsDialog(
+            onConfirm = {
+                viewModel.resetToDefaults()
+                showResetDialog = false
+            },
+            onDismiss = { showResetDialog = false }
+        )
+    }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -149,6 +161,13 @@ fun CleanupPatternsScreen(
                                 onClick = {
                                     showMenu = false
                                     restoreLauncher.launch(arrayOf("application/json"))
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Reset Built-in Patterns") },
+                                onClick = {
+                                    showMenu = false
+                                    showResetDialog = true
                                 }
                             )
                         }
@@ -294,9 +313,9 @@ fun CleanupPatternsScreen(
     }
 
     if (showAddDialog) {
-        var labelText by remember { mutableStateOf("") }
-        var regexText by remember { mutableStateOf("") }
-        var replacementText by remember { mutableStateOf("") }
+        var labelText by rememberSaveable { mutableStateOf("") }
+        var regexText by rememberSaveable { mutableStateOf("") }
+        var replacementText by rememberSaveable { mutableStateOf("") }
         var regexError by remember { mutableStateOf<String?>(null) }
 
         AlertDialog(

@@ -43,13 +43,12 @@ class SplitSmokeTest {
     fun setUp() {
         hiltRule.inject()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        workingDir = File(context.cacheDir, "split-smoke").apply { mkdirs() }
-        sourceMp4 = File(context.getExternalFilesDir(null), "Dridam.mkv")
+        workingDir = File(context.cacheDir, "split-smoke").apply { deleteRecursively(); mkdirs() }
+        sourceMp4 = copyAsset("fixture_source_hevc.mp4")
     }
 
     @Test
     fun splitCreatesPartsAndManifest() = runTest(timeout = kotlin.time.Duration.parse("15m")) {
-        org.junit.Assume.assumeTrue("Skipping: Dridam.mkv fixture is not present on the device", sourceMp4.exists())
         // Enqueue a split job
         val jobId = UUID.randomUUID().toString()
         jobDao.upsert(
@@ -74,12 +73,14 @@ class SplitSmokeTest {
 
         // Verify status
         val job = jobDao.getById(jobId)
-        assertEquals(JobStatus.DONE, job?.status)
+        assertEquals("split failed: ${job?.errorMessage}", JobStatus.DONE, job?.status)
+        assertEquals(2, job?.totalParts)
 
         // Verify parts created
-        val part1 = File(workingDir, "fixture.part001.mkv")
-        val part2 = File(workingDir, "fixture.part002.mkv")
-        val manifest = File(workingDir, "fixture.split.json")
+        // (inside a folder named after the job)
+        val part1 = File(workingDir, "fixture/fixture.part001.mkv")
+        val part2 = File(workingDir, "fixture/fixture.part002.mkv")
+        val manifest = File(workingDir, "fixture/fixture.split.json")
 
         assertTrue("Part 1 not found", part1.exists() && part1.length() > 0L)
         assertTrue("Part 2 not found", part2.exists() && part2.length() > 0L)

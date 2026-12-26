@@ -44,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitandmerge.mkvslice.ui.components.NoticeBar
+import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,6 +115,15 @@ fun MergeOrderScreen(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
+                state.notice?.let { notice ->
+                    NoticeBar(
+                        text = notice,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    )
+                }
+
                 state.error?.let { errorMsg ->
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -179,7 +190,7 @@ fun MergeOrderScreen(
                     }
                 }
 
-                if (!state.isCompatible) {
+                if (!state.isCompatible && !state.checking) {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                         modifier = Modifier
@@ -272,7 +283,7 @@ fun MergeOrderScreen(
                                                 color = if (hasError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground
                                             )
                                             Text(
-                                                text = "Size: ${formatSize(part.sizeBytes)} • Duration: ${formatDuration(part.durationSec)}",
+                                                text = "Size: ${formatFileSize(part.sizeBytes)} • Duration: ${formatDuration(part.durationSec)}",
                                                 fontSize = 12.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -316,24 +327,15 @@ fun MergeOrderScreen(
 
             Button(
                 onClick = onContinue,
-                enabled = !state.verifying && state.isCompatible && state.parts.isNotEmpty(),
+                enabled = !state.verifying && !state.checking && state.isCompatible && state.parts.isNotEmpty(),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
             ) {
-                Text("Continue to Merge Config", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(if (state.checking) "Checking the parts…" else "Continue to Merge Config", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
-    }
-}
-
-private fun formatSize(bytes: Long): String {
-    val mb = bytes.toDouble() / (1024 * 1024)
-    return if (mb >= 1024) {
-        String.format("%.2f GB", mb / 1024)
-    } else {
-        String.format("%.2f MB", mb)
     }
 }
 

@@ -8,7 +8,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
+import com.splitandmerge.mkvslice.domain.storage.savedFile
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
+import com.splitandmerge.mkvslice.util.log.jobErrorMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +25,7 @@ data class MergeResultUiState(
     val error: String? = null,
     val cleanedTitle: String = "",          // job.outputBaseName
     val outputFilename: String = "",        // outputBaseName + outputContainer
+    val outputUri: String = "",             // for Play and Share
     val outputSizeBytes: Long = 0L,         // probed via SAF document
     val durationSeconds: Double = 0.0,      // probed from merged file
     val audioTracks: Int = 0,
@@ -58,47 +61,55 @@ class MergeResultViewModel @Inject constructor(
                     return@launch
                 }
 
-                val outDirUri = Uri.parse(job.outputDirUri)
-                val baseOutDir = if (outDirUri.scheme == "file") {
-                    DocumentFile.fromFile(java.io.File(outDirUri.path!!))
+                val outputFile = if (job.outputUri != null) {
+                    savedFile(context, job.outputUri)
+                        ?: throw IllegalStateException("The merged file isn't there any more. It may have been moved, renamed or deleted.")
                 } else {
-                    DocumentFile.fromTreeUri(context, outDirUri)
-                } ?: throw IllegalStateException("Cannot access output directory")
-
-                val subDir = baseOutDir.listFiles()
-                    .filter { it.isDirectory && it.name?.startsWith(job.outputBaseName) == true }
-                    .maxByOrNull { it.lastModified() } ?: baseOutDir
-
-                val outputFile = findOutputFile(subDir, job)
+                    searchOutputFile(job)
+                }
                 val outputFileName = outputFile.name ?: "${job.outputBaseName}${job.outputContainer}"
 
-                val outputFileUri = outputFile.uri.toString()
-                
-                // Probe the output file
-                val probeResult = ffprobeEngine.probe(outputFileUri)
-                
+                val probeResult = ffprobeEngine.probe(outputFile.uri.toString())
+
                 val audioTracks = probeResult.streams.count { it.codecType == "audio" }
                 val subtitleTracks = probeResult.streams.count { it.codecType == "subtitle" }
                 val attachmentCount = probeResult.streams.count { it.codecType == "attachment" }
-                
+
                 _uiState.value = MergeResultUiState(
                     isLoading = false,
                     error = null,
                     cleanedTitle = job.outputBaseName,
                     outputFilename = outputFileName,
+                    outputUri = outputFile.uri.toString(),
                     outputSizeBytes = outputFile.length(),
                     durationSeconds = probeResult.format.durationSeconds,
                     audioTracks = audioTracks,
                     subtitleTracks = subtitleTracks,
-                    chapterCount = 0, // Chapter count is not exposed by ffprobe engine in this version
+                    chapterCount = probeResult.chapters.size,
                     attachmentCount = attachmentCount,
                     timeTakenMs = job.updatedAt - job.createdAt
                 )
             } catch (e: Exception) {
                 Timber.e(e, "Failed to load merge result for job $jobId")
-                _uiState.value = MergeResultUiState(isLoading = false, error = e.message ?: "Unknown error occurred")
+                _uiState.value = MergeResultUiState(isLoading = false, error = jobErrorMessage(e, "Unknown error occurred"))
             }
         }
+    }
+
+    /** For jobs from before the address of the merged file was saved with the job. */
+    private fun searchOutputFile(job: JobEntity): DocumentFile {
+        val outDirUri = Uri.parse(job.outputDirUri)
+        val baseOutDir = if (outDirUri.scheme == "file") {
+            DocumentFile.fromFile(java.io.File(outDirUri.path!!))
+        } else {
+            DocumentFile.fromTreeUri(context, outDirUri)
+        } ?: throw IllegalStateException("Cannot access output directory")
+
+        val subDir = baseOutDir.listFiles()
+            .filter { it.isDirectory && it.name?.startsWith(job.outputBaseName) == true }
+            .maxByOrNull { it.lastModified() } ?: baseOutDir
+
+        return findOutputFile(subDir, job)
     }
 
     private fun findOutputFile(
@@ -125,8 +136,7 @@ class MergeResultViewModel @Inject constructor(
         }
 
         throw IllegalStateException(
-            "Output file not found in ${outDir.uri}. " +
-            "Expected '$expected' or '$resolved' or any *.mkv."
+            "Output file not found. It may have been moved, renamed or deleted."
         )
     }
 }

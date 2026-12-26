@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,26 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.kotlin.serialization)
+}
+
+// The signing details are not in the repo. AGENTS.md, section 3E, lists what the file holds.
+val signingDetails = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    // Files saved on Windows can start with an invisible mark that would become part of the first name
+    if (file.isFile) load(file.readText().removePrefix("\uFEFF").reader())
+}
+val releaseKey: File? = listOfNotNull(
+    signingDetails.getProperty("storeFile"), "keystore.jks", "app/keystore.jks"
+).map { rootProject.file(it) }.firstOrNull { it.length() > 0 }
+val releaseKeyPassword: String? = signingDetails.getProperty("storePassword")
+
+val missingForRelease = listOfNotNull(
+    "the key file keystore.jks".takeIf { releaseKey == null },
+    "storePassword in keystore.properties".takeIf { releaseKeyPassword.isNullOrBlank() }
+)
+val canSignRelease = missingForRelease.isEmpty()
+if (!canSignRelease && project.hasProperty("requireReleaseKey")) {
+    throw GradleException("This release can't be signed. Missing: " + missingForRelease.joinToString(" and "))
 }
 
 android {
@@ -32,17 +54,20 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("keystore.jks")
-            storePassword = "android"
-            keyAlias = "releasekey"
-            keyPassword = "android"
+        if (canSignRelease) {
+            create("release") {
+                storeFile = releaseKey
+                storePassword = releaseKeyPassword
+                keyAlias = signingDetails.getProperty("keyAlias", "releasekey")
+                keyPassword = signingDetails.getProperty("keyPassword", releaseKeyPassword)
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // Without the key, a local build still works. It can't be installed over a real release.
+            signingConfig = signingConfigs.getByName(if (canSignRelease) "release" else "debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -55,6 +80,12 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             isShrinkResources = false
+
+            // Adds a second set of native libraries to a test build only, for example
+            // -PtestAbi=x86_64 for the emulators on GitHub, which can't run FFmpeg's arm64 code.
+            (project.findProperty("testAbi") as String?)?.let { abi ->
+                ndk { abiFilters.add(abi) }
+            }
         }
     }
 

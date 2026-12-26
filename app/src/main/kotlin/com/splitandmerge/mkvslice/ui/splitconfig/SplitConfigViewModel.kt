@@ -15,13 +15,18 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.SafeName
+import com.splitandmerge.mkvslice.domain.transport.TransportSplitter
 import com.splitandmerge.mkvslice.service.JobService
+import com.splitandmerge.mkvslice.ui.components.SLIDER_PARTS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 
@@ -84,14 +89,16 @@ class SplitConfigViewModel @Inject constructor(
         viewModelScope.launch {
             var firstEmission = true
             settingsRepository.settingsFlow.collect { settings ->
-                _state.value = if (firstEmission) {
+                if (firstEmission) {
                     firstEmission = false
-                    _state.value.copy(
+                    _state.value = _state.value.copy(
                         outputFolder = settings.defaultOutputFolderUri,
                         sizeCapGb    = settings.defaultCapGb.toFloat()
-                    ).also { recalculatePredictions() }
+                    )
+                    // Reads the state, so the new cap has to be in it first
+                    recalculatePredictions()
                 } else {
-                    _state.value.copy(outputFolder = settings.defaultOutputFolderUri)
+                    _state.value = _state.value.copy(outputFolder = settings.defaultOutputFolderUri)
                 }
             }
         }
@@ -133,6 +140,16 @@ class SplitConfigViewModel @Inject constructor(
             }
             _validationResult.value = null
         }
+    }
+
+    /** The saved folder can be gone or full by now. False shows the reason, before a job is made. */
+    fun isFolderReady(): Boolean {
+        val current = _state.value
+        val result = outputFolderValidator.validate(
+            current.outputFolder, current.fileSizeBytes, assumePermissionPersisted = false
+        )
+        _validationResult.value = result.takeIf { it !is OutputFolderValidation.Ok }
+        return result is OutputFolderValidation.Ok
     }
 
     fun dismissValidation() {
@@ -184,17 +201,21 @@ class SplitConfigViewModel @Inject constructor(
         } else {
             val totalSizeGb = fileSizeBytes.toFloat() / (1024f * 1024f * 1024f)
             val actualSizeGb = if (totalSizeGb > 0f) totalSizeGb else 0.1f
-            when (currentMode) {
-                SplitMode.EXACT_PARTS -> {
-                    predCount = parts
-                    predSize = actualSizeGb / parts
+            when {
+                // A field was emptied, so there is nothing to work out yet
+                currentMode != SplitMode.EXACT_PARTS && capGb <= 0f -> {
+                    predCount = 0
                 }
-                SplitMode.SIZE_CAP_ONLY -> {
+                currentMode == SplitMode.EXACT_PARTS -> {
+                    predCount = parts
+                    predSize = if (parts > 0) actualSizeGb / parts else 0f
+                }
+                currentMode == SplitMode.SIZE_CAP_ONLY -> {
                     val count = Math.ceil((actualSizeGb / capGb).toDouble()).toInt().coerceAtLeast(1)
                     predCount = count
                     predSize = actualSizeGb / count
                 }
-                SplitMode.BOTH -> {
+                else -> {
                     val countFromCap = Math.ceil((actualSizeGb / capGb).toDouble()).toInt()
                     val count = Math.max(parts, countFromCap).coerceAtLeast(1)
                     predCount = count
@@ -215,9 +236,12 @@ class SplitConfigViewModel @Inject constructor(
         } else {
             currentMode
         }
+        val parts = _state.value.partsCount
         _state.value = _state.value.copy(
             isByteSplit = isByteSplit,
-            mode = newMode
+            mode = newMode,
+            // Byte-exact parts are typed, and can be any number or none. The slider has its limits.
+            partsCount = if (isByteSplit) parts else parts.coerceIn(SLIDER_PARTS)
         )
         recalculatePredictions()
     }
@@ -338,7 +362,10 @@ class SplitConfigViewModel @Inject constructor(
 
     fun isConfigValid(): Boolean {
         val currentState = _state.value
+        // Without a folder or a name the job could only fail later
+        if (currentState.outputFolder.isEmpty() || currentState.baseName.isBlank()) return false
         if (currentState.isByteSplit) {
+            if (currentState.predictedPartCount > TransportSplitter.MAX_PARTS) return false
             if (currentState.mode == SplitMode.SIZE_CAP_ONLY) {
                 return isByteSizeCapValid()
             }
@@ -359,13 +386,18 @@ class SplitConfigViewModel @Inject constructor(
         return true
     }
 
+    private var started: Pair<SplitConfigState, String>? = null
+
+    /** The button can still be pressed while the next screen comes in, so the same split starts once. */
     fun startSplitJob(context: Context): String {
-        val jobId = UUID.randomUUID().toString()
         val currentState = _state.value
+        started?.let { (options, id) -> if (options == currentState) return id }
+        val jobId = UUID.randomUUID().toString()
 
         if (!isConfigValid()) {
             return jobId
         }
+        started = currentState to jobId
 
         viewModelScope.launch {
             val targetCapBytes = if (currentState.isByteSplit) {
@@ -393,7 +425,7 @@ class SplitConfigViewModel @Inject constructor(
                 type = JobType.SPLIT,
                 status = JobStatus.QUEUED,
                 sourceUri = currentState.uri,
-                outputBaseName = currentState.baseName,
+                outputBaseName = SafeName.of(currentState.baseName, "Video"),
                 outputDirUri = currentState.outputFolder.ifEmpty { "content://unknown" },
                 outputContainer = ".mkv",
                 mode = currentState.mode,
@@ -404,10 +436,11 @@ class SplitConfigViewModel @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
                 splitFormat = if (currentState.isByteSplit) "BYTE" else "STRUCTURAL"
             )
-            jobDao.upsert(jobEntity)
-
-            val intent = Intent(context, JobService::class.java)
-            context.startForegroundService(intent)
+            // This screen closes right away. The job is still stored and started when that comes first
+            withContext(NonCancellable) {
+                jobDao.upsert(jobEntity)
+                context.startForegroundService(Intent(context, JobService::class.java))
+            }
         }
 
         return jobId

@@ -108,7 +108,7 @@ agent must preserve `orderIndex`.
 | 5 | `source` | Strip source tokens | `\b(BluRay\|BDRip\|BRRip\|WEBRip\|WEB[-\s]?DL\|NEWEB[-\s]?DL\|HDRip\|DVDRip\|REMUX)\b` | "" | `WEB-DL`, `NEWEB-DL`, `BluRay` |
 | 6 | `hdr` | Strip HDR tokens | `\b(HDR10\+?\|HDR\|DV\|DolbyVision)\b` | "" | `HDR10`, `DV` |
 | 7 | `markers` | Strip dual / multi / repack | `\b(DUAL\|MULTI\|REPACK\|PROPER\|INTERNAL\|EXTENDED\|TRUE\|REAL\|DIRECTOR\.?'?S?\.?CUT)\b` | "" | `DUAL`, `MULTI` |
-| 8 | `release_group` | Strip release-group trailing tokens | `[-.\s][A-Za-z0-9]{3,}$` | "" | `Friday4KPopc`, `RARBG`, `YIFY` |
+| 8 | `release_group` | Strip release-group trailing tokens | `(?<=[\s._)\]\d-]\|(?:(?:19\|20)\d{2}\|S\d{2}E\d{2}\|[\s.]{2}).{1,120})-([A-Z][A-Za-z0-9]{2,15})$` | "" | `-RARBG`, `-YIFY`, and not the end of `Spider-Man` |
 | 9 | `dots_to_spaces` | Replace dots with spaces (preserve year parens) | `(?<!\()\.(?!\))` | " " | `.` between words |
 | 10 | `wrap_year` | Wrap unwrapped 4-digit year | `(?<![\(\d])(\b(?:19\|20)\d{2}\b)(?!\))` | "($1)" | `2024` → `(2024)` |
 | 11 | `collapse_ws` | Collapse whitespace | `\s+` | " " | multi-space |

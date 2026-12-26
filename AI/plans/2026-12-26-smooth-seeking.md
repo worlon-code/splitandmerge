@@ -1,0 +1,105 @@
+# Smooth seeking: re-encode one video or a batch
+
+Status: WAITING FOR THE OWNER'S OK
+
+## Problem
+
+A player can only jump to a keyframe, which is a complete picture. Many videos have one every 10 to 20
+seconds, so seeking lands in the wrong place or waits. The only cure is to encode the picture again
+with a keyframe every second. The owner asked for this on 2026-12-26, for one video or a batch, in any
+format.
+
+## This needs an exception to a rule
+
+`AGENTS.md` says "NEVER re-encode video or audio". This plan asks for one exception: **this feature,
+and only its video track, may be re-encoded.** Audio, subtitles, chapters and fonts are still copied.
+Split, merge, default tracks and rename keep the rule.
+
+The owner confirmed this scope on 2026-12-26: re-encoding is a separate new section of the app, and
+the features that exist today don't re-encode. The steps below still wait for the owner's OK.
+
+The rule against GPL parts, such as x264, stays for everything.
+
+## What was looked at
+
+| Way | Reads | Writes | Keeps all tracks | Verdict |
+|---|---|---|---|---|
+| **FFmpeg with the phone's own encoder** (`h264_mediacodec`, `hevc_mediacodec`) | Everything FFmpeg reads: MKV, MP4, AVI, MOV, TS, WebM, WMV and more | MKV, like the rest of the app | Yes | **Chosen.** The library is already in the app and holds these encoders. No GPL part and no new library. |
+| Android's Media3 Transformer | What Android's player library reads, a shorter list | MP4, or WebM with extra code. No MKV. | Its guide doesn't mention subtitles | A new library, and a second set of rules for what is kept. |
+| FFmpeg with x264 | Everything | MKV | Yes | Not allowed: GPL. It would also run on the processor alone, so it is slow and hot on a phone. |
+
+Checked on a computer on 2026-12-26: the planned command was run on MKV, MP4, AVI, WMV, WebM and TS
+samples, with a computer encoder in place of the phone's. Every audio and subtitle track and every
+picture was kept, and the longest gap between keyframes went from 12 to 20 seconds down to 1 second.
+**Not checked yet:** the phone's encoder itself, its speed, and the size and quality it gives. That
+needs a real phone, and is the first step below.
+
+## Proposed change
+
+1. **A section of its own.** "Smooth seeking" gets its own entry in the library and its own screens. No
+   other feature leads into it or uses it. Pick one video, several, or a folder.
+2. **Look first.** The app reads each video's keyframes and marks it *Needs it*, *Already smooth* (one
+   at least every 2 seconds) or *Can't be done here*, with the reason. Only the first kind is ticked, so nothing is
+   encoded for no gain.
+3. **Choose once for the whole batch.** Quality: *Same size*, *Better* (larger) or *Smaller*, and the
+   output folder. The keyframe distance is 1 second, the shortest that the phone's encoder takes here.
+4. **Run as a queue.** Each video is its own job in the queue the app already has: one at a time, each
+   with its own progress, Cancel and Retry. A video that fails doesn't stop the others.
+5. **The original is never touched.** The result is a new file, `Name (smooth).mkv`, checked for
+   length and tracks before the job says Done.
+
+## Limits, and how the app deals with them
+
+- **Time.** Encoding is far slower than copying. The first phone test measures it, and the app then
+  shows an estimate before you start.
+- **6 hours a day.** Android 15 limits background work. Encoding would use Android's own type for it
+  (`mediaProcessing`), which is limited to 6 hours in 24. The queue stops cleanly
+  and goes on when the app is opened again.
+- **Quality.** Each encode loses a little. *Better* keeps the loss small.
+- **HDR and 10-bit video.** FFmpeg's link to the phone's encoder takes 8-bit pictures only, so these
+  would lose their colours. The first version marks them *Can't be done here*.
+- **Dolby Vision, 3D and interlaced video.** Same: not in the first version.
+- **Phones differ.** The app asks the phone which encoders it has and the largest picture they take.
+- **Heat and battery.** One video at a time, and a message if the battery is low and not charging.
+- **Space.** The app checks for room for the whole batch before it starts.
+
+## Files touched (paths + intent)
+
+- New `domain/smooth/`: `SeekCheck.kt` (is it needed), `SmoothCommand.kt` (the FFmpeg command),
+  `EncoderChoice.kt` (what the phone has), `SmoothEncoder.kt` (runs one job)
+- New `ui/smooth/`: pick and list, options, results
+- `JobEntity.kt`, `JobDao.kt`, one migration (version 7 to 8): a new kind of job and its options
+- `JobService.kt`, `AndroidManifest.xml`: run the new job, and one new permission for the
+  `mediaProcessing` type, which Android grants by itself
+- `LibraryScreen.kt`, `LibraryScreenTablet.kt`, `AppNav.kt`, `Routes.kt`: the way in
+- `AGENTS.md`: the exception, in the owner's words
+
+## Order of work
+
+1. A test build with only the command, tried on a Samsung lab phone: speed, size, quality, seeking.
+   If the phone's encoder is not good enough, stop here and report.
+2. The job, one video. 3. The batch. 4. The checks for unsupported videos. 5. Docs and help text.
+
+## Tests added/updated
+
+Unit tests for the keyframe check, the command, the encoder choice and the batch. A device test that
+encodes a short sample and compares tracks, length and keyframes. A migration test.
+
+## Migration notes
+
+Adds columns only. Existing jobs stay.
+
+## Rollback plan
+
+The feature is its own packages and one button. Reverting its commits removes it.
+
+## Later, and not part of this
+
+Wider support for other formats across the app (T-139). A video with too few keyframes to split (K-004)
+can be made smooth here first and then split, but Split itself never re-encodes.
+
+## Sources
+
+- FFmpeg's encoder code: https://ffmpeg.org/doxygen/8.0/mediacodecenc_8c_source.html
+- Media3 Transformer formats: https://developer.android.com/media/media3/transformer/supported-formats
+- Android 15 background limits: https://developer.android.com/about/versions/15/changes/foreground-service-types

@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -69,12 +70,23 @@ fun CleanupPatternsScreenTablet(
     onBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
-    var newRuleLabel by remember { mutableStateOf("") }
-    var newRuleRegex by remember { mutableStateOf("") }
-    var newRuleReplacement by remember { mutableStateOf("") }
+    var newRuleLabel by rememberSaveable { mutableStateOf("") }
+    var newRuleRegex by rememberSaveable { mutableStateOf("") }
+    var newRuleReplacement by rememberSaveable { mutableStateOf("") }
     var newRuleRegexError by remember { mutableStateOf<String?>(null) }
     var editingPattern by remember { mutableStateOf<CleanupPatternEntity?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+
+    if (showResetDialog) {
+        ResetPatternsDialog(
+            onConfirm = {
+                viewModel.resetToDefaults()
+                showResetDialog = false
+            },
+            onDismiss = { showResetDialog = false }
+        )
+    }
     val rightScrollState = rememberScrollState()
 
     val context = LocalContext.current
@@ -140,7 +152,7 @@ fun CleanupPatternsScreenTablet(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text("Title Cleanup (Tablet)", fontWeight = FontWeight.Bold) },
+                    title = { Text("Title Cleanup Patterns", fontWeight = FontWeight.Bold) },
                     actions = {
                         Box {
                             IconButton(onClick = { showMenu = true }) {
@@ -162,6 +174,13 @@ fun CleanupPatternsScreenTablet(
                                     onClick = {
                                         showMenu = false
                                         restoreLauncher.launch(arrayOf("application/json"))
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Reset Built-in Patterns") },
+                                    onClick = {
+                                        showMenu = false
+                                        showResetDialog = true
                                     }
                                 )
                             }

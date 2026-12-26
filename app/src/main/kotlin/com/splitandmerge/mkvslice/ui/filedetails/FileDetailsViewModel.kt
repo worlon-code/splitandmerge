@@ -51,7 +51,8 @@ class FileDetailsViewModel @Inject constructor(
         .map { it.details }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            // Only read through .value when moving on, so nothing ever subscribes to it
+            started = SharingStarted.Eagerly,
             initialValue = null
         )
 
@@ -61,8 +62,8 @@ class FileDetailsViewModel @Inject constructor(
             try {
                 val result = ffprobeEngine.probe(uri)
                 
-                // Determine main resolution from first video stream
-                val videoStream = result.streams.firstOrNull { it.codecType == "video" }
+                // A cover picture is stored as a video stream too, and its size isn't the video's
+                val videoStream = result.streams.firstOrNull { it.codecType == "video" && !it.isCover }
                 val resolution = if (videoStream != null && videoStream.width != null && videoStream.height != null) {
                     "${videoStream.width}x${videoStream.height}"
                 } else {
@@ -77,7 +78,7 @@ class FileDetailsViewModel @Inject constructor(
                     resolution = resolution,
                     container = result.format.formatName,
                     streams = result.streams.map { s ->
-                        val type = s.codecType.replaceFirstChar { it.uppercase() }
+                        val type = if (s.isCover) "Cover" else s.codecType.replaceFirstChar { it.uppercase() }
                         var details = "${s.codecName.uppercase()}"
                         if (s.channels != null) details += ", ${s.channels} channels"
                         if (s.profile != null) details += " (${s.profile})"

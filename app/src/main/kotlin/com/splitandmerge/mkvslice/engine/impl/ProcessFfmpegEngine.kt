@@ -5,12 +5,14 @@ import com.splitandmerge.mkvslice.engine.EngineEvent
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import com.splitandmerge.mkvslice.engine.ProgressParser
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import timber.log.Timber
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -33,19 +35,21 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
 
         Timber.tag("ENGINE").d("start token=%s args=%s", token, args)
 
+        val isOver = AtomicBoolean(false)
         val session = FFmpegKit.executeWithArgumentsAsync(
             args.toTypedArray(),
             /* completeCallback */ { session ->
                 val exit = session.returnCode?.value ?: -1
                 Timber.tag("ENGINE").d("done token=%s exit=%d", token, exit)
+                isOver.set(true)
                 activeSessions.remove(token)
-                trySend(EngineEvent.Completed(exit))
+                // Waits for a place in the queue. If this one got lost, a failed run would pass for a good one
+                trySendBlocking(EngineEvent.Completed(exit))
                 close()
             },
             /* logCallback */ { log ->
                 val line = log.message?.trimEnd() ?: return@executeWithArgumentsAsync
                 Timber.tag("ENGINE").v("stderr %s", line)
-                trySend(EngineEvent.Stderr(line))
                 ProgressParser.parseLine(line)?.let { progress ->
                     trySend(progress)
                 }
@@ -54,6 +58,8 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
         )
 
         activeSessions[token] = session.sessionId
+        // A short run can be over before it is noted here. There is nothing left to cancel then
+        if (isOver.get()) activeSessions.remove(token)
         Timber.tag("ENGINE").d("start sessionId=%d token=%s", session.sessionId, token)
 
         awaitClose {
@@ -67,12 +73,10 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
 
     override suspend fun cancel(token: String) {
         if (token == "all") {
-            // Cancel every active session. Used by JobService.cancelCurrentJob().
-            activeSessions.keys.toList().forEach { t ->
-                activeSessions.remove(t)?.let { sessionId ->
-                    Timber.tag("ENGINE").d("cancel(all) sessionId=%d token=%s", sessionId, t)
-                    FFmpegKit.cancel(sessionId)
-                }
+            // Cancel every active session. Used by JobService.cancelRunningJob().
+            activeSessions.takeEach { t, sessionId ->
+                Timber.tag("ENGINE").d("cancel(all) sessionId=%d token=%s", sessionId, t)
+                FFmpegKit.cancel(sessionId)
             }
         } else {
             activeSessions.remove(token)?.let { sessionId ->

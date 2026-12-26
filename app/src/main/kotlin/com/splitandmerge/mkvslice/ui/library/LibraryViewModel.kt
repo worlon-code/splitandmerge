@@ -10,7 +10,6 @@ import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
-import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.domain.defaulttracks.FlagJournal
@@ -24,11 +23,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 
 sealed interface LibraryIntent {
@@ -63,59 +62,51 @@ class LibraryViewModel @Inject constructor(
 
     private val dismissedJournals = mutableSetOf<String>()
 
-    fun checkForOrphanJournals() {
-        viewModelScope.launch {
-            val hasRunningJob = state.value.jobs.any { it.status == JobStatus.RUNNING }
-            if (hasRunningJob) {
-                _orphanJournals.value = emptyList()
-                return@launch
-            }
+    private val _rollbackMessages = Channel<String>(Channel.BUFFERED)
+    val rollbackMessages = _rollbackMessages.receiveAsFlow()
 
-            val cacheDir = context.cacheDir
-            val files = cacheDir.listFiles { _, name ->
-                name.startsWith("defaulttracks_") && name.endsWith(".journal")
-            } ?: emptyArray()
+    // A job at work has a journal too, so this only asks about journals while nothing is running
+    private var isJobRunning = true
 
-            val list = mutableListOf<OrphanJournal>()
-            for (file in files) {
-                if (dismissedJournals.contains(file.name)) continue
-                val parts = file.name.removePrefix("defaulttracks_").removeSuffix(".journal").split("_")
-                if (parts.size == 2) {
-                    val jobId = parts[0]
-                    val fileIndex = parts[1].toIntOrNull() ?: 0
-                    val results = defaultTrackFileResultDao.getResultsForJob(jobId)
-                    val matchedRow = results.getOrNull(fileIndex)
-                    if (matchedRow != null) {
-                        list.add(OrphanJournal(file, jobId, fileIndex, matchedRow.displayName, matchedRow.uri))
-                    } else {
-                        list.add(OrphanJournal(file, jobId, fileIndex, "File #$fileIndex (Job $jobId)", ""))
-                    }
-                }
+    private fun checkForOrphanJournals() {
+        viewModelScope.launch { _orphanJournals.value = if (isJobRunning) emptyList() else findOrphanJournals() }
+    }
+
+    private suspend fun findOrphanJournals(): List<OrphanJournal> {
+        val files = context.cacheDir.listFiles { _, name ->
+            name.startsWith("defaulttracks_") && name.endsWith(".journal")
+        } ?: emptyArray()
+
+        return files.filter { it.name !in dismissedJournals }.mapNotNull { file ->
+            val parts = file.name.removePrefix("defaulttracks_").removeSuffix(".journal").split("_")
+            val fileIndex = parts.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+            val row = defaultTrackFileResultDao.getResultsForJob(parts[0]).getOrNull(fileIndex)
+            if (row == null) {
+                // Its job was deleted, so nothing tells which video these bytes belong to
+                file.delete()
+                null
+            } else {
+                OrphanJournal(file, parts[0], fileIndex, row.displayName, row.uri)
             }
-            _orphanJournals.value = list
         }
     }
 
     fun performRollback(orphan: OrphanJournal) {
+        dismissOrphanDialog(orphan)
         viewModelScope.launch {
-            val journal = FlagJournal(context.cacheDir, orphan.jobId, orphan.fileIndex)
-            val fd = fileSystem.openFileDescriptor(orphan.uri, "rw")
-            if (fd != null) {
-                val result = withContext(Dispatchers.IO) {
-                    fd.use {
-                        journal.rollback(fd)
-                    }
+            val result = withContext(Dispatchers.IO) {
+                fileSystem.openFileDescriptor(orphan.uri, "rw")?.use {
+                    FlagJournal(context.cacheDir, orphan.jobId, orphan.fileIndex).rollback(it)
                 }
-                if (result is RollbackResult.SUCCESS) {
-                    timber.log.Timber.d("Rollback successful for ${orphan.displayName}")
-                } else {
-                    timber.log.Timber.e("Rollback failed/refused for ${orphan.displayName}")
-                }
-            } else {
-                timber.log.Timber.e("Failed to open file descriptor for rollback")
             }
-            dismissedJournals.add(orphan.cacheFile.name)
-            checkForOrphanJournals()
+            timber.log.Timber.i("Rollback of an interrupted change: ${result?.javaClass?.simpleName ?: "file can't be opened"}")
+            _rollbackMessages.send(
+                if (result is RollbackResult.SUCCESS) {
+                    "${orphan.displayName} is back to its original state"
+                } else {
+                    "${orphan.displayName} could not be rolled back. It has changed since, or can't be opened."
+                }
+            )
         }
     }
 
@@ -172,7 +163,15 @@ class LibraryViewModel @Inject constructor(
         )
 
     init {
-        checkForOrphanJournals()
+        viewModelScope.launch {
+            jobDao.observeAll()
+                .map { jobs -> jobs.any { it.status == JobStatus.RUNNING } }
+                .distinctUntilChanged()
+                .collect {
+                    isJobRunning = it
+                    checkForOrphanJournals()
+                }
+        }
     }
 
     fun handleIntent(intent: LibraryIntent) {
@@ -181,48 +180,21 @@ class LibraryViewModel @Inject constructor(
                 is LibraryIntent.RowTapped -> {
                     val job = jobDao.getById(intent.jobId) ?: return@launch
                     val command = when (job.status) {
-                        JobStatus.QUEUED -> NavCommand.DoNothing
-                        JobStatus.RUNNING -> NavCommand.ToProgress(job.id)
-                        JobStatus.DONE -> {
-                            if (job.type == JobType.MERGE) {
-                                NavCommand.ToMergeResult(job.id)
-                            } else {
-                                NavCommand.ToSplitResult(job.id)
-                            }
+                        // A waiting job opens too, so that it can be cancelled there
+                        JobStatus.QUEUED, JobStatus.RUNNING -> NavCommand.ToProgress(job.id)
+                        JobStatus.DONE -> when (job.type) {
+                            JobType.SPLIT -> NavCommand.ToSplitResult(job.id)
+                            JobType.MERGE -> NavCommand.ToMergeResult(job.id)
+                            // It changes files in place, so it has no result page
+                            JobType.SET_DEFAULT_TRACKS -> NavCommand.ToDetailSheet(job.id, job.status)
                         }
                         JobStatus.CANCELLED, JobStatus.FAILED -> NavCommand.ToDetailSheet(job.id, job.status)
                     }
                     _navigationEvents.send(command)
                 }
                 is LibraryIntent.RetryJob -> {
-                    val oldJob = jobDao.getById(intent.jobId) ?: return@launch
-                    val newJobId = UUID.randomUUID().toString()
-                    val newJob = oldJob.copy(
-                        id = newJobId,
-                        status = JobStatus.QUEUED,
-                        progressPct = 0,
-                        errorMessage = null,
-                        createdAt = System.currentTimeMillis(),
-                        updatedAt = System.currentTimeMillis(),
-                        speedMbs = null,
-                        etaSeconds = null
-                    )
-                    
-                    jobDao.upsert(newJob)
+                    jobDao.requeueJob(intent.jobId, System.currentTimeMillis())
 
-                    // A1: Retry part duplication for MERGE jobs
-                    if (oldJob.type == JobType.MERGE) {
-                        val oldParts = jobDao.getPartsForJob(oldJob.id)
-                        oldParts.forEach { oldPart ->
-                            val newPart = oldPart.copy(
-                                id = UUID.randomUUID().toString(),
-                                jobId = newJobId,
-                                status = PartStatus.PENDING
-                            )
-                            jobDao.upsertPart(newPart)
-                        }
-                    }
-                    
                     // Trigger JobService queue pick-up
                     val serviceIntent = Intent(context, JobService::class.java)
                     try {

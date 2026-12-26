@@ -1,7 +1,7 @@
 package com.splitandmerge.mkvslice.ui.result
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
@@ -36,13 +38,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.merger.MergeFormatters
+import com.splitandmerge.mkvslice.ui.components.SHORT_SCREEN
+import com.splitandmerge.mkvslice.ui.components.playVideo
+import com.splitandmerge.mkvslice.ui.components.shareVideo
 import com.splitandmerge.mkvslice.ui.splitconfirm.DetailRow
+import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,12 +74,13 @@ fun MergeResultScreen(
             )
         }
     ) { padding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
         ) {
+            val isShort = maxHeight < SHORT_SCREEN
             if (uiState.isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center)
@@ -117,7 +125,9 @@ fun MergeResultScreen(
                         .padding(24.dp)
                 ) {
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // Success banner
@@ -188,7 +198,7 @@ fun MergeResultScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 DetailRow(label = "Filename", value = uiState.outputFilename)
-                                DetailRow(label = "Total Size", value = formatSize(uiState.outputSizeBytes))
+                                DetailRow(label = "Total Size", value = formatFileSize(uiState.outputSizeBytes))
                                 DetailRow(label = "Duration", value = MergeFormatters.formatDuration(uiState.durationSeconds))
                                 DetailRow(label = "Container", value = if (uiState.outputFilename.endsWith(".mp4", ignoreCase = true)) "MPEG-4 (MP4)" else "Matroska (MKV)")
                                 DetailRow(label = "Audio Tracks", value = uiState.audioTracks.toString())
@@ -206,65 +216,63 @@ fun MergeResultScreen(
                                 DetailRow(label = "Time Taken", value = elapsedStr)
                             }
                         }
+
+                        if (isShort) MergeResultButtons(uiState.outputUri, onNavigateHome)
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Button(
-                            onClick = {},
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = "Play Video")
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Play Video", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedButton(
-                            onClick = {},
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                        ) {
-                            Icon(Icons.Default.Share, contentDescription = "Share")
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Share File", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedButton(
-                            onClick = onNavigateHome,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                        ) {
-                            Text("Back to Library", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                    if (!isShort) MergeResultButtons(uiState.outputUri, onNavigateHome)
                 }
             }
         }
     }
 }
 
-private fun formatSize(bytes: Long): String {
-    val gb = bytes.toDouble() / (1024 * 1024 * 1024)
-    return if (gb >= 1.0) {
-        String.format("%.2f GB", gb)
-    } else {
-        val mb = bytes.toDouble() / (1024 * 1024)
-        String.format("%.2f MB", mb)
+@Composable
+private fun MergeResultButtons(outputUri: String, onNavigateHome: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+    ) {
+        Button(
+            onClick = { playVideo(context, outputUri) },
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Icon(Icons.Default.PlayArrow, contentDescription = "Play Video")
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Play Video", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = { shareVideo(context, outputUri) },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Icon(Icons.Default.Share, contentDescription = "Share")
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Share File", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = onNavigateHome,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+        ) {
+            Text("Back to Library", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }

@@ -145,5 +145,7 @@ class MergerCollisionTest {
 
         // Verify outFileName passed to outDir.createFile() is "Bahubali (1).mkv"
         verify { collisionDir.createFile("video/x-matroska", "Bahubali (1).mkv") }
+        // The result screen opens the file from the address saved here
+        coVerify { jobDao.setOutputUri(jobId, any()) }
     }
 }

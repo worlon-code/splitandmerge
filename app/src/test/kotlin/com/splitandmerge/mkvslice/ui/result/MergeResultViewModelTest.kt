@@ -8,6 +8,7 @@ import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.engine.ChapterInfo
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.FormatInfo
 import com.splitandmerge.mkvslice.engine.ProbeResult
@@ -90,7 +91,9 @@ class MergeResultViewModelTest {
         every { subDir.findFile("Bahubali.mkv") } returns expectedFile
         every { expectedFile.name } returns "Bahubali.mkv"
         every { expectedFile.length() } returns 5000L
-        every { expectedFile.uri } returns Uri.parse("content://outdir/Bahubali/Bahubali.mkv")
+        val fileUri = mockk<Uri>()
+        every { fileUri.toString() } returns "content://outdir/Bahubali/Bahubali.mkv"
+        every { expectedFile.uri } returns fileUri
 
         val probeResult = ProbeResult(FormatInfo("video", 1, "mkv", 30.0, 5000L, 0L), emptyList())
         coEvery { ffprobeEngine.probe(any()) } returns probeResult
@@ -100,6 +103,7 @@ class MergeResultViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals("Bahubali.mkv", state.outputFilename)
+        assertEquals("content://outdir/Bahubali/Bahubali.mkv", state.outputUri) // Play and Share use it
         assertEquals(5000L, state.outputSizeBytes)
         assertEquals(null, state.error)
     }
@@ -211,5 +215,41 @@ class MergeResultViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.error != null)
         assertTrue(state.error!!.contains("Output file not found"))
+    }
+
+    @Test
+    fun `the saved address is used first, without searching the folder`() = runTest {
+        coEvery { jobDao.getById("job1") } returns createJob().copy(outputUri = "content://outdir/merged")
+        every { DocumentFile.fromSingleUri(context, any()) } returns mockk(relaxed = true) {
+            every { exists() } returns true
+            every { name } returns "Holiday.mp4"
+            every { length() } returns 5000L
+        }
+        coEvery { ffprobeEngine.probe(any()) } returns ProbeResult(
+            FormatInfo("video", 1, "mkv", 30.0, 5000L, 0L), emptyList(),
+            listOf(ChapterInfo(0.0, 10.0), ChapterInfo(10.0, 30.0))
+        )
+
+        val viewModel = MergeResultViewModel(savedStateHandle, jobDao, ffprobeEngine, context)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(null, state.error)
+        assertEquals("Holiday.mp4", state.outputFilename)
+        assertEquals(2, state.chapterCount)
+        verify(exactly = 0) { DocumentFile.fromTreeUri(any(), any()) }
+    }
+
+    @Test
+    fun `a merged file that was moved is explained`() = runTest {
+        coEvery { jobDao.getById("job1") } returns createJob().copy(outputUri = "content://outdir/merged")
+        every { DocumentFile.fromSingleUri(context, any()) } returns mockk(relaxed = true) {
+            every { exists() } returns false
+        }
+
+        val viewModel = MergeResultViewModel(savedStateHandle, jobDao, ffprobeEngine, context)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.error!!.contains("moved, renamed or deleted"))
     }
 }

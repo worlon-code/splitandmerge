@@ -11,9 +11,8 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * Diagnostic test to figure out exactly what FFprobeKit returns
- * for keyframe extraction on a large MKV file.
- * Uses android.util.Log directly (no Timber needed).
+ * Checks what FFprobeKit returns for keyframe extraction, step by step, so that a failure shows
+ * which command broke. Uses android.util.Log directly (no Timber needed).
  */
 @RunWith(AndroidJUnit4::class)
 class FfprobeDiagnosticTest {
@@ -24,7 +23,10 @@ class FfprobeDiagnosticTest {
     @Before
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        sourceFile = File(context.getExternalFilesDir(null), "Dridam.mkv")
+        sourceFile = File(context.cacheDir, "ffprobe-diagnostic.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("fixture_source_hevc.mp4").use { input ->
+            sourceFile.outputStream().use { output -> input.copyTo(output) }
+        }
         Log.i(TAG, "Source file: ${sourceFile.absolutePath}")
         Log.i(TAG, "Source exists: ${sourceFile.exists()}")
         Log.i(TAG, "Source size: ${sourceFile.length()} bytes")
@@ -32,7 +34,6 @@ class FfprobeDiagnosticTest {
 
     @Test
     fun diagnoseKeyframeExtraction() {
-        org.junit.Assume.assumeTrue("Skipping: Dridam.mkv fixture is not present on the device", sourceFile.exists())
         assertTrue("Source file not found: ${sourceFile.absolutePath}", sourceFile.exists())
 
         // 1. Simple probe to verify FFprobeKit works at all
@@ -104,5 +105,7 @@ class FfprobeDiagnosticTest {
             "No keyframes found via any method! Check FFPROBE_DIAG logs in logcat.",
             keyframes.isNotEmpty()
         )
+        // The fixture has a keyframe about every 1.07 s over its 10 s
+        assertTrue("Unexpected keyframes: $keyframes", keyframes.size in 9..11 && keyframes.last() > 9.0)
     }
 }

@@ -32,6 +32,11 @@ class MergeCacheSweeperTest {
         assertTrue(MergeCacheSweeper.isWhitelisted("merge_tmp_abc"))
     }
 
+    @Test fun `isWhitelisted - covers and fonts on their way into a new video`() {
+        assertTrue(MergeCacheSweeper.isWhitelisted("attached_cover_0"))
+        assertTrue(MergeCacheSweeper.isWhitelisted("attached_font_12"))
+    }
+
     @Test fun `isWhitelisted - concat dot txt exact`() {
         assertTrue(MergeCacheSweeper.isWhitelisted("concat.txt"))
     }

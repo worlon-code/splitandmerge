@@ -44,20 +44,6 @@ import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import android.provider.OpenableColumns
-import androidx.compose.ui.platform.LocalContext
-
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import com.splitandmerge.mkvslice.ui.components.JobDetailSheet
 import com.splitandmerge.mkvslice.ui.components.shimmer
 import com.splitandmerge.mkvslice.ui.components.PulseDot
 import androidx.compose.foundation.layout.size
@@ -76,43 +62,20 @@ fun LibraryScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val jobs = state.jobs
-    val context = LocalContext.current
-    var detailSheetJob by remember { mutableStateOf<Job?>(null) }
 
-    LaunchedEffect(Unit) {
-        viewModel.navigationEvents.collect { command ->
-            when (command) {
-                is LibraryViewModel.NavCommand.ToProgress -> onNavigateToJobDetail(command.jobId)
-                is LibraryViewModel.NavCommand.ToSplitResult -> onNavigateToSplitResult(command.jobId)
-                is LibraryViewModel.NavCommand.ToMergeResult -> onNavigateToMergeResult(command.jobId)
-                is LibraryViewModel.NavCommand.ToDetailSheet -> {
-                    detailSheetJob = jobs.find { it.id == command.jobId }
-                }
-                LibraryViewModel.NavCommand.DoNothing -> {}
-            }
-        }
-    }
-
-    val splitFilePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            // Get filename from URI
-            var filename = "Unknown"
-            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (cursor.moveToFirst() && nameIndex >= 0) {
-                    filename = cursor.getString(nameIndex)
-                }
-            }
-            onStartSplitFlow(uri.toString(), filename)
-        }
-    }
+    LibraryNavigation(
+        viewModel = viewModel,
+        jobs = jobs,
+        onNavigateToJobDetail = onNavigateToJobDetail,
+        onNavigateToSplitResult = onNavigateToSplitResult,
+        onNavigateToMergeResult = onNavigateToMergeResult
+    )
+    val pickFileToSplit = rememberSplitFilePicker(onStartSplitFlow)
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("MKV Slice", fontWeight = FontWeight.Bold) },
+                title = { Text("Video Splitter", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings")
@@ -148,7 +111,7 @@ fun LibraryScreen(
                     }
                 }
                 FloatingActionButton(
-                    onClick = { splitFilePicker.launch(arrayOf("video/x-matroska", "video/mp4", "video/*")) },
+                    onClick = pickFileToSplit,
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -217,48 +180,15 @@ fun LibraryScreen(
             }
         }
     }
-
-    if (detailSheetJob != null) {
-        JobDetailSheet(
-            job = detailSheetJob!!,
-            onRetry = { viewModel.handleIntent(LibraryIntent.RetryJob(detailSheetJob!!.id)) },
-            onDelete = { viewModel.handleIntent(LibraryIntent.DeleteJob(detailSheetJob!!.id)) },
-            onDismiss = { detailSheetJob = null }
-        )
-    }
-
-    val orphanJournals by viewModel.orphanJournals.collectAsState()
-    if (orphanJournals.isNotEmpty()) {
-        val orphan = orphanJournals.first()
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { viewModel.dismissOrphanDialog(orphan) },
-            title = { Text("Interrupted Change Detected") },
-            text = {
-                Text("An interrupted change was detected for:\n\n${orphan.displayName}\n\nWould you like to roll back this change to its original state?")
-            },
-            confirmButton = {
-                androidx.compose.material3.Button(
-                    onClick = { viewModel.performRollback(orphan) }
-                ) {
-                    Text("Rollback")
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = { viewModel.dismissOrphanDialog(orphan) }
-                ) {
-                    Text("Dismiss")
-                }
-            }
-        )
-    }
 }
 
 @Composable
-fun JobItemRow(job: Job, onClick: () -> Unit) {
+fun JobItemRow(job: Job, isSelected: Boolean = false, onClick: () -> Unit) {
     Card(
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
@@ -272,7 +202,11 @@ fun JobItemRow(job: Job, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = if (job.type == JobType.SPLIT) Icons.Default.CallSplit else Icons.Default.CallMerge,
+                    imageVector = when (job.type) {
+                        JobType.SPLIT -> Icons.Default.CallSplit
+                        JobType.MERGE -> Icons.Default.CallMerge
+                        JobType.SET_DEFAULT_TRACKS -> Icons.Default.Flag
+                    },
                     contentDescription = job.type.name,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -386,9 +320,4 @@ fun StatusChip(status: JobStatus) {
             fontWeight = FontWeight.Bold
         )
     }
-}
-
-private fun formatDate(timestamp: Long): String {
-    val sdf = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-    return sdf.format(Date(timestamp))
 }

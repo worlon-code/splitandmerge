@@ -1,5 +1,6 @@
 package com.splitandmerge.mkvslice.ui.rename
 
+import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.data.repository.CleanupRepository
 import com.splitandmerge.mkvslice.data.repository.RenameRepository
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
@@ -570,5 +571,152 @@ class RenameVideosViewModelApplyTest {
         assertEquals(RenameStatus.Failed("Permission Denial"), batch.results[0].status)
         // Assert rename was called exactly once (no 50x suffix retry)
         assertEquals(1, fakeRenamer.renameCalls.size)
+    }
+
+    private fun pattern(id: String) = CleanupPatternEntity(
+        id = id, regex = id, replacement = "", enabled = true, isBuiltIn = false,
+        orderIndex = 0, label = id, createdAt = 0L
+    )
+
+    @Test
+    fun test9_secondBatchKeepsCleanupPatternsSelected() = runTest {
+        every { mockCleanupRepository.observePatterns() } returns MutableStateFlow(listOf(pattern("a"), pattern("b")))
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(setOf("a", "b"), viewModel.selectedPatternIds.value)
+
+        // "Done" on the results screen, then a second batch on the same visit
+        viewModel.togglePatternSelection("b")
+        viewModel.cancelToIdle()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(setOf("a", "b"), viewModel.selectedPatternIds.value)
+    }
+
+    @Test
+    fun test10_newPatternDoesNotTickTheOnesTheUserUnticked() = runTest {
+        val patterns = MutableStateFlow(listOf(pattern("a"), pattern("b")))
+        every { mockCleanupRepository.observePatterns() } returns patterns
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.togglePatternSelection("b")
+        patterns.value = patterns.value + pattern("c")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(setOf("a", "c"), viewModel.selectedPatternIds.value)
+    }
+
+    @Test
+    fun test_folderScanSaysWhatItLeftOut() = runTest {
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        every { mockRenameRepository.scanFolder(any(), any(), any()) } returns
+            com.splitandmerge.mkvslice.domain.rename.VideoScanner.ScanResult(emptyList(), false, "1 folder couldn't be read.")
+
+        viewModel.processPickedFolder(mockk(relaxed = true), true)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("1 folder couldn't be read.", viewModel.scanNotice.value)
+
+        viewModel.cancelToIdle()
+        assertEquals(null, viewModel.scanNotice.value)
+    }
+
+    private fun folderRow(n: Int) = RenameFileRowState(
+        id = "row-$n",
+        uri = "content://folder/file$n.mkv",
+        displayName = "file$n.mkv",
+        sizeBytes = 100L,
+        parentKey = "parent-1",
+        parentKnown = true,
+        supportsRename = true,
+        existingNamesInParent = emptyList(),
+        isChecked = true,
+        originalBaseName = "file$n",
+        extension = ".mkv",
+        newBaseName = "file$n",
+        decision = RenameDecision.NO_CHANGE,
+        targetName = "file$n.mkv",
+        isPickedFile = false
+    )
+
+    private fun viewModelWithRows(vararg numbers: Int): RenameVideosViewModel {
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        every { mockRenameRepository.scanFolder(any(), any(), any()) } returns
+            com.splitandmerge.mkvslice.domain.rename.VideoScanner.ScanResult(numbers.map { folderRow(it) }, false)
+        viewModel.processPickedFolder(mockk(relaxed = true), false)
+        testDispatcher.scheduler.advanceUntilIdle()
+        numbers.forEach { viewModel.updateManualName("row-$it", "new$it") }
+        testDispatcher.scheduler.advanceUntilIdle()
+        return viewModel
+    }
+
+    @Test
+    fun test_cancelledRenameStaysCancelled() = runTest {
+        val viewModel = viewModelWithRows(1, 2, 3)
+        val renamer = FakeDocumentRenamer(
+            renameHandler = { _, name ->
+                // The user taps Cancel while the first file is being renamed
+                viewModel.cancelToIdle()
+                RenameOutcome.Success(name)
+            }
+        )
+
+        viewModel.executeRename(renamer)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(RenameVideosUiState.Idle, viewModel.uiState.value)
+        assertEquals(1, renamer.renameCalls.size)
+    }
+
+    @Test
+    fun test_renamedRowGetsItsNewAddress() = runTest {
+        val viewModel = viewModelWithRows(1)
+
+        viewModel.executeRename(
+            FakeDocumentRenamer(renameHandler = { _, name -> RenameOutcome.Success(name, "content://folder/$name") })
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("content://folder/new1.mkv", viewModel.filesList.value.single().uri)
+    }
+
+    @Test
+    fun test_nameThatTheStorageAdjustedCountsAsRenamed() = runTest {
+        val viewModel = viewModelWithRows(1)
+
+        viewModel.executeRename(FakeDocumentRenamer(renameHandler = { _, _ -> RenameOutcome.Success("new1 (1).mkv") }))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val result = (viewModel.uiState.value as RenameVideosUiState.Results).batchResult
+        assertEquals(1, result.successCount)
+        assertEquals("new1 (1).mkv", result.results.single().newName)
+        assertEquals("new1 (1).mkv", viewModel.filesList.value.single().displayName)
+    }
+
+    /** "Film 1080p" and "Film 720p" both become "Film", so the user unticks the one that can stay. */
+    @Test
+    fun test_untickingOneOfTwoClashingFiles_letsTheOtherOneThrough() = runTest {
+        fun row(id: String) = RenameFileRowState(
+            id = id, uri = "content://folder/$id.mkv", displayName = "$id.mkv", sizeBytes = 100L,
+            parentKey = "parent", parentKnown = true, supportsRename = true,
+            existingNamesInParent = listOf("one.mkv", "two.mkv"), isChecked = true,
+            originalBaseName = id, extension = ".mkv", newBaseName = id,
+            decision = RenameDecision.NO_CHANGE, targetName = "$id.mkv", isPickedFile = false
+        )
+        every { mockRenameRepository.scanFolder(any(), any(), any()) } returns
+            com.splitandmerge.mkvslice.domain.rename.VideoScanner.ScanResult(listOf(row("one"), row("two")), false)
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        viewModel.processPickedFolder(mockk(relaxed = true), false)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.updateManualName("one", "Film")
+        viewModel.updateManualName("two", "Film")
+        fun plan() = viewModel.filesList.value.map { it.decision to it.targetName }
+        assertEquals(listOf(RenameDecision.SKIP_COLLISION, RenameDecision.SKIP_COLLISION), plan().map { it.first })
+
+        viewModel.toggleCheck("two")
+        assertEquals(listOf(RenameDecision.RENAME to "Film.mkv", RenameDecision.NO_CHANGE to "two.mkv"), plan())
+
+        viewModel.toggleCheck("two")
+        assertEquals("the new name is not forgotten", listOf(RenameDecision.SKIP_COLLISION, RenameDecision.SKIP_COLLISION), plan().map { it.first })
     }
 }

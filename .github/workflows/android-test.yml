@@ -6,14 +6,25 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      only:
+        description: Which jobs to run
+        type: choice
+        options: [all, walkthrough, unit, instrumented, release]
+        default: all
+      steps:
+        description: Steps of the walkthrough to run, such as "cancel_jobs tablet". Empty runs them all
+        type: string
+        default: ''
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 jobs:
   unit-tests:
     name: JVM unit tests
+    if: inputs.only == '' || inputs.only == 'all' || inputs.only == 'unit'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -28,8 +39,33 @@ jobs:
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
+
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --warning-mode=summary
+
+      # The device tests are built here too, so that a mistake in them shows without an emulator
+      - name: Build the device tests
+        if: success() || failure()
+        run: ./gradlew :app:compileDebugAndroidTestKotlin --no-daemon --warning-mode=summary
+
+      # The build writes the database layout to app/schemas. The migration tests need every version of it.
+      - name: Check that the database layout is committed
+        if: always()
+        run: |
+          git add -N app/schemas
+          git diff --exit-code app/schemas
+
+      - name: Print unit test summary
+        if: always()
+        run: python3 scripts/ci/junit_summary.py app/build/test-results
 
       - name: Upload unit test report
         if: always()
@@ -40,9 +76,9 @@ jobs:
 
   instrumented-tests:
     name: Instrumented tests (emulator)
+    if: inputs.only == '' || inputs.only == 'all' || inputs.only == 'instrumented'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    needs: unit-tests
     strategy:
       fail-fast: false
       matrix:
@@ -76,7 +112,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ matrix.api-level }}-${{ matrix.target }}-${{ matrix.arch }}-v1
+          key: avd-${{ matrix.api-level }}-${{ matrix.target }}-${{ matrix.arch }}-v2
 
       - name: Generate AVD snapshot (first run only)
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -85,21 +121,47 @@ jobs:
           api-level: ${{ matrix.api-level }}
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
+          profile: pixel_5
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: echo "Generated AVD snapshot."
 
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
+
+      # The app ships arm64 libraries only, and FFmpeg's crash under the emulator's arm
+      # translation (K-009). -PtestAbi adds the x86_64 ones to this debug build alone.
       - name: Run instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
+          profile: pixel_5
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon
+          script: |
+            adb shell getprop ro.product.cpu.abilist
+            adb uninstall com.splitandmerge.mkvslice.debug || true
+            adb uninstall com.splitandmerge.mkvslice.debug.test || true
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon --continue -PtestAbi=x86_64 -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > instrumented.log 2>&1; echo $? > instrumented.exit; tail -n 200 instrumented.log
+            mkdir -p screenshots && adb pull /sdcard/Android/data/com.splitandmerge.mkvslice.debug/files/screenshots screenshots/ || true
+            adb logcat -d > logcat.txt || true
+            echo "== crashes"; adb logcat -d -b crash | tail -n 80 || true
+            echo "== test failures"; grep -E "TestRunner: |Caused by" logcat.txt | grep -vE "started:|finished:" | tail -n 60 || true
+            exit $(cat instrumented.exit)
+
+      - name: Print instrumented test summary
+        if: always()
+        run: python3 scripts/ci/junit_summary.py app/build/outputs/androidTest-results
 
       - name: Upload instrumented report
         if: always()
@@ -108,11 +170,155 @@ jobs:
           name: instrumented-test-report
           path: app/build/reports/androidTests/connected
 
-      - name: Upload screenshots on failure
-        if: failure()
+      - name: Upload screenshots and logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: instrumented-test-screenshots
           path: |
+            screenshots
+            logcat.txt
+            instrumented.log
+            app/build/outputs/androidTest-results/connected
             app/build/outputs/connected_android_test_additional_output
-            app/build/reports/androidTests/connected/**/screenshots
+
+  release-build:
+    name: Release build with a throwaway key
+    if: inputs.only == '' || inputs.only == 'all' || inputs.only == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
+
+      - name: A release without its key stops
+        run: |
+          if ./gradlew :app:help --no-daemon -q -PrequireReleaseKey > out.txt 2>&1; then echo "It did not stop"; exit 1; fi
+          grep "This release can't be signed. Missing: the key file" out.txt
+
+      - name: Build a release, with the files where release.yml puts them
+        run: |
+          pass=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore keystore.jks -storepass "$pass" -alias releasekey \
+            -keyalg RSA -validity 1 -dname "CN=Throwaway test key"
+          # With the invisible mark and line ends that a file saved on Windows can have
+          printf '\xEF\xBB\xBFstorePassword=%s\r\n' "$pass" > keystore.properties
+          ./gradlew :app:assembleRelease --no-daemon -q -PrequireReleaseKey
+
+      - name: Check who signed it
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs \
+            app/build/outputs/apk/release/app-release.apk | tee out.txt
+          grep "Throwaway test key" out.txt
+
+  app-walkthrough:
+    name: App walkthrough (${{ matrix.app }}, API ${{ matrix.api-level }})
+    if: inputs.only == '' || inputs.only == 'all' || inputs.only == 'walkthrough'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # "main" walks through the released code with this branch's script, for comparison
+        app: [branch, main]
+        api-level: [34]
+        target: [google_apis]
+        arch: [x86_64]
+        steps: ['']
+        include:
+          # Android 15 is the first with a time limit on background work
+          - app: branch
+            api-level: 35
+            target: google_apis
+            arch: x86_64
+            steps: background_time_limit split_structural
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the app from main
+        if: matrix.app == 'main'
+        run: git fetch --depth 1 origin main && rm -rf app/src/main && git checkout FETCH_HEAD -- app/src/main
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install sample file tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg mkvtoolnix > /dev/null
+
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
+
+      - name: Build the debug app
+        run: ./gradlew :app:assembleDebug --no-daemon -q -PtestAbi=x86_64
+
+      - name: Walk through the app
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STEPS: ${{ matrix.steps || inputs.steps }}
+        with:
+          disk-size: 6000M
+          api-level: ${{ matrix.api-level }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install -r app/build/outputs/apk/debug/*.apk
+            python3 -u scripts/ci/app_walkthrough.py
+            adb logcat -d > walkthrough/logcat.txt || true
+
+      - name: Upload walkthrough screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-walkthrough-${{ matrix.app }}-${{ matrix.api-level }}
+          path: |
+            walkthrough/screenshots
+            walkthrough/logcat.txt
+
+      - name: Upload the test app
+        if: always() && matrix.api-level == 34
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-app-${{ matrix.app }}
+          path: app/build/outputs/apk/debug/*.apk

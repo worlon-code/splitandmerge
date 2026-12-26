@@ -134,10 +134,10 @@ Notes / edge cases
 
 - **Purpose:** Result view + actions.
 - **Inputs:** `jobId` (DONE).
-- **Outputs:** "Make merge job from these" → S10 with parts pre-populated.
+- **Outputs:** "Merge these parts back" → S10 with the parts of this split.
 - **Composables:** centered check halo, headline, three stat tiles, parts
   list, sticky Open folder + Make merge job.
-- **Notes:** Each row has open / share / more actions.
+- **Notes:** Each row has a Share button.
 
 ### S10 — Merge — Order parts
 
@@ -166,7 +166,7 @@ Notes / edge cases
 
 - **Purpose:** Show the merged file + streams preserved.
 - **Inputs:** `jobId` (DONE).
-- **Outputs:** Open file, Share, Delete source parts.
+- **Outputs:** Play Video, Share File.
 - **Composables:** centered check halo, headline, three stat tiles, two-
   column "Streams preserved" table, sticky Open + Delete.
 
@@ -234,7 +234,7 @@ Notes / edge cases
 - Triggered when tapping a CANCELLED or FAILED job row on S2 Library.
 - Title: original/cleaned filename + status badge.
 - Body: cancellation or failure timestamp, and failure error logs inside a tonal expandable container.
-- Buttons: Retry (spawns new job, replicating merge parts) / Delete row.
+- Buttons: Retry (runs the same job again; files that are done are left alone) / Delete row.
 - Constraints: width capped at 600dp on tablets.
 
 ## 4. Per-screen sample data

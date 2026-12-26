@@ -129,7 +129,7 @@ once in S15 → "Subtitles" help text. No special UI handling.
 | Source has 0 subtitle tracks | Fine. Merge works. UI shows "0 tracks". |
 | Source has SRT only, output is MKV | Trivial; `-c copy` works. |
 | Source has PGS, output is MKV | Trivial; `-c copy` works. |
-| Source is MP4 with `mov_text` | Output is MKV; `mov_text` re-muxed without conversion. |
+| Source is MP4 with `mov_text` | Output is MKV, which can't hold `mov_text`, so its text is converted to SubRip (`-c:s:<n> srt`). Approved by the owner on 2026-12-26. |
 | Source is MP4 with PGS (rare extension) | We force MKV output (D3 dialog). |
 | Source has malformed PTS (TV capture) | `-avoid_negative_ts make_zero` usually fixes; explicit retry available with `-fflags +genpts`. |
 | Subtitle PTS = -1 (FFmpeg "no PTS") | Demuxer drops these packets silently. We log it. |
@@ -158,8 +158,8 @@ Manual checklist for v1 acceptance (run on a real device with VLC):
 
 ## 11. What an agent must NOT do here
 
-- ❌ Use `-c:s mov_text` or any subtitle-codec conversion.
-- ❌ Drop `-map 0:t?` — fonts are part of "preserve everything".
+- ❌ Convert a subtitle that MKV can hold as it is. The one conversion is MP4 text to SubRip (`SubtitleTracks`).
+- ❌ Drop attached fonts — they are part of "preserve everything".
 - ❌ Use `-c:s copy` only (i.e. without `-map 0`) — doesn't include
   multi-track.
 - ❌ Re-render subtitles to bitmap.

@@ -119,16 +119,16 @@ class DefaultTracksViewModelTest {
         (filesField.get(viewModel) as MutableStateFlow<List<FileRowState>>).value = files
 
         // Mock database calls
-        coEvery { jobDao.upsert(any()) } just Runs
-        coEvery { defaultTrackFileResultDao.insertAll(any()) } just Runs
+        coEvery { jobDao.insertJobWithFiles(any(), any(), any()) } just Runs
 
-        // Apply changes
+        // Apply changes. A second press right after it does nothing
+        viewModel.applyChanges()
         viewModel.applyChanges()
         testScheduler.advanceUntilIdle()
 
         // Capture enqueued results
         val resultsSlot = slot<List<DefaultTrackFileResultEntity>>()
-        coVerify { defaultTrackFileResultDao.insertAll(capture(resultsSlot)) }
+        coVerify { jobDao.insertJobWithFiles(any(), any(), capture(resultsSlot)) }
 
         val captured = resultsSlot.captured
         assertEquals(2, captured.size)
@@ -458,6 +458,71 @@ class DefaultTracksViewModelTest {
         assertEquals("UNCHANGED", candidate.status)
         assertEquals(RowState.UNCHECKED, candidate.matchState)
         assertEquals("no eng audio", candidate.reason)
+    }
+
+    private fun audio(number: Long, language: String, isDefault: Boolean) = TrackInfo(
+        trackNumber = number, trackType = 2, language = language,
+        flagDefault = if (isDefault) 1 else 0, flagForced = 0, name = null, codec = "A_AAC",
+        byteOffset = 100L * number, flagDefaultOffset = null, flagForcedOffset = null,
+        trackEntryEnd = 100L * number + 100L, voidDonors = emptyList()
+    )
+
+    private fun show(files: List<FileRowState>) {
+        val field = viewModel.javaClass.getDeclaredField("_filesList").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (field.get(viewModel) as MutableStateFlow<List<FileRowState>>).value = files
+    }
+
+    @Test
+    fun applyingAnotherLanguageForgetsTheEarlierOne() = runTest(testDispatcher) {
+        val seed = FileRowState(
+            uri = "content://test/seed.mkv", displayName = "seed.mkv", sizeBytes = 1L, isMkv = true,
+            audioTracks = listOf(audio(1, "eng", true), audio(2, "tel", false), audio(3, "hin", false)),
+            currentSpec = EditSpec(1L, null, false), chosenSpec = EditSpec(1L, null, false)
+        )
+        val other = seed.copy(
+            uri = "content://test/other.mkv", displayName = "other.mkv",
+            audioTracks = listOf(audio(1, "eng", true), audio(2, "tel", false))
+        )
+        show(listOf(seed, other))
+        fun other() = viewModel.filesList.value.single { it.uri == other.uri }
+
+        viewModel.confirmEditor(seed.uri, AudioChoice.Track(2), SubChoice.KeepCurrent, false)
+        viewModel.applyToSimilar(seed.uri)
+        assertEquals(2L, other().chosenSpec?.defaultAudioTrackNumber)
+
+        // The other file has no Hindi. Ticking it by hand must not make it Telugu.
+        viewModel.confirmEditor(seed.uri, AudioChoice.Track(3), SubChoice.KeepCurrent, false)
+        viewModel.applyToSimilar(seed.uri)
+        assertFalse(other().isChecked)
+        assertEquals("UNCHANGED", other().status)
+        assertEquals(other.currentSpec, other().chosenSpec)
+        assertEquals(other.currentSpec, viewModel.getSpecsMap()[other.uri])
+    }
+
+    @Test
+    fun aFileThatCouldNotBeReadStaysOutOfTheBatch() = runTest(testDispatcher) {
+        val good = FileRowState(
+            uri = "content://test/good.mkv", displayName = "good.mkv", sizeBytes = 1L, isMkv = true, isChecked = false,
+            audioTracks = listOf(audio(1, "eng", true)), currentSpec = EditSpec(1L, null, false)
+        )
+        val unread = FileRowState(
+            uri = "content://test/unread.mkv", displayName = "unread.mkv", sizeBytes = 1L, isMkv = true,
+            isChecked = false, status = "SKIPPED", reason = "read-failed"
+        )
+        show(listOf(good, unread))
+        viewModel.selectAll()
+        viewModel.toggleCheck(unread.uri)
+        assertEquals(listOf(good.uri), viewModel.filesList.value.filter { it.isChecked }.map { it.uri })
+    }
+
+    @Test
+    fun cancellingForgetsTheChoices() = runTest(testDispatcher) {
+        viewModel.confirmEditor("content://test/A.mkv", AudioChoice.Track(1L), SubChoice.NoneSub, false)
+        viewModel.saveDraft("content://test/B.mkv", AudioChoice.Track(2L), SubChoice.NoneSub, false)
+        viewModel.cancelToPicker()
+        assertTrue(viewModel.getSpecsMap().isEmpty())
+        assertTrue(viewModel.drafts.value.isEmpty())
     }
 
     @Test

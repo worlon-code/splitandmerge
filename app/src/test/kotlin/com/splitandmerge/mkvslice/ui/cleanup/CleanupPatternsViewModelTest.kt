@@ -257,4 +257,15 @@ class CleanupPatternsViewModelTest {
             })
         }
     }
+
+    @Test
+    fun test_resetToDefaults_callsRepository() = runTest {
+        val vm = CleanupPatternsViewModel(mockRepository, json, testDispatcher)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.resetToDefaults()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) { mockRepository.resetToDefaults() }
+    }
 }

@@ -3,6 +3,8 @@ package com.splitandmerge.mkvslice.ui.progress
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import com.splitandmerge.mkvslice.data.db.JobDao
+import com.splitandmerge.mkvslice.domain.model.PartStatus
+import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
@@ -65,6 +67,7 @@ class JobProgressViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("jobId" to jobId)),
             jobDao = mockDao,
             jobProgressTracker = jobProgressTracker,
+            partModeDetector = mockk(relaxed = true),
             context = mockContext
         )
         
@@ -96,10 +99,12 @@ class JobProgressViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("jobId" to jobId)),
             jobDao = mockDao,
             jobProgressTracker = jobProgressTracker,
+            partModeDetector = mockk(relaxed = true),
             context = mockContext
         )
         
-        val state = viewModel.state.first()
+        // The parts are looked at on another thread, so the state is not there at once
+        val state = viewModel.state.first { it.jobId == jobId }
         assertNull(state.phaseHint)
     }
 
@@ -126,10 +131,35 @@ class JobProgressViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("jobId" to jobId)),
             jobDao = mockDao,
             jobProgressTracker = jobProgressTracker,
+            partModeDetector = mockk(relaxed = true),
             context = mockContext
         )
         
         val state = viewModel.state.first()
         assertNull(state.phaseHint)
+    }
+
+    private fun part(index: Int, status: PartStatus) = PartEntity(
+        id = "$index", jobId = "job", index = index, name = "$index.mkv", startSec = 0.0, endSec = 1.0, status = status
+    )
+
+    @Test
+    fun `the label names the part that is being made`() {
+        assertEquals(1, currentPart(emptyList(), 3))
+        assertEquals(2, currentPart(listOf(part(1, PartStatus.DONE), part(2, PartStatus.RUNNING)), 3))
+        assertEquals(3, currentPart(listOf(part(1, PartStatus.DONE), part(2, PartStatus.DONE)), 3))
+        assertEquals(3, currentPart((1..3).map { part(it, PartStatus.DONE) }, 3))
+    }
+
+    @Test
+    fun `the label of a merge goes with its percentage`() {
+        assertEquals("Step 1 of 3 · Staging part 1 of 3", mergeLabel(0, 3, false))
+        assertEquals("Step 1 of 3 · Staging part 3 of 3", mergeLabel(32, 3, false))
+        assertEquals("Step 2 of 3 · Merging", mergeLabel(33, 3, false))
+        assertEquals("Step 3 of 3 · Copying to output", mergeLabel(66, 3, false))
+        // Exact parts are put together in one go
+        assertEquals("Merging part 1 of 3", mergeLabel(0, 3, true))
+        assertEquals("Merging part 2 of 3", mergeLabel(50, 3, true))
+        assertEquals("Merging part 3 of 3", mergeLabel(100, 3, true))
     }
 }

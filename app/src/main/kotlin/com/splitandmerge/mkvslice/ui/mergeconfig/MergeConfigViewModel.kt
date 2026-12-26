@@ -15,6 +15,7 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.SafeName
 import com.splitandmerge.mkvslice.service.JobService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -55,8 +56,11 @@ class MergeConfigViewModel @Inject constructor(
         }
     }
 
-    // For now, mock some URIs if none provided
+    private var isStarted = false
+
+    /** The screen asks for this again after the phone is turned. What was typed since then stays. */
     fun initMock(uris: String) {
+        if (uris == _state.value.partsUris) return
         var baseName = "Merged_Output"
         val firstUriStr = uris.split(",").firstOrNull { it.isNotBlank() }
         if (firstUriStr != null) {
@@ -77,9 +81,9 @@ class MergeConfigViewModel @Inject constructor(
         _state.value = _state.value.copy(outputBaseName = name)
     }
 
-    fun updateOutputFolder(uri: String) {
+    private fun sizeOfAllParts(): Long {
         val parts = _state.value.partsUris.split(",").filter { it.isNotBlank() }
-        val needed = parts.mapNotNull { uriStr ->
+        return parts.mapNotNull { uriStr ->
             try {
                 Uri.parse(uriStr)
             } catch (e: Exception) {
@@ -101,8 +105,10 @@ class MergeConfigViewModel @Inject constructor(
                 0L
             }
         }
+    }
 
-        val result = outputFolderValidator.validate(uri, needed, assumePermissionPersisted = false)
+    fun updateOutputFolder(uri: String) {
+        val result = outputFolderValidator.validate(uri, sizeOfAllParts(), assumePermissionPersisted = false)
         _validationResult.value = result
         if (result is OutputFolderValidation.Ok) {
             try {
@@ -131,6 +137,17 @@ class MergeConfigViewModel @Inject constructor(
     }
 
     fun submitMergeJob(onSuccess: (String) -> Unit) {
+        // The button can still be pressed while the next screen comes in
+        if (isStarted) return
+        // The saved folder can be gone or full by now. Say so before a job is made.
+        val folder = outputFolderValidator.validate(
+            _state.value.outputFolder, sizeOfAllParts(), assumePermissionPersisted = false
+        )
+        if (folder !is OutputFolderValidation.Ok) {
+            _validationResult.value = folder
+            return
+        }
+        isStarted = true
         viewModelScope.launch {
             val currentState = _state.value
             val jobId = UUID.randomUUID().toString()
@@ -146,15 +163,13 @@ class MergeConfigViewModel @Inject constructor(
                 progressPct = 0,
                 sourceUri = "content://mock", // Merge uses Parts table now
                 outputDirUri = currentState.outputFolder.ifEmpty { "content://unknown" },
-                outputBaseName = currentState.outputBaseName,
+                outputBaseName = SafeName.of(currentState.outputBaseName, "Merged_Output"),
                 outputContainer = ".mkv",
                 manifestPath = null // Stop abusing manifestPath, we use Parts table
             )
 
-            jobDao.upsert(jobEntity)
-
-            parts.forEachIndexed { index, uriStr ->
-                val part = PartEntity(
+            val partEntities = parts.mapIndexed { index, uriStr ->
+                PartEntity(
                     id = UUID.randomUUID().toString(),
                     jobId = jobId,
                     index = index + 1,
@@ -164,8 +179,8 @@ class MergeConfigViewModel @Inject constructor(
                     endSec = 0.0,
                     status = PartStatus.PENDING
                 )
-                jobDao.upsertPart(part)
             }
+            jobDao.insertJobWithFiles(jobEntity, parts = partEntities)
 
             val intent = Intent(context, JobService::class.java)
             context.startService(intent)

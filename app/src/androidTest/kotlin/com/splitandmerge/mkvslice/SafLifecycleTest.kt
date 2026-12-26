@@ -180,7 +180,26 @@ class SafLifecycleTest {
             jobs.remove(id)
         }
 
+        override suspend fun insertParts(parts: List<com.splitandmerge.mkvslice.data.db.entity.PartEntity>) {
+            parts.forEach { upsertPart(it) }
+        }
+
+        override suspend fun insertDefaultTrackResults(
+            results: List<com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity>
+        ) {}
+
+        override suspend fun setOutputUri(id: String, outputUri: String?) {
+            jobs[id]?.let { jobs[id] = it.copy(outputUri = outputUri) }
+        }
+
+        override suspend fun deletePartsForJob(jobId: String) {
+            parts.removeAll { it.jobId == jobId }
+        }
+
+        override suspend fun resetPartsForJob(jobId: String) {}
+        override suspend fun resetDefaultTrackResultsForJob(jobId: String) {}
         override suspend fun recoverStuckJobs() {}
         override suspend fun recoverStuckParts() {}
+        override suspend fun filesStillNeeded(): List<String> = emptyList()
     }
 }

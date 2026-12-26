@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import com.splitandmerge.mkvslice.ui.rename.RenameFileRowState
+import timber.log.Timber
 
 object VideoScanner {
 
@@ -17,7 +18,8 @@ object VideoScanner {
 
     class ScanResult(
         val files: List<RenameFileRowState>,
-        val isCapped: Boolean
+        val isCapped: Boolean,
+        val notice: String? = null            // what the scan left out, in words for the screen
     )
 
     fun scanFolder(
@@ -27,12 +29,19 @@ object VideoScanner {
         onProgress: (Int) -> Unit
     ): ScanResult {
         var scanCount = 0
-        var isScanCapped = false
+        var isFull = false
+        var isTooDeep = false
+        var unreadableFolders = 0
         val results = mutableListOf<RenameFileRowState>()
 
         fun recurse(dirDocId: String, depth: Int) {
-            if (depth > 5 || scanCount >= 1000) {
-                isScanCapped = true
+            if (scanCount >= MAX_SCANNED_FILES) {
+                isFull = true
+                return
+            }
+            if (depth > MAX_SCAN_DEPTH) {
+                // Only this folder is left out. The ones beside its parents are still read.
+                isTooDeep = true
                 return
             }
 
@@ -50,7 +59,9 @@ object VideoScanner {
             val subFolders = mutableListOf<String>()
 
             try {
-                context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                val children = context.contentResolver.query(childrenUri, projection, null, null, null)
+                if (children == null) unreadableFolders++
+                children?.use { cursor ->
                     val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                     val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                     val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
@@ -87,13 +98,14 @@ object VideoScanner {
                     }
                 }
             } catch (e: Exception) {
-                // Ignore query failures gracefully
+                unreadableFolders++
+                Timber.w(e, "A folder can't be read")
             }
 
             // Map and add video files of the current folder
             for (vf in videoFiles) {
-                if (scanCount >= 1000) {
-                    isScanCapped = true
+                if (scanCount >= MAX_SCANNED_FILES) {
+                    isFull = true
                     break
                 }
                 scanCount++
@@ -121,12 +133,9 @@ object VideoScanner {
             }
 
             // Recurse into directories
-            if (includeSubfolders && !isScanCapped) {
+            if (includeSubfolders) {
                 for (subFolderId in subFolders) {
-                    if (scanCount >= 1000) {
-                        isScanCapped = true
-                        break
-                    }
+                    if (isFull) break
                     recurse(subFolderId, depth + 1)
                 }
             }
@@ -136,10 +145,15 @@ object VideoScanner {
             val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
             recurse(rootDocId, 1)
         } catch (e: Exception) {
-            // Ignore tree ID extraction failure
+            unreadableFolders++
+            Timber.w(e, "The picked folder can't be read")
         }
 
-        return ScanResult(results, isScanCapped)
+        return ScanResult(
+            files = results,
+            isCapped = isFull || isTooDeep,
+            notice = folderScanNotice(isFull, isTooDeep, unreadableFolders)
+        )
     }
 
     fun scanPickedFiles(context: Context, uris: List<Uri>): List<RenameFileRowState> {

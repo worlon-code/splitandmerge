@@ -3,6 +3,7 @@
 > Living document. Every "we know it's broken / not yet implemented" goes
 > here, with severity and a planned fix release. The agent appends rows
 > here at the moment of discovery — never silently ignores.
+> Each new one also gets a [GitHub issue](https://github.com/worlon-code/splitandmerge/issues).
 
 Severity legend:
 
@@ -29,15 +30,63 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-006 | MINOR | OPEN | Filename cleanup may strip a noise token that's actually part of the title (e.g. "True" in "True Lies"). User can edit the cleaned title in S5 before continuing. v0.0.4 adds a per-job "disable cleanup" toggle. (Mitigated in v0.0.9 — TRUE/REAL removed from default pattern set; user-added patterns can still hit this.) |
 | K-007 | MAJOR | OPEN | Stitch design pack: `mergeorder_light/` not yet generated. Re-prompt scheduled. |
 | K-008 | KNOWN | OPEN | Settings → Reliability → "Improve reliability on this device" only displays the OEM helper text on Xiaomi/OnePlus/Huawei/Realme; works on all OEMs. |
-| K-009 | KNOWN | OPEN | x86_64 emulator can't run the engine smoke test (no HEVC decoder on most images). Tests are gated with `assumeTrue` on `Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a")`. CI emulator is x86_64 → engine smoke runs only on physical devices. |
+| K-009 | KNOWN | OPEN | The app ships arm64 libraries only, so on an x86_64 emulator FFmpeg runs through the emulator's arm translation: Android 11 images crash, Android 13 images refuse to install the app, and Android 14 images run each command twice. Tests that use FFmpeg or MockK need a build with `-PtestAbi=x86_64`, which adds the x86_64 libraries to a debug build and nothing else. The two emulator jobs in `android-test.yml` do that. |
 | K-021 | MINOR | OPEN | Merged output ~571 KB smaller than sum of parts. 3-part input totals 1,029,345,683 bytes; merged output is 1,028,760,434 bytes (~571 KB delta). Likely cause: MKV container header dedup during concat. Applies to FFmpeg structural merge only; Transport byte-exact merge is byte-identical. Planned investigation in v0.0.11+. |
 | K-022 | MINOR | OPEN | Use du instead of df for verification cache sampling. df samples partition-wide bytes, contaminated by background app I/O during Step 3-v2. Action: replace `df` with `du` via run-as in the verification protocol. Planned process improvement in v0.0.11+. |
 | K-025 | KNOWN | OPEN | Byte-split parts (`part_NN_TT.mkv`) carry an `.mkv` extension but are NOT individually playable — they are raw binary chunks with a 64-byte `MKVSLICE` frame header prefix. Players will attempt to open them and show garbage or errors. User is warned in the Split Config screen. No fix planned; this is an architectural consequence of byte-exact split. |
+| K-026 | MAJOR | OPEN | Set Default Tracks skips files written by FFmpeg, and so every file this app makes, because they have no spare space next to the track list. Needs the owner's decision: use the free space elsewhere in the file, or say why in plain words. (O9 in the [app check](APP_CHECK_2026-12-26.md).) |
+| K-027 | MINOR | OPEN | Parts made by version 0.0.16 or earlier don't carry their exact length. A merge works it out from the sound, which can be off by a picture or two at a join. New parts are exact. |
+| K-028 | KNOWN | OPEN | On Android 15 and later the background work of all jobs together is limited to 6 hours in 24. A job that hits it stops, says so and can be retried. It starts from the beginning (K-001). |
+| K-029 | KNOWN | OPEN | Splitting and merging are built around MKV. Other formats can be split, but the parts are always MKV. Wider support is a far-future feature (T-139). |
 
 ## Resolved
 
 | ID | Severity | Status | Title |
 |---|---|---|---|
+| K-030 | BLOCK | FIXED, not released | Set Default Tracks could overwrite video data when two or more tracks had no stored flag. (F1) |
+| K-031 | BLOCK | FIXED, not released | A merge kept one track of each kind and dropped the rest. A byte-exact merge deleted a file with the original's name. (F2, F3) |
+| K-032 | MAJOR | FIXED, not released | Parts overlapped or lost pictures at the cuts, and merges lost chapters, fonts, track flags and exact times. (F4, O1, O3) |
+| K-033 | MAJOR | FIXED, not released | Everything else in the [app check of 2026-12-26](APP_CHECK_2026-12-26.md): F5 to F18, O2, O4 to O8, O10 to O18, O20 to O30 and N1 to N7. One GitHub issue each. |
+| K-034 | MAJOR | FIXED, not released | A size limit above about 9.5 GB always failed. |
+| K-035 | MAJOR | FIXED, not released | Parts could be far larger than the size limit in a video with calm and busy scenes. |
+| K-036 | MINOR | FIXED, not released | The `.split.json` file could land next to the parts folder instead of in it. |
+| K-037 | MINOR | FIXED, not released | Progress showed the part before the one being made, and FFmpeg's speed factor as MB/s. |
+| K-038 | MINOR | FIXED, not released | Byte-exact parts were about 100 bytes over the size limit, and a failed byte-exact split left an empty folder. |
+| K-039 | MAJOR | FIXED, not released | Merge: moving or removing several parts quickly lost some of the changes, because each one waited for all files to be read again. |
+| K-040 | MINOR | FIXED, not released | Pressing Cancel in Android's install dialog showed "Installation failed (code 3)" and threw the downloaded update away. |
+| K-041 | COSMETIC | FIXED, not released | The update text showed garbled symbols (the release script read the changelog with the wrong encoding), and File Details could show the size of a cover picture as the video's resolution. |
+| K-042 | MINOR | FIXED, not released | Rename Videos: two files that would get the same name were both skipped, also after one of them was unticked. |
+| K-043 | MAJOR | FIXED, not released | Set Default Tracks, Apply to all similar: a language that a file writes with two letters was unknown unless it was one of 29, so Telugu (`te`), Tamil (`ta`) and Malayalam (`ml`) all counted as the same one. A track with no language was unknown too, while Matroska says that it is English. |
+| K-044 | MINOR | FIXED, not released | Set Default Tracks: a job whose files all had the right tracks already was shown as failed. |
+| K-045 | MAJOR | FIXED, not released | Set Default Tracks remembered choices it should not: after Cancel, a file picked again still had them, and a file left out by a second "Apply to all similar" kept the track of the first one, without showing it. |
+| K-046 | MINOR | FIXED, not released | On a phone set to a language with its own digits (Marathi, Bengali, Arabic), the part names had those digits, as in "Film.part००१.mkv". |
+| K-047 | MINOR | FIXED, not released | Set Default Tracks left the checksum of the track list as it was, so it no longer fitted. FFmpeg writes one, also into the parts that this app makes. Players that were tried play such a file, but a checking tool can call it damaged. |
+| K-048 | MINOR | FIXED, not released | Turning the phone threw away what was typed: the name of the merged video went back to the suggested one, a new name pattern was lost, and "Include subfolders" was cleared. |
+| K-049 | MAJOR | FIXED, not released | Two quick presses on Start Merge, Start Lossless Split or Apply made two jobs, so the whole work was done twice. |
+| K-050 | MINOR | FIXED, not released | The progress screen of a merge could name the wrong step, such as "Staging" while the parts were already being merged. A merge of byte-exact parts has no such steps, and showed them too. |
+| K-051 | MAJOR | FIXED, not released | When the app was opened again while Set Default Tracks was at work, the Library took the running change for an interrupted one and offered to roll it back, which would have written into the video at the same time. A rollback that failed said nothing, and a deleted job was asked about every time the app opened. |
+| K-052 | MODERATE | FIXED, not released | Two quick presses on the back arrow closed two screens, and from a page right above the Library they left an empty window. Two quick presses on a button opened the next screen twice. |
+| K-053 | MAJOR | FIXED, not released | A split whose video was moved, deleted or no longer readable could stay at "Analyzing" forever instead of failing. FFmpegKit read a random open file of the app in place of the video. |
+| K-054 | MAJOR | FIXED, not released | The app closed while it read a video of several hours, or several long videos one after the other. FFmpegKit kept a list of every picture of the video in memory. |
+| K-055 | MODERATE | FIXED, not released | After a few hundred picked files, the app could lose its access to the output folder. Android remembers 512 files and folders for an app (128 before Android 11) and forgets the oldest. The app never gave any back. |
+| K-056 | MAJOR | FIXED, not released | A split or merge that failed at its end could be taken for a good one, with a file that was cut short. When FFmpeg printed many lines at once, the message with its result could be dropped. |
+| K-057 | MODERATE | FIXED, not released | A job that stopped with an unexpected error kept the state "waiting" or "running". A waiting one was started again and again, and the jobs behind it never ran. A byte-exact split whose video was gone failed without a reason. |
+| K-058 | MAJOR | FIXED, not released | A video with a very long name could not be split. Android allows 255 bytes for a name, and one letter takes 3 of them in Telugu or Hindi, so about 80 letters were too many once ".part001.mkv" was added. A byte-exact split also failed when the name had a character that Android replaces, such as ":" in a name from a cloud app. |
+| K-059 | MINOR | FIXED, not released | A split or merge could be started when the saved output folder was gone or full. The job failed later. Only a newly picked folder was checked. |
+| K-060 | MODERATE | FIXED, not released | The title cleanup cut names that end with a hyphen and a word: "Spider-Man" became "Spider". This was the name for new parts, merged videos and Rename Videos. |
+| K-061 | MINOR | FIXED, not released | Cancelling a byte-exact split left an empty folder with the name of the video in the output folder. |
+| K-062 | MODERATE | FIXED, not released | Tapping Cancel twice quickly could also cancel the next job in the queue. Cancel tapped just as a job finished marked the finished job as cancelled. |
+| K-063 | MODERATE | FIXED, not released | The results of Set Default Tracks left out files whose change stopped half-way and could not be undone, and gave no names or reasons for any file. Files that were not ticked were counted as "Unchanged". |
+| K-064 | MODERATE | FIXED, not released | Set Default Tracks switched off the forced flag of every other subtitle, also with "Keep current". Subtitles for signs and foreign speech then no longer showed by themselves. |
+| K-065 | MINOR | FIXED, not released | The track editor of Set Default Tracks did not show the titles of tracks, so a film and its commentary in the same language looked the same. |
+| K-066 | MINOR | FIXED, not released | Set Default Tracks could not change the subtitles of a video without sound, kept a file ticked that it could not read, and named the first subtitle as the default where there was none. |
+| K-067 | MODERATE | FIXED, not released | The slider for the number of parts could not be set to 7, 12, 19, 22, 25, 33, 36, 39, 42, 45 or 48. It showed, and made, one part less. |
+| K-068 | MINOR | FIXED, not released | For a video smaller than the size limit, the split screen said "This will split the video into 1 parts" and did not say that nothing is split. Enter in a name box added an empty line. A number of parts typed for a byte-exact split, such as 500 or none, stayed when the byte-exact switch was turned off, where the slider goes from 2 to 50. |
+| K-069 | MAJOR | FIXED, not released | A byte-exact split that failed or was cancelled removed files by their names. When no new folder could be made, those could be the parts of an earlier split. It also went through the folder twice for every planned part, which is slow with many parts. A split into more than 65535 parts could be started and then failed. |
+| K-070 | MAJOR | FIXED, not released | The app could crash when a running job was cancelled, by the user or by the time limit of Android 15. It happened when the video engine ended at the same moment as the request to stop it. |
+| K-071 | MINOR | FIXED, not released | On a tablet with a long list, a new job could stay hidden above the jobs that show. The list held on to the job that was on top before. |
+| K-072 | MINOR | FIXED, not released | A split could get lost, or wait in the queue without being started, when its screen closed before the job was stored. Found by reading the code, not seen in a run. |
+| K-073 | MAJOR | FIXED, not released | With the phone held sideways, "Cancel Job" was below the edge of the progress screen and couldn't be reached, and the result screens had no room for the details of a merge or the list of parts. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

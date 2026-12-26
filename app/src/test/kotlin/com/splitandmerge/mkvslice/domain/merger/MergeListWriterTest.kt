@@ -23,4 +23,19 @@ class MergeListWriterTest {
 
         assertEquals(expected, content)
     }
+
+    @Test
+    fun `writeSafList quotes real paths so spaces and apostrophes survive`() {
+        val tempFile = File.createTempFile("concat", ".txt")
+        tempFile.deleteOnExit()
+
+        MergeListWriter.writeSafList(
+            tempFile,
+            listOf("/storage/My Movies/film.part001.mkv", "/storage/Ocean's Eleven.part002.mkv")
+        )
+
+        val expected = "file '/storage/My Movies/film.part001.mkv'\n" +
+            "file '/storage/Ocean'\\''s Eleven.part002.mkv'"
+        assertEquals(expected, tempFile.readText())
+    }
 }

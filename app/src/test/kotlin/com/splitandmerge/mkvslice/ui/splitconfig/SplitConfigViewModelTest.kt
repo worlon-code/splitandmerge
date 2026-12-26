@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.data.settings.SettingsState
@@ -11,11 +12,15 @@ import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.cleanup.TitleCleaner
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -81,6 +86,70 @@ class SplitConfigViewModelTest {
         )
 
         assertEquals("content://default_folder", viewModel.state.value.outputFolder)
+    }
+
+    @Test
+    fun `parts estimate uses the size limit from Settings`() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultCapGb = 0.5))
+
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        val shownFirst = viewModel.state.value.predictedPartCount
+        viewModel.updateMode(viewModel.state.value.mode)
+
+        assertEquals(viewModel.state.value.predictedPartCount, shownFirst)
+        assertEquals(4, shownFirst)
+    }
+
+    @Test
+    fun `an emptied size field gives no estimate and can't be started`() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        viewModel.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.SIZE_CAP_ONLY)
+        viewModel.updateSizeCap(0f)
+
+        assertEquals(0, viewModel.state.value.predictedPartCount)
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+
+        viewModel.updateSizeCap(1f)
+        assertEquals(2, viewModel.state.value.predictedPartCount)
+        org.junit.Assert.assertTrue(viewModel.isConfigValid())
+    }
+
+    @Test
+    fun `split needs a folder and a name`() = runTest {
+        val noFolder = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        org.junit.Assert.assertFalse(noFolder.isConfigValid())
+
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        org.junit.Assert.assertTrue(viewModel.isConfigValid())
+        viewModel.updateBaseName("  ")
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+    }
+
+    @Test
+    fun aSavedFolderThatIsGone_isSaidBeforeTheSplitGoesOn() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://gone"))
+        every { outputFolderValidator.validate("content://gone", any(), any()) } returns OutputFolderValidation.NotReachable
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+
+        org.junit.Assert.assertFalse(viewModel.isFolderReady())
+        assertEquals(OutputFolderValidation.NotReachable, viewModel.validationResult.value)
+
+        // The card is back in the phone
+        every { outputFolderValidator.validate("content://gone", any(), any()) } returns OutputFolderValidation.Ok
+        org.junit.Assert.assertTrue(viewModel.isFolderReady())
+        assertNull(viewModel.validationResult.value)
     }
 
     @Test
@@ -158,6 +227,7 @@ class SplitConfigViewModelTest {
 
     @Test
     fun testDecimalByteSizeCapValidationAndConversion() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
         val capturedJobs = mutableListOf<JobEntity>()
         io.mockk.coEvery { jobDao.upsert(capture(capturedJobs)) } returns Unit
 
@@ -176,9 +246,13 @@ class SplitConfigViewModelTest {
         viewModel.updateByteSizeCapInput("1.5")
         org.junit.Assert.assertTrue(viewModel.isConfigValid())
         assertNull(viewModel.getByteSizeCapError())
-        viewModel.startSplitJob(context)
+        val started = viewModel.startSplitJob(context)
         assertEquals(1, capturedJobs.size)
         assertEquals(1610612736L, capturedJobs[0].targetCapBytes)
+
+        // A second press of the same button doesn't start it again
+        assertEquals(started, viewModel.startSplitJob(context))
+        assertEquals(1, capturedJobs.size)
 
         // (b) "0.5" + MB -> targetCapBytes == 524288
         viewModel.updateByteSplitSizeUnit(SizeUnit.MB)
@@ -304,5 +378,55 @@ class SplitConfigViewModelTest {
         viewModel.updateByteSizeCapInput("-1")
         org.junit.Assert.assertFalse(viewModel.isConfigValid())
         assertEquals("Signs (+ or -) are not allowed", viewModel.getByteSizeCapError())
+    }
+
+    @Test
+    fun aTypedNumberOfPartsThatTheSliderDoesNotHave_isBroughtIntoItsRange() = runTest {
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        fun partsAfterTyping(typed: Int): Int {
+            viewModel.updateByteSplit(true)
+            viewModel.updatePartsCount(typed)
+            viewModel.updateByteSplit(false)
+            return viewModel.state.value.partsCount
+        }
+
+        assertEquals(50, partsAfterTyping(500))
+        assertEquals(2, partsAfterTyping(0))
+        assertEquals(7, partsAfterTyping(7))
+    }
+
+    @Test
+    fun moreBytePartsThanAPartFileCanCount_cantBeStarted() = runTest {
+        every { settingsRepository.settingsFlow } returns
+                flowOf(SettingsState(defaultOutputFolderUri = "content://default_folder"))
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+        viewModel.updateByteSplit(true)
+        viewModel.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.EXACT_PARTS)
+
+        viewModel.updatePartsCount(65535)
+        org.junit.Assert.assertTrue(viewModel.isConfigValid())
+        viewModel.updatePartsCount(65536)
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+    }
+
+    @Test
+    fun aSplitStartsAlsoWhenItsScreenIsGoneBeforeTheJobIsStored() = runTest {
+        every { settingsRepository.settingsFlow } returns
+                flowOf(SettingsState(defaultOutputFolderUri = "content://default_folder"))
+        val stored = CompletableDeferred<Unit>()
+        coEvery { jobDao.upsert(any()) } coAnswers { stored.await() }
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+
+        viewModel.startSplitJob(context)
+        viewModel.viewModelScope.cancel()
+        stored.complete(Unit)
+
+        verify(exactly = 1) { context.startForegroundService(any()) }
     }
 }

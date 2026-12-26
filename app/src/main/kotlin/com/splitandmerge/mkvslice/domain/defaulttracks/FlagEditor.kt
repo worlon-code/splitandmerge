@@ -6,12 +6,15 @@ import java.io.IOException
 class FlagEditor {
 
     companion object {
+        private const val TRACKS_ID_LEN = 4
+
         fun getVintWidth(value: Long): Int {
             if (value < 0) throw IllegalArgumentException("Negative VINT value: $value")
             var limit = 127L
             var width = 1
             while (width <= 8) {
-                if (value <= limit) return width
+                // All value bits set means "unknown size", so the limit itself needs one more byte.
+                if (value < limit) return width
                 limit = (limit shl 7) or 127L
                 width++
             }
@@ -56,7 +59,8 @@ class FlagEditor {
         val audioTracks = parsed.tracks.filter { it.trackType == 2 }
         val subTracks = parsed.tracks.filter { it.trackType == 17 }
 
-        val chosenAudioExists = audioTracks.any { it.trackNumber == spec.defaultAudioTrackNumber }
+        // A video without sound has no audio track to choose, but its subtitles can still be set
+        val chosenAudioExists = audioTracks.isEmpty() || audioTracks.any { it.trackNumber == spec.defaultAudioTrackNumber }
         if (!chosenAudioExists) {
             return EditPlan(emptyList(), WriteStrategy.SKIPPED, "chosen-track-not-found")
         }
@@ -91,9 +95,16 @@ class FlagEditor {
         }
 
         // Process subtitle tracks
+        val currentSub = subTracks.find { it.flagDefault == 1 }?.trackNumber
         for (track in subTracks) {
             val desiredDefault = if (spec.defaultSubtitleTrackNumber != null && track.trackNumber == spec.defaultSubtitleTrackNumber) 1 else 0
-            val desiredForced = if (spec.defaultSubtitleTrackNumber != null && track.trackNumber == spec.defaultSubtitleTrackNumber && spec.forcedSubtitle) 1 else 0
+            // Only the chosen subtitle, and the one it takes over from, get another forced flag. A video
+            // often has a separate forced track for signs, which is no part of the choice.
+            val desiredForced = when (track.trackNumber) {
+                spec.defaultSubtitleTrackNumber -> if (spec.forcedSubtitle) 1 else 0
+                currentSub -> 0
+                else -> track.flagForced
+            }
 
             val defaultGate = checkFlagGates(track.flagDefault, track.flagDefaultOffset, "FlagDefault")
             if (defaultGate != null) return EditPlan(emptyList(), WriteStrategy.SKIPPED, defaultGate)
@@ -144,85 +155,64 @@ class FlagEditor {
             return EditPlan(fileEdits, WriteStrategy.IN_PLACE_PATCH)
         }
 
-        // Path B Void-reuse insert
-        // Gather all usable voids
-        val allUsableVoids = parsed.tracks.flatMap { it.voidDonors }.distinctBy { it.offset }
-        
-        // Track the remaining payload size of each Void donor
-        val voidUsage = allUsableVoids.associate { it.offset to it.payloadSize }.toMutableMap()
+        // Path B: insert the missing flags and take the room from Void padding.
+        //
+        // Several inserts can share one Void, and one track or the Tracks element can grow more than
+        // once. Every size field and every Void must therefore be rewritten exactly once, with the
+        // summed growth. Two replacements for the same bytes would make the written span longer than
+        // the original and overwrite whatever follows it.
+        val sharedVoids = parsed.tracks.flatMap { it.voidDonors }
+            .filter { it.type == 2 || it.type == 3 }
+            .distinctBy { it.offset }
+
         val replacements = mutableListOf<Replacement>()
-        
-        // We will assign each Path B insert to a Void.
-        // For simplicity and correctness, we will try to assign to the first Void that can accommodate the insert's need.
-        // Let's calculate size-VINT growths on the fly.
-        for (op in pathBOps) {
-            val track = op.track
-            
-            // Find a void that can cover this insert
-            val chosenVoid = allUsableVoids.find { v ->
-                val remaining = voidUsage[v.offset] ?: 0L
-                val need = calculateNeed(op.insLen, v, track)
-                remaining - need >= 0
+        val growthByVoid = mutableMapOf<Long, Long>() // Void offset -> bytes taken from it
+        var tracksGrowth = 0L // growth of the Tracks payload, paid for by a type 3 Void
+
+        for ((track, ops) in pathBOps.groupBy { it.track }) {
+            val insBytes = ops.fold(ByteArray(0)) { acc, op -> acc + op.insBytes }
+
+            // Type 1: padding inside this very TrackEntry. Its size stays the same.
+            val ownVoid = track.voidDonors.find { it.type == 1 && it.payloadSize >= insBytes.size }
+            if (ownVoid != null) {
+                val shrunk = makeShrunkVoid(ownVoid.headerSize, ownVoid.payloadSize, insBytes.size.toLong())
+                replacements.add(Replacement(ownVoid.offset, ownVoid.endOffset(), insBytes + shrunk))
+                continue
+            }
+
+            // Types 2 and 3: the TrackEntry grows, and its size field may need more bytes too.
+            val oldSize = track.trackEntryEnd - track.byteOffset - 1 - track.sizeVintWidth
+            val newSize = oldSize + insBytes.size
+            val newSizeWidth = maxOf(track.sizeVintWidth, getVintWidth(newSize))
+            val growth = insBytes.size.toLong() + (newSizeWidth - track.sizeVintWidth)
+
+            val donor = sharedVoids.find { v ->
+                val taken = (growthByVoid[v.offset] ?: 0L) + growth
+                val need = if (v.type == 3) taken + tracksSizeFieldGrowth(parsed, taken) else taken
+                need <= v.payloadSize
             } ?: return EditPlan(emptyList(), WriteStrategy.SKIPPED, "no-void-for-insert")
 
-            val need = calculateNeed(op.insLen, chosenVoid, track)
-            voidUsage[chosenVoid.offset] = voidUsage[chosenVoid.offset]!! - need
+            growthByVoid[donor.offset] = (growthByVoid[donor.offset] ?: 0L) + growth
+            if (donor.type == 3) tracksGrowth += growth
 
-            // Generate replacements for this Path B op using the chosen Void
-            when (chosenVoid.type) {
-                1 -> {
-                    // Type (i) inside TrackEntry: insert at start of Void, shrink Void
-                    val newVoidBytes = makeShrunkVoid(chosenVoid.offset, chosenVoid.headerSize, chosenVoid.payloadSize, need)
-                    val combinedBytes = op.insBytes + newVoidBytes
-                    replacements.add(Replacement(chosenVoid.offset, chosenVoid.offset + chosenVoid.headerSize + chosenVoid.payloadSize, combinedBytes))
-                }
-                2 -> {
-                    // Type (ii) inside Tracks: append at TrackEntry.endOffset, rewrite TrackEntry size, shrink Void in Tracks
-                    val oldTeSize = track.trackEntryEnd - track.byteOffset - (getTrackEntryHeaderSize(track.byteOffset, parsed))
-                    val newTeSize = oldTeSize + op.insLen
-                    val oldTeSizeVintWidth = getVintWidthOfElement(track.byteOffset, parsed)
-                    val newTeSizeVintWidth = getVintWidth(newTeSize)
-                    val w = if (newTeSizeVintWidth > oldTeSizeVintWidth) newTeSizeVintWidth - oldTeSizeVintWidth else 0
-                    
-                    val sizeOffset = track.byteOffset + getElementIdLen(track.byteOffset, parsed)
-                    val newSizeVint = encodeVint(newTeSize, oldTeSizeVintWidth + w)
-                    
-                    replacements.add(Replacement(sizeOffset, sizeOffset + oldTeSizeVintWidth, newSizeVint))
-                    replacements.add(Replacement(track.trackEntryEnd, track.trackEntryEnd, op.insBytes))
-                    
-                    val newVoidBytes = makeShrunkVoid(chosenVoid.offset, chosenVoid.headerSize, chosenVoid.payloadSize, need)
-                    replacements.add(Replacement(chosenVoid.offset, chosenVoid.offset + chosenVoid.headerSize + chosenVoid.payloadSize, newVoidBytes))
-                }
-                3 -> {
-                    // Type (iii) adjacent after Tracks: append at TrackEntry.endOffset, rewrite TrackEntry size, rewrite Tracks size, shrink Void after Tracks
-                    val oldTeSize = track.trackEntryEnd - track.byteOffset - (getTrackEntryHeaderSize(track.byteOffset, parsed))
-                    val newTeSize = oldTeSize + op.insLen
-                    val oldTeSizeVintWidth = getVintWidthOfElement(track.byteOffset, parsed)
-                    val newTeSizeVintWidth = getVintWidth(newTeSize)
-                    val w1 = if (newTeSizeVintWidth > oldTeSizeVintWidth) newTeSizeVintWidth - oldTeSizeVintWidth else 0
-                    
-                    val teSizeOffset = track.byteOffset + getElementIdLen(track.byteOffset, parsed)
-                    val newTeSizeVint = encodeVint(newTeSize, oldTeSizeVintWidth + w1)
-                    
-                    replacements.add(Replacement(teSizeOffset, teSizeOffset + oldTeSizeVintWidth, newTeSizeVint))
-                    replacements.add(Replacement(track.trackEntryEnd, track.trackEntryEnd, op.insBytes))
-                    
-                    // Rewrite Tracks size
-                    val oldTracksSize = parsed.tracksSize!! - (getTracksHeaderSize(parsed.tracksOffset!!, parsed))
-                    val newTracksSize = oldTracksSize + op.insLen + w1
-                    val oldTracksSizeVintWidth = getVintWidthOfElement(parsed.tracksOffset, parsed)
-                    val newTracksSizeVintWidth = getVintWidth(newTracksSize)
-                    val w2 = if (newTracksSizeVintWidth > oldTracksSizeVintWidth) newTracksSizeVintWidth - oldTracksSizeVintWidth else 0
-                    
-                    val tracksSizeOffset = parsed.tracksOffset + getElementIdLen(parsed.tracksOffset, parsed)
-                    val newTracksSizeVint = encodeVint(newTracksSize, oldTracksSizeVintWidth + w2)
-                    
-                    replacements.add(Replacement(tracksSizeOffset, tracksSizeOffset + oldTracksSizeVintWidth, newTracksSizeVint))
-                    
-                    val newVoidBytes = makeShrunkVoid(chosenVoid.offset, chosenVoid.headerSize, chosenVoid.payloadSize, need)
-                    replacements.add(Replacement(chosenVoid.offset, chosenVoid.offset + chosenVoid.headerSize + chosenVoid.payloadSize, newVoidBytes))
-                }
-            }
+            val sizeOffset = track.byteOffset + 1 // the TrackEntry ID is one byte
+            replacements.add(Replacement(sizeOffset, sizeOffset + track.sizeVintWidth, encodeVint(newSize, newSizeWidth)))
+            replacements.add(Replacement(track.trackEntryEnd, track.trackEntryEnd, insBytes))
+        }
+
+        if (tracksGrowth > 0L) {
+            val sizeOffset = parsed.tracksOffset + TRACKS_ID_LEN
+            val newSize = tracksPayloadSize(parsed) + tracksGrowth
+            val newWidth = maxOf(parsed.tracksSizeVintWidth, getVintWidth(newSize))
+            replacements.add(Replacement(sizeOffset, sizeOffset + parsed.tracksSizeVintWidth, encodeVint(newSize, newWidth)))
+        }
+
+        for (void in sharedVoids) {
+            val taken = growthByVoid[void.offset] ?: continue
+            val need = if (void.type == 3) taken + tracksSizeFieldGrowth(parsed, taken) else taken
+            replacements.add(
+                Replacement(void.offset, void.endOffset(), makeShrunkVoid(void.headerSize, void.payloadSize, need))
+            )
         }
 
         // Add Path A flips as replacements
@@ -230,32 +220,22 @@ class FlagEditor {
             replacements.add(Replacement(op.offset, op.offset + 1, byteArrayOf(op.newValue.toByte())))
         }
 
-        // Sort and merge replacements
-        val sortedReps = replacements.sortedBy { it.origStart }
-        
-        // Convert replacements to RegionEdits.
-        // We find the total contiguous write span: min(origStart) to max(origEnd).
-        if (sortedReps.isEmpty()) {
-            return EditPlan(emptyList(), WriteStrategy.SKIPPED, "partial-void-cannot-cover-all-inserts")
+        // An insert (zero original bytes) can start where a Void starts, and has to come first.
+        val sortedReps = replacements.sortedWith(compareBy({ it.origStart }, { it.origEnd }))
+
+        // Never hand out a plan that would change the number of bytes or touch the same bytes twice.
+        val overlaps = sortedReps.zipWithNext().any { (a, b) -> b.origStart < a.origEnd }
+        val sizeDelta = sortedReps.sumOf { it.newBytes.size - (it.origEnd - it.origStart) }
+        if (overlaps || sizeDelta != 0L) {
+            return EditPlan(emptyList(), WriteStrategy.SKIPPED, "unsafe-edit-plan")
         }
-        
-        val firstChanged = sortedReps.first().origStart
-        val lastChanged = sortedReps.last().origEnd
-        
-        // We can't generate the replacement bytes of the entire span here because we don't have the original file content.
-        // But we can store the replacements in the EditPlan as RegionEdits!
-        // Wait, does RegionEdit represent the single contiguous write span?
-        // Yes! For VOID_REUSE, we construct a single RegionEdit that covers the entire contiguous write span!
-        // To do this, at plan time we can return a list of edits, and the engine will read the contiguous span,
-        // apply the replacements in-memory, and write the single span back.
-        // So the EditPlan will return a list of RegionEdits which are the individual replacements,
-        // and the engine will merge them into a single contiguous write!
-        // Let's check: is that valid?
-        // Yes, the plan has `fileEdits` which the engine will combine!
+
+        // The engine reads the span from the first to the last replacement, applies them in memory
+        // and writes the span back in one go.
         val fileEdits = sortedReps.map { rep ->
             RegionEdit(rep.origStart, ByteArray((rep.origEnd - rep.origStart).toInt()), rep.newBytes, "${rep.origStart}-${rep.origEnd}")
         }
-        
+
         return EditPlan(fileEdits, WriteStrategy.VOID_REUSE)
     }
 
@@ -267,64 +247,24 @@ class FlagEditor {
         return null
     }
 
-    private fun calculateNeed(insLen: Int, void: VoidDonor, track: TrackInfo): Long {
-        return when (void.type) {
-            1 -> insLen.toLong()
-            2 -> {
-                // track entry grows, tracks stays same
-                insLen.toLong() // plus w which we will assume is 0 unless it wiggles
-            }
-            3 -> {
-                // track entry grows, tracks grows
-                insLen.toLong()
-            }
-            else -> insLen.toLong()
-        }
-    }
+    private fun VoidDonor.endOffset(): Long = offset + headerSize + payloadSize
 
-    private fun getTrackEntryHeaderSize(teOffset: Long, parsed: ParsedMkv): Int {
-        // TrackEntry ID is AE (1 byte), size VINT is 1 to 8 bytes.
-        // We can get sizeLen of TrackEntry.
-        return 1 + getVintWidthOfElement(teOffset, parsed)
-    }
+    private fun tracksPayloadSize(parsed: ParsedMkv): Long =
+        parsed.tracksSize!! - TRACKS_ID_LEN - parsed.tracksSizeVintWidth
 
-    private fun getTracksHeaderSize(tracksOffset: Long, parsed: ParsedMkv): Int {
-        // Tracks ID is 16 54 AE 6B (4 bytes)
-        return 4 + getVintWidthOfElement(tracksOffset, parsed)
-    }
+    /** Extra bytes the size field of Tracks needs once its payload has grown by [growth]. */
+    private fun tracksSizeFieldGrowth(parsed: ParsedMkv, growth: Long): Int =
+        maxOf(0, getVintWidth(tracksPayloadSize(parsed) + growth) - parsed.tracksSizeVintWidth)
 
-    private fun getElementIdLen(offset: Long, parsed: ParsedMkv): Int {
-        // Simple helper to get ID length based on offset
-        if (offset == parsed.tracksOffset) return 4
-        return 1 // TrackEntry ID AE is 1 byte
-    }
-
-    private fun getVintWidthOfElement(offset: Long, parsed: ParsedMkv): Int {
-        if (offset == parsed.tracksOffset) {
-            return parsed.tracksSizeVintWidth
-        }
-        val track = parsed.tracks.find { it.byteOffset == offset }
-        if (track != null) {
-            return track.sizeVintWidth
-        }
-        return 2 // fallback
-    }
-
-    private fun makeShrunkVoid(offset: Long, headerSize: Int, oldPayloadSize: Long, need: Long): ByteArray {
+    private fun makeShrunkVoid(headerSize: Int, oldPayloadSize: Long, need: Long): ByteArray {
         val newPayloadSize = oldPayloadSize - need
         if (newPayloadSize < 0) {
             throw IOException("Negative Void payload size: $oldPayloadSize - $need")
         }
-        val idBytes = byteArrayOf(0xEC.toByte())
-        val sizeVintWidth = headerSize - 1
-        val sizeBytes = encodeVint(newPayloadSize, sizeVintWidth)
-        val out = java.io.ByteArrayOutputStream()
-        out.write(idBytes)
-        out.write(sizeBytes)
-        out.write(ByteArray(newPayloadSize.toInt()))
-        return out.toByteArray()
+        return byteArrayOf(0xEC.toByte()) + encodeVint(newPayloadSize, headerSize - 1) + ByteArray(newPayloadSize.toInt())
     }
 }
+
 sealed class TrackEditRequirement(val track: TrackInfo, val fieldName: String) {
     class PathA(track: TrackInfo, fieldName: String, val offset: Long, val newValue: Int, val oldValue: Int = 0) : TrackEditRequirement(track, fieldName)
     class PathB(track: TrackInfo, fieldName: String, val insLen: Int, val insBytes: ByteArray) : TrackEditRequirement(track, fieldName)

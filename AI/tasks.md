@@ -6,6 +6,11 @@
 
 Status: `TODO`, `IN-PROGRESS`, `BLOCKED`, `DONE-v<x.y.z>`.
 
+Since 2026-12-26 every bug and feature also has a [GitHub issue](https://github.com/worlon-code/splitandmerge/issues),
+as the owner asked. Labels: `bug`, `feature`, `documentation`, `needs phone test`, `needs decision`.
+Close an issue only when a test that ran shows the fix, with a comment that names the commits and links the
+test run. A fix that was only read in the code stays open with `needs phone test`.
+
 ---
 
 ## Phase 1 — Scaffold
@@ -45,7 +50,7 @@ Status: `TODO`, `IN-PROGRESS`, `BLOCKED`, `DONE-v<x.y.z>`.
 
 | ID | Status | Title | Owner |
 |---|---|---|---|
-| T-055 | TODO | Storage check + auto-resplit fallback. | agent |
+| T-055 | DONE | Storage check. The size limit is kept by planning with real file positions, so no re-split is needed. | agent |
 | T-056 | TODO | End-to-end test: split a 1 GB fixture; subs intact. | agent |
 
 ## Phase 6 — Engine: merge
@@ -137,6 +142,22 @@ T-134 is PLANNED only and NOT implemented this release; UI Automator split->merg
 
 ---
 
+## App check of 2026-12-26 (branch `fix/app-check-verified`, not released)
+
+Tracked as GitHub issues, one per bug or feature. Plan:
+[2026-12-26-fix-open-issues.md](plans/2026-12-26-fix-open-issues.md).
+
+| ID | Status | Title | Owner |
+|---|---|---|---|
+| T-135 | DONE, not released | Full check of the app and its report | agent |
+| T-136 | DONE, not released | One-file fixes F1 to F18 | agent |
+| T-137 | DONE, not released | Larger fixes, groups A to D. O9 waits for the owner. | agent |
+| T-134 | DONE, not released | Split and merge round trip on the emulator (`SplitMergeRoundTripTest`) | agent |
+| T-138 | PLAN | A separate section that re-encodes one video or a batch for smooth seeking ([#43](https://github.com/worlon-code/splitandmerge/issues/43)). Waits for the owner's OK on [the plan](plans/2026-12-26-smooth-seeking.md). | agent |
+| T-139 | LATER | Support more formats than MKV across the app ([#44](https://github.com/worlon-code/splitandmerge/issues/44)) | |
+
+---
+
 ## Backlog (post-v1)
 
 | ID | Status | Title | Target |
@@ -149,7 +170,7 @@ T-134 is PLANNED only and NOT implemented this release; UI Automator split->merg
 | T-105 | TODO | Audio / subtitle track filters per job. | v0.0.7 |
 | T-106 | TODO | Hardware-decoder thumbnails on File Details (MediaCodec, **not** for split). | v0.0.8 |
 | T-107 | TODO | Migrate engine to in-house FFmpeg build via Gradle. | v1.1 |
-| T-108 | TODO | Re-encode mode for too-few-keyframes files (K-004). | v1.1+ |
+| T-108 | TODO | Re-encode mode for too-few-keyframes files (K-004). Only as part of the separate Smooth seeking section (T-138). Split itself never re-encodes. | v1.1+ |
 | T-111 | TODO | (Optional) DebugCrashCollector: FileObserver on /data/tombstones | v0.0.6 |
 
 ---

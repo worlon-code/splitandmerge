@@ -7,12 +7,15 @@ import com.splitandmerge.mkvslice.data.db.AppDatabase
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.data.db.entity.PartEntity
+import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -33,6 +36,7 @@ class MergerNoStagingTest {
     @Inject lateinit var db: AppDatabase
     @Inject lateinit var jobDao: JobDao
     @Inject lateinit var merger: Merger
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     private lateinit var workingDir: File
     private lateinit var part1: File
@@ -42,7 +46,7 @@ class MergerNoStagingTest {
     fun setUp() {
         hiltRule.inject()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        workingDir = File(context.cacheDir, "no-staging-test").apply { mkdirs() }
+        workingDir = File(context.cacheDir, "no-staging-test").apply { deleteRecursively(); mkdirs() }
         part1 = File(workingDir, "part1.mkv")
         part2 = File(workingDir, "part2.mkv")
 
@@ -62,9 +66,13 @@ class MergerNoStagingTest {
         }
     }
 
+    @After
+    fun tearDown() = runBlocking { settingsRepository.setImproveReliability(true) }
+
     @Test
     fun testMergeSkipsStagingAndCopyingWhenPathsAreReal() = runTest {
-        org.junit.Assume.assumeTrue("skipped: content provider URIs not provisioned for cache files on device", false)
+        // Files are only read in place when "Improve reliability" is off; it is on by default
+        settingsRepository.setImproveReliability(false)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val mergeJobId = UUID.randomUUID().toString()
         
@@ -121,11 +129,13 @@ class MergerNoStagingTest {
 
         // Verify status is DONE
         val finalJob = jobDao.getById(mergeJobId)
-        assertEquals(JobStatus.DONE, finalJob?.status)
+        assertEquals("merge failed: ${finalJob?.errorMessage}", JobStatus.DONE, finalJob?.status)
 
         // Verify the merged file was created directly in the output directory
-        val mergedFile = File(outputDir, "nostaging_merged/nostaging_merged.mkv")
-        assertTrue("Merged file should be created", mergedFile.exists())
+        // (Android adds a second extension when it creates a file under a file:// folder)
+        val mergedFiles = File(outputDir, "nostaging_merged").listFiles().orEmpty()
+        assertEquals("One merged file expected: ${mergedFiles.map { it.name }}", 1, mergedFiles.size)
+        assertTrue("Merged file is too small", mergedFiles.single().length() > maxOf(part1.length(), part2.length()))
 
         // Verify NO files named staged_part_*.mkv or merge_tmp*.mkv were created in context.cacheDir!
         val cacheFiles = context.cacheDir.listFiles().orEmpty()

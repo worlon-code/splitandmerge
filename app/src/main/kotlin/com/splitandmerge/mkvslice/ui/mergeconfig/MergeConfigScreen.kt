@@ -2,7 +2,9 @@ package com.splitandmerge.mkvslice.ui.mergeconfig
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
@@ -17,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
+import com.splitandmerge.mkvslice.ui.components.rememberFolderName
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,12 +62,15 @@ fun MergeConfigScreen(
                 .padding(16.dp)
         ) {
             Column(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
             ) {
                 OutlinedTextField(
                     value = state.outputBaseName,
                     onValueChange = { viewModel.updateBaseName(it) },
                     label = { Text("Output Base Name") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -83,7 +89,7 @@ fun MergeConfigScreen(
                         Icon(Icons.Default.Folder, contentDescription = "Folder")
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = state.outputFolder.ifEmpty { "Select Output Folder" },
+                            text = rememberFolderName(state.outputFolder).ifEmpty { "Select Output Folder" },
                             fontSize = 14.sp,
                             color = if (state.outputFolder.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)

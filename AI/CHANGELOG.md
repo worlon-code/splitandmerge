@@ -7,6 +7,70 @@
 
 ## [Unreleased]
 
+🔧 BUG FIXES
+- Set Default Tracks no longer damages videos in which several tracks have no stored flag, and a job in which every file failed no longer says Done.
+- Merging keeps every video, audio and subtitle track, chapters, fonts, covers, the title, and the default and forced tracks.
+- Parts start exactly where the last one ended, so a merged video has every picture once and the right length.
+- Byte-exact merge no longer deletes a file with the original's name, uses the name you typed, and keeps the file type.
+- MP4 files with built-in text subtitles can be split. Only the subtitle text is converted.
+- Splits check for free space first, clean up after a failure, and never replace a part that is already there.
+- Play Video, Share and "Merge these parts back" work.
+- Failed and waiting jobs open from the library, on phones and tablets. Retry runs the same job again. Waiting jobs can be cancelled.
+- Long jobs stop cleanly when Android 15 ends the background work, and can be retried.
+- Rename Videos: the list and buttons stay in view, a second folder is cleaned too, the screen no longer freezes, and Cancel works.
+- The estimated size and number of parts use the real size of the file and your size limit.
+- Size limits are kept in videos with calm and busy scenes, and limits above 9.5 GB work. (K-034, K-035)
+- Byte-exact parts stay within the size limit to the byte. (K-038)
+- The progress screen names the part that is being made and shows the real speed. (K-037)
+- The `.split.json` file is always inside the parts folder. (K-036)
+- Moving or removing several parts quickly in the merge list keeps every change. (K-039)
+- An update that you cancel in Android's own dialog can be installed again without a new download. (K-040)
+- The update text no longer shows garbled symbols, and a cover picture is no longer taken for the video in File Details. (K-041)
+- Rename Videos: when two files would get the same name, unticking one lets the other be renamed. (K-042)
+- Set Default Tracks: "Apply to all similar" now tells every language apart, such as Telugu, Tamil and Malayalam, also when a file writes them with two letters. (K-043)
+- Set Default Tracks: files that already have the right tracks no longer make the job fail. (K-044)
+- Set Default Tracks: Cancel really forgets your choices, and a file that a second "Apply to all similar" leaves out no longer keeps the track of the first one. (K-045)
+- Parts are numbered with the digits 0 to 9 in every phone language. (K-046)
+- Set Default Tracks also updates the checksum of the track list, where a video has one. (K-047)
+- What you typed stays when the phone is turned: the name of a merged video, a new name pattern and "Include subfolders". (K-048)
+- Two quick presses on a start button no longer do the work twice. (K-049)
+- The progress screen of a merge names the step that is really running. (K-050)
+- The Library no longer offers to roll back a change that is still being made, and says whether a rollback worked. (K-051)
+- Two quick presses on the back arrow no longer leave an empty window, and a button opens its screen once. (K-052)
+- A split whose video was moved or deleted says so at once. It could stay at "Analyzing" forever. (K-053)
+- Splitting a video of several hours, or several long videos in a row, no longer closes the app while it reads them. (K-054)
+- The app keeps its access to the output folder, however many files were picked. (K-055)
+- A split or merge that fails always says so, also when FFmpeg prints many messages at once. (K-056)
+- A job that stops unexpectedly ends as failed and says why, and the next job starts. (K-057)
+- Videos with very long names can be split, also names in Telugu or Hindi, where a letter takes three times the space. (K-058)
+- When the saved output folder is gone or full, the app says so before a split or merge starts. (K-059)
+- Title cleanup no longer cuts names like "Spider-Man" to "Spider". A cleanup rule that you changed yourself stays as it is. (K-060)
+- Cancelling a byte-exact split no longer leaves an empty folder behind. (K-061)
+- Tapping Cancel twice, or just as a job finishes, no longer cancels the next job or marks the finished one as cancelled. (K-062)
+- Set Default Tracks: the results name every file that was not changed and say why, first of all the ones that need a look. (K-063)
+- Set Default Tracks leaves the forced flag of subtitles alone that you did not choose. (K-064)
+- Set Default Tracks shows the titles of tracks, such as "Commentary". (K-065)
+- Set Default Tracks can change the subtitles of a video without sound, and leaves a file out that it can't read. (K-066)
+- Every number of parts from 2 to 50 can be picked. The slider skipped 7, 12, 19 and eight more. (K-067)
+- The split screen says so when a video is smaller than the size limit and stays in one part, and Enter no longer adds a line to a name. (K-068)
+- A byte-exact split that fails or is cancelled removes only the parts it made itself, and more parts than the format allows can no longer be started. (K-069)
+- Cancelling a job no longer crashes the app when the video engine ends at the same moment. (K-070)
+- On a tablet, a new job always shows on top of the list. (K-071)
+- A split starts even when its screen closes before the job is stored. (K-072)
+- With the phone held sideways, a running job can be cancelled, and the result screens show everything. (K-073)
+- A job that was cut off when the app was closed now says so in plain words.
+
+⚡ IMPROVEMENTS
+- Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.
+- Parts are sorted by number in the merge list, and repeats are left out.
+- A folder scan says what it left out.
+- The built-in cleanup patterns can be reset from the menu.
+- A video opened from another app starts the split flow.
+- Plain words when a file can't be read.
+
+📋 KNOWN ISSUES
+- Set Default Tracks skips files written by FFmpeg, and so files that this app made (K-026).
+
 ## [0.0.16] — 2026-06-29
 
 ⚡ IMPROVEMENTS

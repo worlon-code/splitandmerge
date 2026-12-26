@@ -5,6 +5,9 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.splitandmerge.mkvslice.data.db.AppDatabase
+import com.splitandmerge.mkvslice.data.db.CleanupRuleUpdates
+import com.splitandmerge.mkvslice.domain.cleanup.OLD_RELEASE_GROUP_REGEX
+import com.splitandmerge.mkvslice.domain.cleanup.RELEASE_GROUP_REGEX
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +55,20 @@ class Migration_3_4Test {
         assertEquals("Strip leading URL prefix", patternCursor.getString(2))
         assertEquals(0, patternCursor.getInt(3))
         patternCursor.close()
+
+        // A rule of an earlier version gets the correction, one that the user changed doesn't
+        fun rule() = db.query("SELECT regex FROM cleanup_patterns WHERE id = 'release_group'").use {
+            it.moveToFirst()
+            it.getString(0)
+        }
+        db.execSQL("UPDATE cleanup_patterns SET regex = ? WHERE id = 'release_group'", arrayOf(OLD_RELEASE_GROUP_REGEX))
+        CleanupRuleUpdates.apply(db)
+        assertEquals(RELEASE_GROUP_REGEX, rule())
+        assertEquals("Spider-Man", "Spider-Man".replace(Regex(rule(), RegexOption.IGNORE_CASE), ""))
+        assertEquals("Devara 2024 ESub", "Devara 2024 ESub-GROUP".replace(Regex(rule(), RegexOption.IGNORE_CASE), ""))
+        db.execSQL("UPDATE cleanup_patterns SET regex = 'mine' WHERE id = 'release_group'")
+        CleanupRuleUpdates.apply(db)
+        assertEquals("mine", rule())
 
         val jobsCursor = db.query("SELECT id, outputBaseName FROM jobs")
         jobsCursor.moveToFirst()

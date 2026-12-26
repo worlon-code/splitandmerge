@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -161,7 +162,7 @@ fun FileDetailsScreen(
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text("Container: ${file.container}", fontWeight = FontWeight.SemiBold)
-                                Text("Size: ${formatSize(file.sizeBytes)}")
+                                Text("Size: ${formatFileSize(file.sizeBytes)}")
                                 Text("Duration: ${formatDuration(file.durationSec)}")
                                 Text("Resolution: ${file.resolution}")
                             }
@@ -256,11 +257,6 @@ fun StreamRowItem(stream: MediaStream) {
             }
         }
     }
-}
-
-private fun formatSize(bytes: Long): String {
-    val gb = bytes.toDouble() / (1024 * 1024 * 1024)
-    return String.format("%.2f GB", gb)
 }
 
 private fun formatDuration(seconds: Double): String {

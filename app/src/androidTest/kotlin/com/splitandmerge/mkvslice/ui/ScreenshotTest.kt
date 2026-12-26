@@ -157,6 +157,7 @@ class ScreenshotTest {
         savedStateHandle = mockSavedStateHandle,
         jobDao = mockJobDao,
         jobProgressTracker = mockJobProgressTracker,
+        partModeDetector = mockPartModeDetector,
         context = mockContext
     )
     private val mockMergeOrderViewModel = MergeOrderViewModel(
@@ -164,7 +165,9 @@ class ScreenshotTest {
         ffprobeEngine = mockFfprobeEngine,
         mergeValidator = mockMergeValidator,
         partModeDetector = mockPartModeDetector,
-        preFlightEvaluator = mockPreFlightEvaluator
+        preFlightEvaluator = mockPreFlightEvaluator,
+        savedStateHandle = SavedStateHandle(),
+        jobDao = mockJobDao
     )
     private val mockMergeConfigViewModel = MergeConfigViewModel(
         jobDao = mockJobDao,
@@ -203,6 +206,7 @@ class ScreenshotTest {
         val vm = mockk<RenameVideosViewModel>(relaxed = true)
         every { vm.uiState } returns MutableStateFlow(uiState)
         every { vm.filesList } returns MutableStateFlow(filesList)
+        every { vm.scanNotice } returns MutableStateFlow(null)
         every { vm.perRowAutoSuffix } returns MutableStateFlow(perRowAutoSuffix)
         every { vm.cleanupPatterns } returns flowOf(cleanupPatterns)
         every { vm.selectedPatternIds } returns MutableStateFlow(selectedPatternIds)

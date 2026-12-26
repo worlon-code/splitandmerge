@@ -12,7 +12,9 @@ data class ParsedMkv(
     val segmentSizeVintWidth: Int,
     val segmentSize: Long,
     val multiSegment: Boolean = false,
-    val tracksSizeVintWidth: Int = 2
+    val tracksSizeVintWidth: Int = 2,
+    /** Where the four bytes of the checksum of Tracks are, if it has one. */
+    val tracksChecksumOffset: Long? = null
 )
 
 data class ParsedSeekHead(

@@ -20,7 +20,7 @@ jobs:
         run: |
           echo "$KS" | base64 -d > keystore.jks
           echo "$PROPS" | base64 -d > keystore.properties
-      - run: bash gradlew assembleRelease
+      - run: bash gradlew assembleRelease -PrequireReleaseKey
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

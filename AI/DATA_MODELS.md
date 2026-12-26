@@ -81,14 +81,8 @@ data class TraceStep(
 
 ```kotlin
 data class CutPlan(
-    val mode: SplitMode,                // EXACT_PARTS | SIZE_CAP_ONLY | BOTH
-    val requestedParts: Int?,           // null when SIZE_CAP_ONLY
-    val targetCapBytes: Long,           // 9 GB (target)
-    val ceilingCapBytes: Long,          // 9.5 GB (never exceed)
     val cuts: List<Double>,             // seconds, ascending; size = parts - 1
-    val expectedPartCount: Int,
-    val expectedPartSizes: List<Long>,
-    val expectedTotalDuration: Double,
+    val partBytes: List<Long>,          // about how many bytes each part gets
 )
 
 enum class SplitMode { EXACT_PARTS, SIZE_CAP_ONLY, BOTH }
@@ -191,10 +185,12 @@ data class JobEntity(
     val mode: SplitMode? = null,        // null for MERGE
     val requestedParts: Int? = null,
     val targetCapBytes: Long? = null,
-    val ceilingCapBytes: Long? = null,
+    val ceilingCapBytes: Long? = null,  // no longer used; kept so that the table stays the same
     val manifestPath: String? = null,
     // v0.0.12 — byte-exact Transport split
     val splitFormat: String? = null,    // "BYTE" | null (null → structural FFmpeg)
+    // v7
+    val outputUri: String? = null,      // MERGE: the finished file, for Play and Share
 )
 
 enum class JobType { SPLIT, MERGE }
@@ -215,6 +211,7 @@ data class PartEntity(
     val jobId: String,
     val index: Int,                     // 1-based for display
     val name: String,
+    val sourceUri: String? = null,      // MERGE: the part to read. SPLIT: the part that was written
     val startSec: Double,
     val endSec: Double,
     val sizeBytes: Long? = null,        // null until written
@@ -256,7 +253,6 @@ Stored under `com.splitandmerge.mkvslice.preferences_pb`:
 | `theme` | string | `system` | `light` / `dark` / `amoled` / `system` |
 | `dynamic_color` | bool | `true` | Android 12+ only |
 | `default_size_cap_bytes` | long | `9_663_676_416` | 9 GB |
-| `default_ceiling_bytes` | long | `10_200_547_328` | 9.5 GB |
 | `default_output_dir_uri` | string | `""` | tree URI |
 | `match_input_container` | bool | `true` | auto-promote MKV when subs need it |
 | `show_cleanup_preview` | bool | `true` | D1 dialog enabled |
@@ -278,6 +274,11 @@ Stored under `com.splitandmerge.mkvslice.preferences_pb`:
 | v2 → v3 | MergeOrder/MergeConfig columns | Migration_2_3 |
 | v3 → v4 | `cleanup_patterns` table | Migration_3_4 |
 | v4 → v5 | `jobs.splitFormat TEXT`, `parts.payloadOffset INTEGER`, `parts.partSha256 TEXT` | Migration_4_5 |
+| v5 → v6 | Tables for Set Default Tracks | Migration_5_6 |
+| v6 → v7 | `jobs.outputUri TEXT` | Migration_6_7 |
+
+A job and its parts or files are saved in one transaction (`JobDao`), so the service can't pick up a
+job that is only half saved. Retry puts the same row back in the queue (`JobDao.requeueJob`).
 
 ## 3. JSON shapes
 
@@ -343,7 +344,6 @@ interface JobDao {
 
 - `JobEntity.outputContainer` must start with `.` (`.mkv`, `.mp4`).
 - `PartEntity.startSec < endSec` always.
-- `targetCapBytes ≤ ceilingCapBytes` enforced on insert.
 - `requestedParts ≥ 2` when `mode == EXACT_PARTS` or `BOTH`.
 - `CleanupPatternEntity.orderIndex` is contiguous within `isBuiltIn=true`
   set; user-added rules append after the highest built-in index.

@@ -5,11 +5,15 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.domain.model.JobStatus
+import com.splitandmerge.mkvslice.domain.tracks.AttachedFile
+import com.splitandmerge.mkvslice.domain.tracks.SubtitleTracks
+import com.splitandmerge.mkvslice.domain.tracks.extractAttachedFiles
 import com.splitandmerge.mkvslice.engine.EngineEvent
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.platform.io.FileSystem
+import com.splitandmerge.mkvslice.util.log.jobErrorMessage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -53,6 +57,9 @@ private const val CANCEL_CHECK_BYTES = 8L * 1024 * 1024
 private const val EMIT_INTERVAL_MS = 1_000L
 private const val EMIT_INTERVAL_BYTES = 256L * 1024 * 1024
 
+/** Names that this app gives to the parts of a video, also when a second copy got a number. */
+private val SPLIT_PART_NAME = Regex(""".*\.part\d{3,}( \(\d+\))?\.mkv""", RegexOption.IGNORE_CASE)
+
 /** Exponential moving average factor for speed. */
 private const val EMA_ALPHA = 0.2
 
@@ -86,6 +93,9 @@ class Merger @Inject constructor(
         val tempOutputFile = File(fileSystem.cacheDir(), "merge_tmp${job.outputContainer}")
         var newFileRef: DocumentFile? = null
         var newFileWasCreated = false
+        var createdFolder: DocumentFile? = null
+        var attachedFiles = emptyList<AttachedFile>()
+        val metadataFile = File(fileSystem.cacheDir(), "merge_tmp_metadata.txt")
 
         // Speed tracking state — shared across all phases.
         var lastEmitMs = System.currentTimeMillis()
@@ -132,12 +142,12 @@ class Merger @Inject constructor(
 
             val resolvedInputPaths = partUris.map { MergePathResolver.resolveUriToPath(context, it) }
             val allInputsResolved = resolvedInputPaths.all { it != null }
-            val allInputsReadable = allInputsResolved && resolvedInputPaths.all { p ->
+            val allInputsReadable = allInputsResolved && resolvedInputPaths.withIndex().all { (i, p) ->
                 if (p == null) return@all false
                 val f = File(p)
                 if (!fileSystem.canRead(f)) {
                     Timber.tag(TAG).w(
-                        "Fast-path input not readable: $p — falling back to staging"
+                        "Fast-path input $i not readable — falling back to staging"
                     )
                     return@all false
                 }
@@ -146,7 +156,7 @@ class Merger @Inject constructor(
                     true
                 } catch (e: Exception) {
                     Timber.tag(TAG).w(
-                        e, "Fast-path input read probe failed: $p — falling back to staging"
+                        e, "Fast-path input $i read probe failed — falling back to staging"
                     )
                     false
                 }
@@ -171,10 +181,11 @@ class Merger @Inject constructor(
 
             val outDir = baseOutDir.createDirectory(job.outputBaseName)
                 ?: throw IllegalStateException("Cannot create output sub-directory")
+            createdFolder = outDir
 
             val actualOutDirName = outDir.name ?: job.outputBaseName
             if (actualOutDirName != job.outputBaseName) {
-                Timber.tag(TAG).i("SAF rename detected: requested '${job.outputBaseName}', got '$actualOutDirName'")
+                Timber.tag(TAG).i("The folder name was taken, so the new folder has another one")
             }
             val outFileName = "${actualOutDirName}${job.outputContainer}"
 
@@ -194,7 +205,7 @@ class Merger @Inject constructor(
                 val parent = File(candidate).parentFile
                 if (parent == null || !fileSystem.exists(parent)) {
                     Timber.tag(TAG).w(
-                        "Fast-path candidate dir missing on disk: $candidate — falling back to staging"
+                        "Fast-path output folder missing on disk — falling back to staging"
                     )
                     null
                 } else {
@@ -203,7 +214,7 @@ class Merger @Inject constructor(
                     try {
                         if (!fileSystem.createNewFile(probe)) {
                             Timber.tag(TAG).w(
-                                "Fast-path output write probe could not create file in $parentNotNull — falling back to staging"
+                                "Fast-path output write probe could not create a file — falling back to staging"
                             )
                             null
                         } else {
@@ -212,7 +223,7 @@ class Merger @Inject constructor(
                         }
                     } catch (e: Exception) {
                         Timber.tag(TAG).w(
-                            e, "Fast-path output write probe failed in $parentNotNull — falling back to staging"
+                            e, "Fast-path output write probe failed — falling back to staging"
                         )
                         try { fileSystem.delete(probe) } catch (_: Exception) {}
                         null
@@ -267,7 +278,7 @@ class Merger @Inject constructor(
 
                     val docFile = DocumentFile.fromSingleUri(context, Uri.parse(partUri))
                     val partSize = docFile?.length() ?: 0L
-                    Timber.tag(TAG).i("staging part $index uri=$partUri size=$partSize")
+                    Timber.tag(TAG).i("staging part $index size=$partSize")
 
                     val stagedFile = File(fileSystem.cacheDir(), "staged_part_${index}.mkv")
                     if (fileSystem.exists(stagedFile)) fileSystem.delete(stagedFile)
@@ -324,7 +335,7 @@ class Merger @Inject constructor(
                     )
 
                     Timber.tag(TAG).i(
-                        "staged part $index -> ${stagedFile.absolutePath} " +
+                        "staged part $index " +
                         "size=${fileSystem.length(stagedFile)} diskFreeAfter=${fileSystem.cacheDir().usableSpace}"
                     )
                 }
@@ -334,40 +345,42 @@ class Merger @Inject constructor(
             // ── Validate compatibility ────────────────────────────────────────
             mergeValidator.validate(localPaths)
 
-            // ── Probe total duration for CONCAT phase ─────────────────────────
-            val partDurations = localPaths.map { path ->
-                try { ffprobeEngine.probe(path).format.durationSeconds }
-                catch (e: Exception) { 0.0 }
-            }
-            val totalDurationSec = partDurations.sum()
+            // ── Work out how the parts fit together ───────────────────────────
+            val plan = MergePlan(
+                parts = localPaths.map { ffprobeEngine.probe(it) },
+                namedLikeOurs = partUris.all { partUri ->
+                    val name = DocumentFile.fromSingleUri(context, Uri.parse(partUri))?.name.orEmpty()
+                    SPLIT_PART_NAME.matches(name)
+                }
+            )
+            SubtitleTracks.requireSupported(plan.tracks)
+            val totalDurationSec = plan.totalSeconds
             val totalDurationMs = (totalDurationSec * 1000).toLong()
 
             var cumulativeTime = 0.0
-            val partEndTimesSeconds = partDurations.map { dur ->
-                cumulativeTime += dur
+            val partEndTimesSeconds = plan.lengths.map { length ->
+                cumulativeTime += length
                 cumulativeTime
             }
 
-            // Write concat list
-            MergeListWriter.writeSafList(concatFile, localPaths)
-
-            Timber.tag(TAG).i("concat.txt contents:\n${concatFile.readText()}")
-
-            val finalConcatDest = if (effectiveCanFastPath) resolvedOutputPath!! else tempOutputFile.absolutePath
-            Timber.tag(TAG).i(
-                "ffmpegOutputPath=$finalConcatDest diskFree=${fileSystem.cacheDir().usableSpace}"
+            MergeListWriter.writeSafList(concatFile, localPaths, plan.offsetsToNext)
+            metadataFile.writeText(plan.metadataFile())
+            attachedFiles = ffmpegEngine.extractAttachedFiles(
+                source = localPaths.first(),
+                streams = plan.firstPart.streams,
+                dir = fileSystem.cacheDir(),
+                fonts = true
             )
 
             // ════════════════════════════════════════════════════════════════
             // PHASE 2 — CONCAT
             // ════════════════════════════════════════════════════════════════
-            val cmd = listOf(
-                "-hide_banner", "-y",
-                "-f", "concat",
-                "-safe", "0",
-                "-i", concatFile.absolutePath,
-                "-c", "copy",
-                finalConcatDest
+            val finalConcatDest = if (effectiveCanFastPath) resolvedOutputPath!! else tempOutputFile.absolutePath
+            val cmd = plan.command(
+                listFile = concatFile.absolutePath,
+                metadataFile = metadataFile.absolutePath,
+                output = finalConcatDest,
+                attached = attachedFiles
             )
 
             // Emit a start-of-concat progress immediately so UI flips.
@@ -434,11 +447,12 @@ class Merger @Inject constructor(
             // PHASE 3 — COPYING_TO_OUTPUT
             // ════════════════════════════════════════════════════════════════
             if (!effectiveCanFastPath) {
+                // From here on only the merged file is needed. Without this the phone would have to
+                // hold the parts, the merged file and its copy at the same time.
+                stagedFiles.forEach { file -> if (fileSystem.exists(file)) fileSystem.delete(file) }
+
                 val tmpSize = fileSystem.length(tempOutputFile)
-                Timber.tag(TAG).i(
-                    "SAF copy-out start: src=${tempOutputFile.absolutePath} " +
-                    "size=$tmpSize destUri=${newFile.uri}"
-                )
+                Timber.tag(TAG).i("SAF copy-out start: size=$tmpSize")
 
                 // Emit phase-3 start immediately.
                 val startCopyPct = getOverallPct(MergePhase.COPYING_TO_OUTPUT, 0)
@@ -448,7 +462,9 @@ class Merger @Inject constructor(
                 bytesSinceLastEmit = 0L
                 emaSpeedBytesPerSec = 0L
 
-                context.contentResolver.openOutputStream(newFile.uri)?.use { outStream ->
+                val target = context.contentResolver.openOutputStream(newFile.uri)
+                    ?: throw IllegalStateException("Could not write the merged file")
+                target.use { outStream ->
                     fileSystem.openInput(tempOutputFile).use { inStream ->
                         val buffer = ByteArray(COPY_BUFFER_SIZE)
                         var bytesRead: Int
@@ -511,6 +527,7 @@ class Merger @Inject constructor(
                 jobDao.updateProgress(jobId, JobStatus.RUNNING, finalCopyPct, null, null, partUris.size, System.currentTimeMillis())
             }
 
+            jobDao.setOutputUri(jobId, newFile.uri.toString())
             jobDao.updateProgress(jobId, JobStatus.DONE, 100, 0.0, 0, partUris.size, System.currentTimeMillis())
 
         } catch (e: Exception) {
@@ -519,6 +536,7 @@ class Merger @Inject constructor(
                 if (newFileWasCreated && newFileRef != null) {
                     newFileRef.delete()
                 }
+                createdFolder?.let { if (it.listFiles().isEmpty()) it.delete() }
             } catch (cleanupEx: Exception) {
                 Timber.tag(TAG).w(cleanupEx, "Failed to delete newFile on error")
             }
@@ -527,10 +545,12 @@ class Merger @Inject constructor(
                 jobDao.updateProgress(
                     jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis()
                 )
-                jobDao.upsert(currentJob!!.copy(status = JobStatus.FAILED, errorMessage = e.message))
+                jobDao.upsert(currentJob!!.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(e, "Merge failed")))
             }
         } finally {
             stagedFiles.forEach { file -> if (fileSystem.exists(file)) fileSystem.delete(file) }
+            attachedFiles.forEach { it.file.delete() }
+            metadataFile.delete()
             if (fileSystem.exists(concatFile)) fileSystem.delete(concatFile)
             if (fileSystem.exists(tempOutputFile)) fileSystem.delete(tempOutputFile)
         }

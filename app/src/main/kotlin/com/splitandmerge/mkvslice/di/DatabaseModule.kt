@@ -5,12 +5,14 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.splitandmerge.mkvslice.data.db.AppDatabase
+import com.splitandmerge.mkvslice.data.db.CleanupRuleUpdates
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.CleanupPatternDao
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.data.db.migrations.Migration_3_4
 import com.splitandmerge.mkvslice.data.db.migrations.Migration_4_5
 import com.splitandmerge.mkvslice.data.db.migrations.Migration_5_6
+import com.splitandmerge.mkvslice.data.db.migrations.Migration_6_7
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -30,11 +32,16 @@ object DatabaseModule {
             AppDatabase::class.java,
             "mkvslice_db"
         )
-        .addMigrations(Migration_3_4, Migration_4_5, Migration_5_6)
+        .addMigrations(Migration_3_4, Migration_4_5, Migration_5_6, Migration_6_7)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
                 Migration_3_4.seedDatabasePatterns(db)
+            }
+
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                super.onOpen(db)
+                CleanupRuleUpdates.apply(db)
             }
         })
         .build()

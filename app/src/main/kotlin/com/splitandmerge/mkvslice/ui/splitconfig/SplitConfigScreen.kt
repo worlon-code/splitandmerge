@@ -28,7 +28,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -43,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
+import com.splitandmerge.mkvslice.ui.components.PartsSlider
+import com.splitandmerge.mkvslice.ui.components.SizeField
+import com.splitandmerge.mkvslice.ui.components.rememberFolderName
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,6 +149,7 @@ fun SplitConfigScreen(
                                 value = state.byteSizeCapInput,
                                 onValueChange = { viewModel.updateByteSizeCapInput(it) },
                                 label = { Text("Max size per part") },
+                                singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 isError = sizeCapError != null,
                                 supportingText = sizeCapError?.let { { Text(it) } },
@@ -181,6 +184,7 @@ fun SplitConfigScreen(
                                 viewModel.updatePartsCount(count)
                             },
                             label = { Text("Number of parts") },
+                            singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -215,29 +219,15 @@ fun SplitConfigScreen(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     if (state.mode == SplitMode.EXACT_PARTS || state.mode == SplitMode.BOTH) {
-                        Text(
-                            text = "Number of Parts: ${state.partsCount}",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        Slider(
-                            value = state.partsCount.toFloat(),
-                            onValueChange = { viewModel.updatePartsCount(it.toInt()) },
-                            valueRange = 2f..50f,
-                            steps = 47,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        PartsSlider(state.partsCount, viewModel::updatePartsCount)
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
                     if (state.mode == SplitMode.SIZE_CAP_ONLY || state.mode == SplitMode.BOTH) {
-                        OutlinedTextField(
-                            value = state.sizeCapGb.toString(),
-                            onValueChange = {
-                                it.toFloatOrNull()?.let { cap -> viewModel.updateSizeCap(cap) }
-                            },
-                            label = { Text("Size Cap per Part (GB)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        SizeField(
+                            sizeGb = state.sizeCapGb,
+                            onSizeChange = { viewModel.updateSizeCap(it ?: 0f) },
+                            label = "Size Cap per Part (GB)",
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(modifier = Modifier.height(16.dp))
@@ -248,6 +238,7 @@ fun SplitConfigScreen(
                     value = state.baseName,
                     onValueChange = { viewModel.updateBaseName(it) },
                     label = { Text("Output Base Name") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -266,7 +257,7 @@ fun SplitConfigScreen(
                         Icon(Icons.Default.Folder, contentDescription = "Folder")
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = state.outputFolder.ifEmpty { "Select Output Folder" },
+                            text = rememberFolderName(state.outputFolder).ifEmpty { "Select Output Folder" },
                             fontSize = 14.sp,
                             color = if (state.outputFolder.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
@@ -292,11 +283,9 @@ fun SplitConfigScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (viewModel.isConfigValid() && state.predictedPartCount > 0) {
-                                "This will split the video into ${state.predictedPartCount} parts, with each part averaging approximately ${String.format("%.2f", state.predictedPartSizeGb)} GB."
-                            } else {
-                                "Invalid or incomplete split configuration."
-                            },
+                            text = splitSummary(
+                                state.predictedPartCount, state.predictedPartSizeGb, viewModel.isConfigValid()
+                            ),
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontSize = 14.sp
                         )
@@ -305,7 +294,7 @@ fun SplitConfigScreen(
             }
 
             Button(
-                onClick = onConfirm,
+                onClick = { if (viewModel.isFolderReady()) onConfirm() },
                 enabled = viewModel.isConfigValid(),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

@@ -19,7 +19,7 @@ $tagName = "v$versionName"
 Write-Host "Detected Version: $versionName ($versionCode)"
 
 # 2. Extract changelog from AI/CHANGELOG.md for the current version
-$changelogContent = Get-Content -Path "AI\CHANGELOG.md" -Raw
+$changelogContent = Get-Content -Path "AI\CHANGELOG.md" -Raw -Encoding UTF8 # Windows PowerShell reads it as ANSI otherwise
 $changelogPattern = "(?sm)## \[$versionName\][^\n]*\n(.*?)(\n## \[[0-9]|\Z)"
 $changelogMatch = [regex]::Match($changelogContent, $changelogPattern)
 
@@ -36,6 +36,10 @@ Set-Content -Path $releaseNotesFile -Value $releaseNotes -Encoding UTF8
 $changelogArray = $releaseNotes -split "`r?`n" | Where-Object { $_.Trim() -ne "" } | ForEach-Object { $_.Trim() }
 
 # 3. Check APK and compute SHA-256
+if (-not (Test-Path "keystore.properties")) {
+    Write-Error "keystore.properties not found, so the APK is signed with the debug key and must not be released. See AGENTS.md, section 3E."
+    exit 1
+}
 $apkPath = "app\build\outputs\apk\release\app-release.apk"
 if (-not (Test-Path $apkPath)) {
     Write-Error "Release APK not found at $apkPath. Run '.\gradlew assembleRelease' first."

@@ -35,7 +35,7 @@ class FlagVerifier {
         val subTracks = parsed.tracks.filter { it.trackType == 17 }
 
         val chosenAudio = audioTracks.find { it.trackNumber == spec.defaultAudioTrackNumber }
-        if (chosenAudio == null || chosenAudio.flagDefault != 1) {
+        if (audioTracks.isNotEmpty() && chosenAudio?.flagDefault != 1) {
             return false
         }
         for (track in audioTracks) {
@@ -61,6 +61,8 @@ class FlagVerifier {
                 }
             }
         }
+
+        if (!TracksChecksum.isRight(fd, parsed)) return false
 
         // 2. Structural verification
         // Check file length unchanged
@@ -99,8 +101,10 @@ class FlagVerifier {
         } else {
             var inDiff = false
             var diffStart = 0L
+            // The checksum changes with the flags, and has been checked above
+            val checksum = originalMkv.tracksChecksumOffset?.let { (it - spanOffset) until (it - spanOffset + TracksChecksum.VALUE_SIZE) }
             for (i in originalBytes.indices) {
-                val diff = originalBytes[i] != currentBytes[i]
+                val diff = originalBytes[i] != currentBytes[i] && (checksum == null || i.toLong() !in checksum)
                 if (diff) {
                     if (!inDiff) {
                         inDiff = true

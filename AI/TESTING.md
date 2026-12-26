@@ -45,7 +45,7 @@ The 80 % rule mirrors the org-wide rule in your default instructions.
 | Requirement (from `analysis/01`) | Test that covers it |
 |---|---|
 | H1 — Split into N parts | `CutPlannerTest#exactPartsProducesNMinusOneCuts` |
-| H2 — 9 GB cap (≤ 9.5 GB ceiling) | `CutPlannerTest#sizeCapNeverExceedsCeiling` + `EngineSmokeTest#capRespectedOnFixture` |
+| H2 — 9 GB cap (≤ 9.5 GB ceiling) | `CutPlannerTest#sizeCap_countsTheRealBytesOfBusyScenes` + `EngineSmokeTest#capRespectedOnFixture` |
 | H3 — Combined modes — cap wins | `CutPlannerTest#bothModeCapWinsWhenLarger` |
 | H4 — Lossless (`-c copy`) | `EngineSmokeTest#elementaryStreamMd5MatchesAfterRoundTrip` |
 | H5 — All subtitle tracks preserved | `EngineSmokeTest#allSubStreamsPresentInPart1` |
@@ -145,6 +145,20 @@ Coverage <80 % on a changed file blocks merge. (CI rule TBD; manual for now.)
   on x86_64 Android emulators below API 33).
 - DRM / encrypted content is **out of scope** in v1; no tests required.
 - Real 4K HEVC files are too large for CI; the engine smoke uses a 720p fixture.
+- The app ships arm64 libraries only, so the emulator jobs build with `-PtestAbi=x86_64` (K-009). The
+  release build is not touched by that.
+
+### Running the checks on GitHub
+
+`android-test.yml` runs on every pull request, and by hand from **Actions → Run workflow** with a
+choice in "only":
+
+| Choice | What runs |
+|---|---|
+| `unit` | JVM unit tests, and a build of the device tests |
+| `instrumented` | Device tests on an Android 11 emulator, with a real split and merge round trip |
+| `walkthrough` | `scripts/ci/app_walkthrough.py` taps through every screen on Android 14, on `main` and on the branch, and saves screenshots |
+| `all` | All of them |
 
 ## 11. Where to read more
 

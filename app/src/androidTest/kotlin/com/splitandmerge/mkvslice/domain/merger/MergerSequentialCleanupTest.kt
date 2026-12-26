@@ -1,12 +1,10 @@
 package com.splitandmerge.mkvslice.domain.merger
 
-import android.content.ContentResolver
-import android.content.Context
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.splitandmerge.mkvslice.data.db.AppDatabase
+import com.antonkarpenko.ffmpegkit.FFmpegKit
+import com.antonkarpenko.ffmpegkit.ReturnCode
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.data.db.entity.PartEntity
@@ -18,23 +16,20 @@ import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 import javax.inject.Inject
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.platform.io.FileSystem
-import com.splitandmerge.mkvslice.domain.merger.PartModeDetector
-import com.splitandmerge.mkvslice.domain.merger.TransportMerger
 
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -43,7 +38,6 @@ class MergerSequentialCleanupTest {
     @get:Rule
     val hiltRule = HiltAndroidRule(this)
 
-    @Inject lateinit var db: AppDatabase
     @Inject lateinit var jobDao: JobDao
     @Inject lateinit var ffmpegEngine: FfmpegEngine
     @Inject lateinit var ffprobeEngine: FfprobeEngine
@@ -61,173 +55,77 @@ class MergerSequentialCleanupTest {
     fun setUp() {
         hiltRule.inject()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        workingDir = File(context.cacheDir, "cleanup-test").apply { mkdirs() }
+        workingDir = File(context.cacheDir, "cleanup-test").apply { deleteRecursively(); mkdirs() }
+        val source = File(workingDir, "source.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("fixture_source_hevc.mp4").use { input ->
+            source.outputStream().use { input.copyTo(it) }
+        }
         part1 = File(workingDir, "part1.mkv")
         part2 = File(workingDir, "part2.mkv")
-
-        val testContext = InstrumentationRegistry.getInstrumentation().context
-        val sourceMp4 = File(workingDir, "fixture_source_hevc.mp4")
-        if (!sourceMp4.exists()) {
-            testContext.assets.open("fixture_source_hevc.mp4").use { input ->
-                sourceMp4.outputStream().use { output -> input.copyTo(output) }
-            }
-        }
-        
-        // Loop the source video to create 10-second parts so safety boundary (10s + 5s = 15s) is crossed during a 20s concat run
-        if (!part1.exists()) {
-            com.antonkarpenko.ffmpegkit.FFmpegKit.execute("-y -stream_loop 10 -i \"${sourceMp4.absolutePath}\" -t 10 -c copy \"${part1.absolutePath}\"")
-        }
-        if (!part2.exists()) {
-            com.antonkarpenko.ffmpegkit.FFmpegKit.execute("-y -stream_loop 10 -i \"${sourceMp4.absolutePath}\" -t 10 -c copy \"${part2.absolutePath}\"")
+        listOf(part1, part2).forEach { part ->
+            val session = FFmpegKit.executeWithArguments(arrayOf("-y", "-i", source.path, "-c", "copy", part.path))
+            assertTrue("making a part failed", ReturnCode.isSuccess(session.returnCode))
         }
     }
 
+    @After
+    fun tearDown() {
+        workingDir.deleteRecursively()
+    }
+
     @Test
-    fun testStagedPartsAreDeletedSequentiallyDuringConcat() = runTest {
-        org.junit.Assume.assumeTrue("skipped: progress polling has race conditions due to fast execution on real device", false)
-        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
-        val mergeJobId = UUID.randomUUID().toString()
-        val outputDir = File(workingDir, "cleanup-out")
-        outputDir.mkdirs()
+    fun copiedPartsAreGoneBeforeTheMergedFileIsCopied() = runTest(timeout = kotlin.time.Duration.parse("10m")) {
+        settingsRepository.setImproveReliability(true)
+        val staged = mutableListOf<File>()
+        var leftAtCopyOut: List<String>? = null
+        val recording = object : FileSystem by fileSystem {
+            override fun openOutput(file: File) = fileSystem.openOutput(file).also { staged += file }
 
-        val uri1 = "content://com.splitandmerge.mkvslice.test.provider/part1"
-        val uri2 = "content://com.splitandmerge.mkvslice.test.provider/part2"
-
-        val mockProvider = object : android.content.ContentProvider() {
-            override fun onCreate() = true
-            override fun query(
-                uri: Uri,
-                projection: Array<out String>?,
-                selection: String?,
-                selectionArgs: Array<out String>?,
-                sortOrder: String?
-            ): android.database.Cursor {
-                val proj = projection ?: arrayOf(
-                    android.provider.OpenableColumns.DISPLAY_NAME,
-                    android.provider.OpenableColumns.SIZE
-                )
-                val cursor = android.database.MatrixCursor(proj)
-                val row = cursor.newRow()
-                for (col in proj) {
-                    when (col) {
-                        android.provider.OpenableColumns.DISPLAY_NAME -> {
-                            row.add(if (uri.toString() == uri1) "part1.mkv" else "part2.mkv")
-                        }
-                        android.provider.OpenableColumns.SIZE -> {
-                            row.add(if (uri.toString() == uri1) part1.length() else part2.length())
-                        }
-                        else -> row.add(null)
-                    }
-                }
-                return cursor
-            }
-            override fun getType(uri: Uri) = "video/x-matroska"
-            override fun insert(uri: Uri, values: android.content.ContentValues?) = null
-            override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
-            override fun update(uri: Uri, values: android.content.ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
-            
-            override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
-                return when (uri.toString()) {
-                    uri1 -> ParcelFileDescriptor.open(part1, ParcelFileDescriptor.MODE_READ_ONLY)
-                    uri2 -> ParcelFileDescriptor.open(part2, ParcelFileDescriptor.MODE_READ_ONLY)
-                    else -> null
-                }
+            override fun openInput(file: File): InputStream {
+                if (file.name == "merge_tmp.mkv") leftAtCopyOut = staged.filter { it.exists() }.map { it.name }
+                return fileSystem.openInput(file)
             }
         }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val merger = Merger(
+            context, jobDao, ffmpegEngine, ffprobeEngine, mergeValidator, settingsRepository, recording,
+            partModeDetector, transportMerger
+        )
 
-        val info = android.content.pm.ProviderInfo().apply {
-            authority = "com.splitandmerge.mkvslice.test.provider"
-        }
-        mockProvider.attachInfo(targetContext, info)
-
-        val mockResolver = android.test.mock.MockContentResolver()
-        mockResolver.addProvider("com.splitandmerge.mkvslice.test.provider", mockProvider)
-
-        val mockContext = object : android.content.ContextWrapper(targetContext) {
-            override fun getContentResolver(): ContentResolver {
-                return mockResolver
-            }
-        }
-
-        jobDao.upsert(
+        val jobId = UUID.randomUUID().toString()
+        jobDao.insertJobWithFiles(
             JobEntity(
-                id = mergeJobId,
+                id = jobId,
                 type = JobType.MERGE,
                 createdAt = System.currentTimeMillis(),
                 updatedAt = System.currentTimeMillis(),
                 status = JobStatus.QUEUED,
                 progressPct = 0,
-                sourceUri = "content://mock",
-                outputDirUri = Uri.fromFile(outputDir).toString(),
+                sourceUri = "",
+                outputDirUri = Uri.fromFile(workingDir).toString(),
                 outputBaseName = "cleanup_merged",
                 outputContainer = ".mkv"
-            )
-        )
-
-        jobDao.upsertPart(
-            PartEntity(
-                id = UUID.randomUUID().toString(),
-                jobId = mergeJobId,
-                index = 1,
-                name = "part1.mkv",
-                sourceUri = uri1,
-                startSec = 0.0,
-                endSec = 10.0,
-                status = PartStatus.PENDING
-            )
-        )
-        jobDao.upsertPart(
-            PartEntity(
-                id = UUID.randomUUID().toString(),
-                jobId = mergeJobId,
-                index = 2,
-                name = "part2.mkv",
-                sourceUri = uri2,
-                startSec = 0.0,
-                endSec = 10.0,
-                status = PartStatus.PENDING
-            )
-        )
-
-        val mergerWithMock = Merger(mockContext, jobDao, ffmpegEngine, ffprobeEngine, mergeValidator, settingsRepository, fileSystem, partModeDetector, transportMerger)
-        
-        val staged0 = File(targetContext.cacheDir, "staged_part_0.mkv")
-        val staged1 = File(targetContext.cacheDir, "staged_part_1.mkv")
-        staged0.delete()
-        staged1.delete()
-
-        var staged0DeletedDuringConcat = false
-
-        // Launch a coroutine to observe job progress and verify that staged_part_0.mkv is deleted
-        // once progress goes past the safety boundary (timeSeconds > 15s) but BEFORE the job finishes (status is still RUNNING)
-        val jobJob = launch {
-            jobDao.observeById(mergeJobId).collect { job ->
-                if (job != null && job.status == JobStatus.RUNNING) {
-                    // Check if staged0 exists
-                    // Staging local file: staged_part_0.mkv
-                    if (!staged0.exists() && staged0.length() == 0L) {
-                        // It got deleted! Let's check if the current percentage corresponds to concat or copy-out
-                        // 3 steps total, so concat starts at 33% and ends at 66%. If it is deleted before 100%, it works!
-                        if (job.progressPct in 33..99) {
-                            staged0DeletedDuringConcat = true
-                        }
-                    }
-                }
+            ),
+            listOf(part1, part2).mapIndexed { i, part ->
+                PartEntity(
+                    id = UUID.randomUUID().toString(),
+                    jobId = jobId,
+                    index = i + 1,
+                    name = part.name,
+                    sourceUri = Uri.fromFile(part).toString(),
+                    startSec = 0.0,
+                    endSec = 0.0,
+                    status = PartStatus.PENDING
+                )
             }
-        }
+        )
 
-        // Run the merge
-        mergerWithMock.runMerge(mergeJobId)
+        merger.runMerge(jobId)
 
-        jobJob.cancel()
-
-        // Verify status is DONE
-        val finalJob = jobDao.getById(mergeJobId)
-        assertEquals(JobStatus.DONE, finalJob?.status)
-
-        // Verify staged0 deleted and staged1 deleted
-        assertFalse("Staged 0 should be cleaned up", staged0.exists())
-        assertFalse("Staged 1 should be cleaned up", staged1.exists())
-        assertTrue("Staged 0 should be deleted DURING concat progress", staged0DeletedDuringConcat)
+        val job = jobDao.getById(jobId)
+        assertEquals("merge failed: ${job?.errorMessage}", JobStatus.DONE, job?.status)
+        assertEquals("both parts are copied first", 2, staged.size)
+        assertEquals("parts still there when the merged file is copied", emptyList<String>(), leftAtCopyOut)
+        assertTrue("the user's own parts must stay", part1.exists() && part2.exists())
     }
 }
