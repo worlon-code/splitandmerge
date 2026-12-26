@@ -17,6 +17,7 @@ import com.splitandmerge.mkvslice.domain.model.ManifestVideo
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.PartName
 import com.splitandmerge.mkvslice.domain.storage.freeFileName
 import com.splitandmerge.mkvslice.domain.tracks.AttachedFile
 import com.splitandmerge.mkvslice.domain.tracks.extractAttachedFiles
@@ -260,7 +261,7 @@ class Splitter @Inject constructor(
         }
 
         // A file that is already there may be the user's own, so write next to it
-        val partName = freeFileName(outDir, String.format("%s.part%03d.mkv", baseName, index))
+        val partName = freeFileName(outDir, PartName.of(baseName, index))
 
         // Find or create PartEntity
         val partId = UUID.randomUUID().toString()
