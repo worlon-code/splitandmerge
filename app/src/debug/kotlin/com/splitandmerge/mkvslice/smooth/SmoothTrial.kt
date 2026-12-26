@@ -18,7 +18,6 @@ import com.antonkarpenko.ffmpegkit.ReturnCode
 import com.splitandmerge.mkvslice.domain.smooth.SeekCheck
 import com.splitandmerge.mkvslice.domain.smooth.SmoothCodec
 import com.splitandmerge.mkvslice.domain.smooth.SmoothCommand
-import com.splitandmerge.mkvslice.domain.smooth.SourceDecoder
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.ProbeResult
 import com.splitandmerge.mkvslice.engine.impl.FfmpegInput
@@ -178,7 +177,7 @@ class SmoothTrial(
         val length = before.format.durationSeconds
         val output = File(dir, "result.mkv").apply { delete() }
         val video = before.streams.first { it.codecType == "video" && !it.isCover }
-        val decoder = SourceDecoder("${video.codecName}_mediacodec").takeIf { way.phoneDecoder }
+        val decoder = "${video.codecName}_mediacodec".takeIf { way.phoneDecoder }
         val videoBits = (bits * way.size).toLong()
         val picture = File(dir, "picture.ts").apply { delete() }
         // An encoder that is this slow is of no use, or it has stopped answering

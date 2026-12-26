@@ -14,7 +14,7 @@ class SmoothCommandTest {
     private val cover = StreamInfo(3, "video", "mjpeg", disposition = mapOf("attached_pic" to 1))
 
     private fun encode(
-        streams: List<StreamInfo> = listOf(video, audio), decoder: SourceDecoder? = null
+        streams: List<StreamInfo> = listOf(video, audio), decoder: String? = null
     ) = SmoothCommand.encodePicture("in.mp4", "p.ts", streams, SmoothCodec.HEVC, 4_000_000, decoder)
 
     private fun List<String>.after(name: String) = this[indexOf(name) + 1]
@@ -55,16 +55,10 @@ class SmoothCommandTest {
 
     @Test
     fun aNamedDecoderBelongsToThePictureOfTheSource() {
-        val command = encode(listOf(audio.copy(index = 0), video.copy(index = 1)), Av1Decoder.DAV1D)
+        val command = encode(listOf(audio.copy(index = 0), video.copy(index = 1)), "libdav1d")
         assertEquals("libdav1d", command.after("-c:1"))
         assertTrue(command.indexOf("-c:1") < command.indexOf("-i"))
-        assertFalse(command.any { it.startsWith("-ndk_codec") })
         assertFalse(encode().any { it.startsWith("-c:") && it != "-c:v" })
-        // FFmpeg finds Android's own decoders only through Android's native interface
-        val android = encode(listOf(video.copy(index = 0)), Av1Decoder.ANDROID)
-        assertEquals("av1_mediacodec", android.after("-c:0"))
-        assertEquals("1", android.after("-ndk_codec:0"))
-        assertTrue(android.indexOf("-ndk_codec:0") < android.indexOf("-i"))
     }
 
     @Test

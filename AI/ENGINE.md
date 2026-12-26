@@ -22,7 +22,7 @@ community fork** of FFmpegKit. The agent must:
    forks.
 2. Confirm 16 KB page-size support (Android 15 mandate).
 3. Confirm `arm64-v8a` artefact is available.
-4. Confirm LGPL build (no `-gpl` flag, no x264, no libfdk_aac). Checked for `ffmpeg-kit-video:2.1.0` on 26 Dec 2026: its libraries say "LGPL version 3 or later".
+4. Confirm LGPL build (no `-gpl` flag, no x264, no libfdk_aac). Checked for `ffmpeg-kit-video:2.3.0` on 27 Dec 2026: its libraries say "LGPL version 3 or later".
 5. Pin the version in `gradle/libs.versions.toml`.
 6. Smoke-test on emulator + real device with `-version` and a 5-second
    `-c copy` against `app/src/androidTest/assets/fixture.mkv`.
@@ -503,10 +503,10 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
    the reason. A second of the other tracks is copied to an MKV file first, so that a track that MKV can't hold
    stops the job at once and not after hours.
 - **AV1 sources** (`Av1Decoder`): FFmpeg's own `av1` decoder gives no picture without a graphics chip. So a decoder
-  goes before the input, with the track's own number: `av1_mediacodec` for the phone's chip, else for Android's
-  software decoder (with `-ndk_codec:N 1`), else `libdav1d`, which is part of the app's FFmpeg. On a Xiaomi Pad 6,
-  reading 60 s of 1080p took 15 s with Android's decoder and 34 s with `libdav1d`. A decoder that fails while it
-  works is not replaced by another.
+  goes before the input, with the track's own number: `av1_mediacodec` where the phone's chip decodes AV1 at that
+  size, else `libdav1d`, which is part of the app's FFmpeg. A chip decoder that fails while it works is not replaced.
+  It must be `ffmpeg-kit-video` 2.3.0 or later: in 2.1.0, dav1d was more than 3 times slower. On a Xiaomi Pad 6,
+  60 s of 1080p took 15 s to re-encode with `libdav1d` 2.3.0, 23 s with Android's decoder and 40 s with 2.1.0.
 - **Speed** (same tablet, 60 s of 1080p): H.264 sources take 14 s, and the encoder is the limit. Two jobs side by
   side took 18 s together, three took 28 s. Passing pictures from decoder to encoder on the video chip
   (`-hwaccel_output_format mediacodec`) fails in this FFmpeg package.

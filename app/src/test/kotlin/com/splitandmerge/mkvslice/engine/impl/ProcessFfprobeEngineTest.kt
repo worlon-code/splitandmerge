@@ -178,5 +178,9 @@ class ProcessFfprobeEngineTest {
         assertEquals(listOf(true, false), listOf(dolby.isDolbyVision, dolby.isStereo3d))
         assertEquals(true, video("stereo3d: side by side").isStereo3d)
         assertEquals(false, video("stereo3d: 2D").isStereo3d)
+        // As FFmpeg 8.1 words them
+        assertEquals(90, video("Display Matrix: rotation of 90.00 degrees").rotation)
+        assertEquals(true, video("Stereo 3D: side by side, view: packed, primary eye: none").isStereo3d)
+        assertEquals(false, video("Stereo 3D: 2D, view: packed, primary eye: none").isStereo3d)
     }
 }

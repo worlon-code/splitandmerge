@@ -107,12 +107,12 @@ class SplitMergeRoundTripTest {
 
     @Test
     fun a3dVideoIsStillShownIn3d() = runTest(timeout = TIMEOUT) {
-        checkPicture("fixture_3d.mkv", "stereo3d: side by side")
+        checkPicture("fixture_3d.mkv", "Stereo 3D: side by side")
     }
 
     @Test
     fun aVideoOfAPhoneHeldUprightIsStillUpright() = runTest(timeout = TIMEOUT) {
-        checkPicture("fixture_upright.mp4", "displaymatrix: rotation of 90")
+        checkPicture("fixture_upright.mp4", "Display Matrix: rotation of 90")
     }
 
     /** A TS file counts time in another unit than MP4 and MKV, and doesn't start at 0. */

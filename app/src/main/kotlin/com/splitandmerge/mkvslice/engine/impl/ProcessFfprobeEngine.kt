@@ -270,7 +270,7 @@ private fun parseStream(s: JsonObject): StreamInfo {
  * ```
  *   Stream #0:0[0x1](und): Video: h264 ...
  *     Side data:
- *       displaymatrix: rotation of -90.00 degrees
+ *       Display Matrix: rotation of -90.00 degrees
  * ```
  */
 internal fun withPictureNotes(probe: ProbeResult, description: String): ProbeResult {
@@ -290,10 +290,12 @@ internal fun withPictureNotes(probe: ProbeResult, description: String): ProbeRes
         stream.copy(
             rotation = own.firstNotNullOfOrNull { TURNED.find(it) }?.groupValues?.get(1)?.toDoubleOrNull()?.roundToInt() ?: 0,
             isDolbyVision = own.any { it.startsWith("DOVI configuration record") },
-            isStereo3d = stream.isStereo3d || own.any { it.startsWith("stereo3d:") && !it.startsWith("stereo3d: 2D") }
+            isStereo3d = stream.isStereo3d || own.any { THREE_D.containsMatchIn(it) }
         )
     })
 }
 
 private val TRACK_LINE = Regex("""^Stream #\d+:(\d+)""")
-private val TURNED = Regex("""^displaymatrix: rotation of (-?[\d.]+) degrees""")
+// FFmpeg 8.1 writes "Display Matrix" and "Stereo 3D", where 8.0 wrote "displaymatrix" and "stereo3d"
+private val TURNED = Regex("""^display ?matrix: rotation of (-?[\d.]+) degrees""", RegexOption.IGNORE_CASE)
+private val THREE_D = Regex("""^stereo ?3d: (?!2D)""", RegexOption.IGNORE_CASE)
