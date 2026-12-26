@@ -185,4 +185,28 @@ class MergeConfigViewModelTest {
         viewModel.onPickFolderAgain()
         assertNull(viewModel.validationResult.value)
     }
+
+    @Test
+    fun turningThePhone_keepsTheTypedName() = runTest {
+        val viewModel = MergeConfigViewModel(
+            jobDao, context, titleCleaner, settingsRepository, outputFolderValidator
+        )
+        viewModel.initMock("content://part1,content://part2")
+        viewModel.updateBaseName("My film")
+        viewModel.initMock("content://part1,content://part2")
+
+        assertEquals("My film", viewModel.state.value.outputBaseName)
+    }
+
+    @Test
+    fun startPressedTwice_makesOneJob() = runTest {
+        val viewModel = MergeConfigViewModel(
+            jobDao, context, titleCleaner, settingsRepository, outputFolderValidator
+        )
+        viewModel.initMock("content://part1,content://part2")
+        viewModel.submitMergeJob {}
+        viewModel.submitMergeJob {}
+
+        coVerify(exactly = 1) { jobDao.insertJobWithFiles(any(), any(), any()) }
+    }
 }
