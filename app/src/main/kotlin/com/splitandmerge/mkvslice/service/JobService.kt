@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
 import com.splitandmerge.mkvslice.domain.defaulttracks.DefaultTracksEngine
+import com.splitandmerge.mkvslice.domain.defaulttracks.FILE_IS_RIGHT
 import com.splitandmerge.mkvslice.domain.defaulttracks.defaultTracksJobStatus
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
@@ -189,7 +190,7 @@ class JobService : Service() {
                 }
 
                 if (row.status != "PENDING") {
-                    if (row.status == "DONE") outcomes += row.status
+                    if (row.status in FILE_IS_RIGHT) outcomes += row.status
                     return@forEachIndexed
                 }
 
