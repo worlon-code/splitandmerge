@@ -1,15 +1,14 @@
 package com.splitandmerge.mkvslice.domain.splitter
 
 import com.splitandmerge.mkvslice.domain.model.SplitMode
+import com.splitandmerge.mkvslice.engine.Keyframe
 import javax.inject.Inject
 
 data class CutPlan(
-    val cuts: List<Double>,          // Cut points in seconds (N-1 for N parts)
-    val estimatedParts: Int,
-    val mode: SplitMode,
-    val requestedParts: Int?,
-    val targetCapBytes: Long,
-    val ceilingBytes: Long
+    /** Cut points in seconds, one less than there are parts. */
+    val cuts: List<Double>,
+    /** About how many bytes each part gets. */
+    val partBytes: List<Long> = emptyList()
 )
 
 class CutPlanner @Inject constructor() {
@@ -19,40 +18,31 @@ class CutPlanner @Inject constructor() {
      *
      * @param mode         Splitting mode: exact parts, size-cap only, or both.
      * @param requestedParts Required for [SplitMode.EXACT_PARTS] and [SplitMode.BOTH].
-     * @param targetCapBytes Soft cap (default 9 GB). Used as the target; actual limit is [ceilingBytes].
-     * @param ceilingBytes   Hard cap (default 9.5 GB). A part exceeding this triggers re-split.
+     * @param targetCapBytes The size limit of a part. Not used for [SplitMode.EXACT_PARTS].
      * @param durationSeconds Total duration of the input file.
-     * @param totalSizeBytes  Total file size in bytes (for bitrate estimation).
-     * @param keyframes       Sorted ascending list of keyframe timestamps (seconds).
+     * @param totalSizeBytes  Total file size in bytes.
+     * @param keyframes       The places to cut, in order of time.
      */
     fun plan(
         mode: SplitMode,
         requestedParts: Int?,
         targetCapBytes: Long,
-        ceilingBytes: Long,
         durationSeconds: Double,
         totalSizeBytes: Long,
-        keyframes: List<Double>
+        keyframes: List<Keyframe>
     ): CutPlan {
         require(durationSeconds > 0) { "Duration must be positive" }
-        require(keyframes.isNotEmpty()) { "Keyframe list cannot be empty" }
+        require(keyframes.isNotEmpty()) { "No place to split was found in this video" }
         require(targetCapBytes > 0) { "targetCapBytes must be positive" }
-        require(ceilingBytes >= targetCapBytes) { "ceiling must be >= target" }
 
+        val sizes = PartSizes(durationSeconds, totalSizeBytes, keyframes)
         val cuts = when (mode) {
-            SplitMode.EXACT_PARTS -> exactParts(requireNotNull(requestedParts), durationSeconds, keyframes)
-            SplitMode.SIZE_CAP_ONLY -> sizeCap(durationSeconds, totalSizeBytes, targetCapBytes, keyframes)
-            SplitMode.BOTH -> both(requireNotNull(requestedParts), durationSeconds, totalSizeBytes, targetCapBytes, keyframes)
+            SplitMode.EXACT_PARTS ->
+                exactParts(requireNotNull(requestedParts), durationSeconds, keyframes.map { it.time })
+            SplitMode.SIZE_CAP_ONLY -> sizeCap(sizes, targetCapBytes)
+            SplitMode.BOTH -> both(requireNotNull(requestedParts), sizes, targetCapBytes)
         }
-
-        return CutPlan(
-            cuts = cuts,
-            estimatedParts = cuts.size + 1,
-            mode = mode,
-            requestedParts = requestedParts,
-            targetCapBytes = targetCapBytes,
-            ceilingBytes = ceilingBytes
-        )
+        return CutPlan(cuts, sizes.ofParts(cuts))
     }
 
     // ─── Private helpers ─────────────────────────────────────────────────────
@@ -78,25 +68,22 @@ class CutPlanner @Inject constructor() {
     }
 
     /**
-     * Walk through time in steps of ~95% of cap size (estimated by avg bitrate).
-     * Snap each step to the keyframe at-or-before, and measure the next step from that cut, so the
-     * distance lost by snapping is not added to the next part.
+     * Makes each part as long as the limit allows, and measures the next part from that cut. Busy
+     * scenes take more bytes a second than calm ones, so the real places in the file are used.
+     * Parts are no longer than [maxSeconds].
      *
      * Per spec §3.3.2.
      */
-    internal fun sizeCap(
-        duration: Double,
-        totalSize: Long,
-        cap: Long,
-        keyframes: List<Double>
-    ): List<Double> {
-        val avgBytesPerSec = totalSize.toDouble() / duration
-        val capSecondsApprox = (cap * 0.95) / avgBytesPerSec
+    internal fun sizeCap(sizes: PartSizes, cap: Long, maxSeconds: Double = Double.MAX_VALUE): List<Double> {
+        val limit = sizes.limitFor(cap)
         val cuts = mutableListOf<Double>()
-        var previous = keyframes.first()
-        while (previous + capSecondsApprox < duration) {
-            // Keyframes further apart than the cap make a part too big, but the rest is still cut.
-            val cut = nextCut(previous + capSecondsApprox, previous, duration, keyframes) ?: break
+        var previous = sizes.times.first()
+        fun fits(end: Double) =
+            sizes.between(cuts.lastOrNull(), end) <= limit && end - previous <= maxSeconds + ROUNDING
+        while (!fits(sizes.duration)) {
+            val later = sizes.times.filter { it > previous && it < sizes.duration }
+            // Keyframes further apart than the limit make a part too big, but the rest is still cut
+            val cut = later.lastOrNull { fits(it) } ?: later.firstOrNull() ?: break
             cuts += cut
             previous = cut
         }
@@ -111,23 +98,20 @@ class CutPlanner @Inject constructor() {
     }
 
     /**
-     * Attempt exactParts first; if the proportional part size exceeds cap use sizeCap.
+     * Equal parts if every one of them stays under the limit. Otherwise the limit wins, and there
+     * are still at least as many parts as were asked for.
      *
-     * Per spec §3.3.3 — the cap wins.
+     * Per spec §3.3.3.
      */
-    internal fun both(
-        requestedParts: Int,
-        duration: Double,
-        totalSize: Long,
-        cap: Long,
-        keyframes: List<Double>
-    ): List<Double> {
-        val approxPartSize = totalSize / requestedParts
-        return if (approxPartSize <= cap * 0.95) {
-            exactParts(requestedParts, duration, keyframes)
-        } else {
-            sizeCap(duration, totalSize, cap, keyframes)
+    internal fun both(requestedParts: Int, sizes: PartSizes, cap: Long): List<Double> {
+        val limit = sizes.limitFor(cap)
+        if (sizes.total / requestedParts <= limit) {
+            val equal = exactParts(requestedParts, sizes.duration, sizes.times)
+            if (sizes.ofParts(equal).all { it <= limit }) return equal
         }
+        val underCap = sizeCap(sizes, cap)
+        return if (underCap.size + 1 >= requestedParts) underCap
+        else sizeCap(sizes, cap, maxSeconds = sizes.duration / requestedParts)
     }
 
     /**
@@ -145,3 +129,32 @@ class CutPlanner @Inject constructor() {
         }
     }
 }
+
+/** How many bytes there are between two moments of a video. */
+internal class PartSizes(val duration: Double, val total: Long, private val keyframes: List<Keyframe>) {
+
+    val times: List<Double> = keyframes.map { it.time }
+
+    /** False when the file doesn't tell. Every second then counts as equally large. */
+    private val isKnown = keyframes.all { it.position != null } &&
+        keyframes.zipWithNext().all { (a, b) -> a.position!! < b.position!! } &&
+        keyframes.last().position!! <= total
+
+    /** Leaves some room, since a cut is not at the same byte for sound and picture. */
+    fun limitFor(cap: Long): Double = cap * if (isKnown) 0.97 else 0.95
+
+    /** Bytes from [start], or the start of the video, to [end]. */
+    fun between(start: Double?, end: Double): Long = at(end) - (if (start == null) 0L else at(start))
+
+    fun ofParts(cuts: List<Double>): List<Long> =
+        (listOf(null) + cuts).zip(cuts + duration) { start, end -> between(start, end) }
+
+    private fun at(time: Double): Long {
+        if (time >= duration) return total
+        if (!isKnown) return (total * (time / duration)).toLong()
+        val i = times.binarySearch(time)
+        return keyframes[if (i >= 0) i else (-i - 2).coerceAtLeast(0)].position!!
+    }
+}
+
+private const val ROUNDING = 0.001

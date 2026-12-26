@@ -190,7 +190,7 @@ fun MergeOrderScreen(
                     }
                 }
 
-                if (!state.isCompatible) {
+                if (!state.isCompatible && !state.checking) {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                         modifier = Modifier
@@ -327,13 +327,13 @@ fun MergeOrderScreen(
 
             Button(
                 onClick = onContinue,
-                enabled = !state.verifying && state.isCompatible && state.parts.isNotEmpty(),
+                enabled = !state.verifying && !state.checking && state.isCompatible && state.parts.isNotEmpty(),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
             ) {
-                Text("Continue to Merge Config", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(if (state.checking) "Checking the parts…" else "Continue to Merge Config", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

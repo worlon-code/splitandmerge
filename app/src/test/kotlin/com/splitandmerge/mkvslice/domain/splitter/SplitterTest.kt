@@ -27,6 +27,7 @@ import io.mockk.unmockkStatic
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -155,11 +156,19 @@ class SplitterTest {
     }
 
     @Test
-    fun `the largest part is estimated from the longest stretch, with room to spare`() {
-        assertEquals(550L, Splitter.largestPartBytes(1000L, 100.0, listOf(50.0)))
-        assertEquals(880L, Splitter.largestPartBytes(1000L, 100.0, listOf(10.0, 90.0)))
-        assertEquals(1000L, Splitter.largestPartBytes(1000L, 100.0, emptyList()))
-        assertEquals(1000L, Splitter.largestPartBytes(1000L, 0.0, listOf(50.0)))
+    fun `the largest part gets some room to spare, but is never larger than the video`() {
+        assertEquals(550L, Splitter.largestPartBytes(1000L, listOf(500L, 500L)))
+        assertEquals(880L, Splitter.largestPartBytes(1000L, listOf(100L, 800L, 100L)))
+        assertEquals(1000L, Splitter.largestPartBytes(1000L, listOf(1000L)))
+        assertEquals(1000L, Splitter.largestPartBytes(1000L, emptyList()))
+    }
+
+    @Test
+    fun `the speed of a split is given in MB per second`() {
+        // 100 MB of video in 50 seconds is 2 MB for each second of it
+        assertEquals(20.0, Splitter.megabytesPerSecond(10.0, 100L * 1024 * 1024, 50.0)!!, 0.001)
+        assertNull(Splitter.megabytesPerSecond(0.0, 100L, 50.0))
+        assertNull(Splitter.megabytesPerSecond(10.0, 100L, 0.0))
     }
 
     @Test

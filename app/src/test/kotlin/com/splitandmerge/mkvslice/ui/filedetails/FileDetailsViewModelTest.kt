@@ -133,4 +133,22 @@ class FileDetailsViewModelTest {
         assertNull(state.details)
         assertEquals("Probe failed", state.error)
     }
+
+    @Test
+    fun test_aCoverPictureIsNotTheVideo() = runTest {
+        coEvery { mockEngine.probe("content://test") } returns ProbeResult(
+            format = FormatInfo("test.mkv", 2, "matroska", 120.0, 1024L, 100L),
+            streams = listOf(
+                StreamInfo(index = 0, codecType = "video", codecName = "mjpeg", width = 600, height = 900, disposition = mapOf("attached_pic" to 1)),
+                StreamInfo(index = 1, codecType = "video", codecName = "h264", width = 1920, height = 1080)
+            )
+        )
+
+        val viewModel = FileDetailsViewModel(mockEngine)
+        viewModel.probeFile("content://test", "test.mkv")
+
+        val details = viewModel.uiState.value.details!!
+        assertEquals("1920x1080", details.resolution)
+        assertEquals(listOf("Cover", "Video"), details.streams.map { it.type })
+    }
 }

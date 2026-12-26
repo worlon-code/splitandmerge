@@ -93,6 +93,11 @@ class UpdateRepository @Inject constructor(
                     purgeStaleFiles()
                     savedVerified = null
                 }
+                PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                    // They said no in Android's own dialog. The file is fine, so Install can be pressed again.
+                    unregisterReceiver()
+                    _state.value = if (savedVerified != null) UpdateState.ReadyToInstall else UpdateState.Idle
+                }
                 else -> {
                     _state.value = UpdateState.Error("Installation failed (code $status)")
                     unregisterReceiver()

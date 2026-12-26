@@ -3,6 +3,8 @@ package com.splitandmerge.mkvslice.ui.progress
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import com.splitandmerge.mkvslice.data.db.JobDao
+import com.splitandmerge.mkvslice.domain.model.PartStatus
+import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
@@ -131,5 +133,17 @@ class JobProgressViewModelTest {
         
         val state = viewModel.state.first()
         assertNull(state.phaseHint)
+    }
+
+    private fun part(index: Int, status: PartStatus) = PartEntity(
+        id = "$index", jobId = "job", index = index, name = "$index.mkv", startSec = 0.0, endSec = 1.0, status = status
+    )
+
+    @Test
+    fun `the label names the part that is being made`() {
+        assertEquals(1, currentPart(emptyList(), 3))
+        assertEquals(2, currentPart(listOf(part(1, PartStatus.DONE), part(2, PartStatus.RUNNING)), 3))
+        assertEquals(3, currentPart(listOf(part(1, PartStatus.DONE), part(2, PartStatus.DONE)), 3))
+        assertEquals(3, currentPart((1..3).map { part(it, PartStatus.DONE) }, 3))
     }
 }
