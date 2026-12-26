@@ -115,6 +115,26 @@ class SplitMergeRoundTripTest {
         checkPicture("fixture_upright.mp4", "displaymatrix: rotation of 90")
     }
 
+    /** A split leaves out pictures by their time, which FFmpeg gives as a number and a unit. */
+    @Test
+    fun theTimeOfAPictureIsInSecondsInAnyKindOfFile() = runTest(timeout = TIMEOUT) {
+        val report = listOf("fixture_upright.mp4", "fixture_dolby_vision.mp4", "fixture_3d.mkv").map { name ->
+            val source = asset(name)
+            fun kept(drop: String): Int {
+                val out = File(workingDir, "kept.mkv")
+                ffmpeg("-y", "-i", source.path, "-map", "0:v", "-c", "copy", "-bsf:v", "noise=drop=$drop", "-f", "matroska", out.path)
+                return packetCounts(out).firstOrNull() ?: 0
+            }
+            val units = listOf(1, 24, 48, 90, 600, 1000, 12288, 24000, 90000, 1000000)
+            Triple(
+                name, kept("gte(pts*tb\\,2.99)"),
+                "unit: " + units.map { it to kept("gt(tb*$it\\,0.999)*lt(tb*$it\\,1.001)") }.filter { it.second == 0 }.map { it.first } +
+                    ", numbers: " + units.map { it to kept("gte(pts\\,2.99*$it)") }.filter { it.second == 72 }.map { it.first }
+            )
+        }
+        assertTrue("$report", report.all { it.second == 72 })
+    }
+
     @Test
     fun tracksThatWereLeftOutAreNotInTheParts() = runTest(timeout = TIMEOUT) {
         val source = createRichMkv()
