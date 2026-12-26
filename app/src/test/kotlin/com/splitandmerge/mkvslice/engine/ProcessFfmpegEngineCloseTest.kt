@@ -67,6 +67,23 @@ class ProcessFfmpegEngineCloseTest {
         assertTrue(events.any { it is EngineEvent.Completed && it.exitCode == 0 })
     }
 
+    @Test
+    fun `a run that is over right away is not cancelled afterwards`() = runBlocking {
+        val session = mockk<FFmpegSession>(relaxed = true)
+        every { session.returnCode?.value } returns 0
+        every { session.sessionId } returns 123L
+        every { FFmpegKit.cancel(any<Long>()) } just Runs
+        every { FFmpegKit.executeWithArgumentsAsync(any(), any(), any(), any()) } answers {
+            (it.invocation.args[1] as FFmpegSessionCompleteCallback).apply(session)
+            session
+        }
+
+        val events = engine.execute(listOf("-version")).toList()
+
+        assertTrue(events.any { it is EngineEvent.Completed && it.exitCode == 0 })
+        verify(exactly = 0) { FFmpegKit.cancel(any<Long>()) }
+    }
+
     /**
      * Verifies that cancel("all") calls FFmpegKit.cancel() for every registered session
      * and drains activeSessions completely. Uses reflection to prime the internal map.
