@@ -41,12 +41,10 @@ class SmoothTrial(
         val codec: SmoothCodec,
         val size: Double = 1.0,
         val phoneDecoder: Boolean = false,
-        val profile: String? = null,
-        /** The picture goes into a file of its own first. See [SmoothCommand.encodePicture]. */
-        val twoSteps: Boolean = false
+        val profile: String? = null
     ) {
         val label = codec.name + (profile?.let { " $it" } ?: "") + " x$size" +
-            (if (phoneDecoder) ", phone decoder" else "") + if (twoSteps) ", two steps" else ""
+            if (phoneDecoder) ", phone decoder" else ""
     }
 
     data class Outcome(
@@ -92,20 +90,27 @@ class SmoothTrial(
             writeText("1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:04,000 --> 00:00:05,000\nGoodbye\n")
         }
         val file = File(dir, "sample_$height.mkv")
+        // Not straight into the MKV file, because of what [SmoothCommand.encodePicture] says
+        val picture = File(dir, "sample.ts")
         val start = System.nanoTime()
         ffmpeg(
             "-y",
             "-f", "lavfi", "-i", "testsrc2=size=${width}x$height:rate=$rate:duration=$seconds,noise=alls=10:allf=t",
+            "-c:v", encoder, "-b:v", "${megabits}M", "-g", "${rate * 20}", "-bf", "0",
+            "-pix_fmt", if (encoder == "mpeg4") "yuv420p" else "nv12",
+            "-muxdelay", "0", "-muxpreload", "0", "-f", "mpegts", picture.path
+        ).let { check(ReturnCode.isSuccess(it.returnCode)) { "Making the sample's picture failed: ${reason(it)}" } }
+        ffmpeg(
+            "-y", "-i", picture.path,
             "-f", "lavfi", "-i", "sine=frequency=440:duration=$seconds",
             "-f", "lavfi", "-i", "sine=frequency=880:duration=$seconds",
             "-i", words.path,
             "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s",
-            "-c:v", encoder, "-b:v", "${megabits}M", "-g", "${rate * 20}", "-bf", "0",
-            "-pix_fmt", if (encoder == "mpeg4") "yuv420p" else "nv12",
-            "-c:a", "aac", "-c:s", "subrip",
+            "-c:v", "copy", "-c:a", "aac", "-c:s", "subrip",
             "-metadata:s:a:0", "language=tel", "-metadata:s:a:1", "language=eng",
             file.path
         ).let { check(ReturnCode.isSuccess(it.returnCode)) { "Making the sample failed: ${reason(it)}" } }
+        picture.delete()
         say("Sample ${width}x$height, $rate fps, $seconds s made in ${seconds(start)} s")
         return file
     }
@@ -128,9 +133,7 @@ class SmoothTrial(
                 say("${way.label}: skipped, no encoder")
                 return@map Outcome(way, error = "no encoder")
             }
-            val outcome = encode(source, before, bits, packets, way, surface)
-            if (outcome.error == null || way.twoSteps) outcome
-            else encode(source, before, bits, packets, way.copy(twoSteps = true), surface)
+            encode(source, before, bits, packets, way, surface)
         }
     }
 
@@ -143,23 +146,16 @@ class SmoothTrial(
         val decoder = "${video.codecName}_mediacodec".takeIf { way.phoneDecoder }
         val videoBits = (bits * way.size).toLong()
         val picture = File(dir, "picture.ts").apply { delete() }
-        // An encoder that is not even at a tenth of real time after this has stopped working
-        val limit = 60 + length * 10
+        // An encoder that is this slow is of no use, or it has stopped answering
+        val limit = 60 + length * 4
         val start = System.nanoTime()
-        val session = if (way.twoSteps) {
-            val encoded = ffmpeg(
-                *SmoothCommand.encodePicture(
-                    readable(source), picture.path, before.streams, way.codec, videoBits, decoder, way.profile
-                ).toTypedArray(), limitSeconds = limit
-            )
-            if (!ReturnCode.isSuccess(encoded.returnCode)) encoded
-            else ffmpeg(*SmoothCommand.join(picture.path, readable(source), output.path, before.streams).toTypedArray())
-        } else {
-            ffmpeg(
-                *SmoothCommand.build(
-                    readable(source), output.path, before.streams, way.codec, videoBits, decoder, way.profile
-                ).toTypedArray(), limitSeconds = limit
-            )
+        val encoded = ffmpeg(
+            *SmoothCommand.encodePicture(
+                readable(source), picture.path, before.streams, way.codec, videoBits, decoder, way.profile
+            ).toTypedArray(), limitSeconds = limit
+        )
+        val session = if (!ReturnCode.isSuccess(encoded.returnCode)) encoded else {
+            ffmpeg(*SmoothCommand.join(picture.path, readable(source), output.path, before.streams).toTypedArray())
         }
         picture.delete()
         val taken = seconds(start)

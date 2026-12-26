@@ -82,6 +82,12 @@ needs a real phone, and is the first step below.
    own test videos on the phone (1080p for 60 seconds, then 4K), re-encodes them in several ways and
    shows the speed, size, quality, tracks and jump times. **Try my video** does it with any video. The
    results are also in `Android/data/com.splitandmerge.mkvslice/files/smooth-trial.txt`.
+   *First result, 2026-12-26:* on GitHub's Android 11 emulator, FFmpeg hung when it encoded straight
+   into an MKV file with Android's encoder. In two steps it worked: the picture alone into a transport
+   stream, then together with the copied tracks. A 10-second test video kept every picture, sound and
+   subtitle packet, its longest gap between keyframes went from 10 seconds to 1.03 seconds, and the
+   picture's likeness (SSIM) was 0.96. The trial now always works this way. An emulator's encoder runs
+   on a computer, so its speed says nothing about a phone.
 2. The job, one video. 3. The batch. 4. The checks for unsupported videos. 5. Docs and help text.
 
 ## Tests added/updated

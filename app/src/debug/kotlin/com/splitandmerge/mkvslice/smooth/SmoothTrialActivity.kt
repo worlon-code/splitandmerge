@@ -134,8 +134,7 @@ class SmoothTrialActivity : ComponentActivity() {
             SmoothTrial.Way(SmoothCodec.H264, size = 1.5),
             BEST,
             BEST.copy(phoneDecoder = true),
-            BEST.copy(size = 0.7),
-            BEST.copy(twoSteps = true)
+            BEST.copy(size = 0.7)
         )
     }
 }
