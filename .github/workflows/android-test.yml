@@ -12,6 +12,10 @@ on:
         type: choice
         options: [all, walkthrough, unit, instrumented, release]
         default: all
+      steps:
+        description: Steps of the walkthrough to run, such as "cancel_jobs tablet". Empty runs them all
+        type: string
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.only }}
@@ -203,7 +207,7 @@ jobs:
     name: App walkthrough (${{ matrix.app }}, API ${{ matrix.api-level }})
     if: inputs.only == '' || inputs.only == 'all' || inputs.only == 'walkthrough'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -212,6 +216,14 @@ jobs:
         api-level: [34]
         target: [google_apis]
         arch: [x86_64]
+        steps: ['']
+        include:
+          # Android 15 is the first with a time limit on background work
+          - app: branch
+            api-level: 35
+            target: google_apis
+            arch: x86_64
+            steps: background_time_limit split_structural
 
     steps:
       - uses: actions/checkout@v4
@@ -244,7 +256,10 @@ jobs:
 
       - name: Walk through the app
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STEPS: ${{ matrix.steps || inputs.steps }}
         with:
+          disk-size: 6000M
           api-level: ${{ matrix.api-level }}
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
