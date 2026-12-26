@@ -127,8 +127,6 @@ jobs:
           disable-animations: true
           script: echo "Generated AVD snapshot."
 
-      # The app ships arm64 libraries only, and FFmpeg's crash under the emulator's arm
-      # translation (K-009). -PtestAbi adds the x86_64 ones to this debug build alone.
       - name: Fetch the build plugins
         # The download fails now and then
         run: |
@@ -138,6 +136,8 @@ jobs:
           done
           exit 1
 
+      # The app ships arm64 libraries only, and FFmpeg's crash under the emulator's arm
+      # translation (K-009). -PtestAbi adds the x86_64 ones to this debug build alone.
       - name: Run instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
