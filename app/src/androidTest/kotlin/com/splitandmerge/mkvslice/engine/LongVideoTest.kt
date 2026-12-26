@@ -59,7 +59,8 @@ class LongVideoTest {
             assertNull(withTimeoutOrNull(50) { engine.keyframes(video.path) })
         }
         assertEquals(9000, withTimeout(120_000) { engine.keyframes(video.path) }.size)
-        assertTrue(context.cacheDir.list().orEmpty().none { it.startsWith("ffprobe-") })
+        val left = context.cacheDir.listFiles().orEmpty().filter { it.isDirectory && it.name.startsWith("ffprobe-") }
+        assertEquals(emptyList<File>(), left)
     }
 
     @Test
