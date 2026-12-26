@@ -6,6 +6,7 @@ object Routes {
     const val DEFAULT_TRACKS_FLOW = "default_tracks_flow"
     const val FILE_DETAILS = "file_details?uri={uri}&filename={filename}"
     const val SPLIT_CONFIG = "split_config?uri={uri}&filename={filename}&sizeBytes={sizeBytes}&durationSec={durationSec}"
+    const val SPLIT_MANY = "split_many?uris={uris}"
     const val SPLIT_CONFIRM = "split_confirm"
     const val JOB_PROGRESS = "job_progress/{jobId}"
     const val SPLIT_RESULT = "split_result/{jobId}"
@@ -34,6 +35,11 @@ object Routes {
         return "file_details?uri=${android.net.Uri.encode(uri)}&filename=${android.net.Uri.encode(filename)}"
     }
     
+    /** Split settings for several videos at once. */
+    fun splitMany(uris: List<String>) = "split_many?uris=${android.net.Uri.encode(uris.distinct().joinToString("\n"))}"
+
+    fun urisFrom(argument: String?): List<String> = argument.orEmpty().split("\n").filter { it.isNotBlank() }
+
     fun splitConfig(uri: String, filename: String, sizeBytes: Long, durationSec: Double): String {
         return "split_config?uri=${android.net.Uri.encode(uri)}&filename=${android.net.Uri.encode(filename)}&sizeBytes=$sizeBytes&durationSec=$durationSec"
     }

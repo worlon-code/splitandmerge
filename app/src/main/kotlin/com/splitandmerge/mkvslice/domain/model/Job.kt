@@ -28,5 +28,8 @@ data class Job(
     val maxPartBytes: Long? = null,
     val manifestPath: String? = null,
     val errorDetails: String? = null,
-    val progress: Float = 0f
+    val progress: Float = 0f,
+    val totalParts: Int? = null,
+    /** Parts of an interrupted split that don't have to be made again. */
+    val finishedParts: Int = 0
 )

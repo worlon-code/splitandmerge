@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 fun JobDetailSheet(
     job: Job,
     onRetry: () -> Unit,
+    onResume: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -199,12 +201,51 @@ fun JobDetailSheet(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
+            val canResume = job.status != JobStatus.DONE && job.finishedParts > 0
+            if (canResume) {
+                Text(
+                    text = finishedPartsText(job.finishedParts, job.totalParts),
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        onResume()
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Resume", fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             // Actions Row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (job.status != JobStatus.DONE) {
+                if (canResume) {
+                    OutlinedButton(
+                        onClick = {
+                            onRetry()
+                            onDismiss()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Start over", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                } else if (job.status != JobStatus.DONE) {
                     Button(
                         onClick = {
                             onRetry()
@@ -240,4 +281,10 @@ fun JobDetailSheet(
             }
         }
     }
+}
+
+internal fun finishedPartsText(finished: Int, total: Int?): String = when {
+    total == null || total < finished -> "$finished finished ${if (finished == 1) "part is" else "parts are"} kept."
+    finished == total -> "All $total parts are finished. Only the last step is missing."
+    else -> "$finished of $total parts are finished. Resume makes only the rest."
 }

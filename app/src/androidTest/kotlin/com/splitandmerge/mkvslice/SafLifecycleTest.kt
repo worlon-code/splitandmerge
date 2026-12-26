@@ -192,6 +192,13 @@ class SafLifecycleTest {
             jobs[id]?.let { jobs[id] = it.copy(outputUri = outputUri) }
         }
 
+        override fun observeFinishedParts(): kotlinx.coroutines.flow.Flow<List<com.splitandmerge.mkvslice.data.db.FinishedPartCount>> =
+            kotlinx.coroutines.flow.flowOf(emptyList())
+
+        override suspend fun deleteParts(ids: List<String>) {
+            parts.removeAll { it.id in ids }
+        }
+
         override suspend fun deletePartsForJob(jobId: String) {
             parts.removeAll { it.jobId == jobId }
         }

@@ -155,6 +155,7 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | T-134 | DONE, not released | Split and merge round trip on the emulator (`SplitMergeRoundTripTest`) | agent |
 | T-138 | TRIAL | A separate section that re-encodes one video or a batch for smooth seeking ([#43](https://github.com/worlon-code/splitandmerge/issues/43)). [The plan](plans/2026-12-26-smooth-seeking.md): the trial build is made, and the section itself waits for its results on a real phone. | agent |
 | T-139 | LATER | Support more formats than MKV across the app ([#44](https://github.com/worlon-code/splitandmerge/issues/44)) | |
+| T-140 | DONE, not released | Split several videos with the same settings ([#47](https://github.com/worlon-code/splitandmerge/issues/47), [plan](plans/2026-12-26-split-several.md)) | agent |
 
 ---
 
@@ -163,11 +164,11 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | ID | Status | Title | Target |
 |---|---|---|---|
 | T-100 | TODO | "Import to app cache" for cloud-backed inputs (K-002). | v0.0.2 |
-| T-101 | TODO | Resume cancelled / interrupted jobs (K-001). | v0.0.3 |
+| T-101 | DONE, not released | Resume interrupted splits ([#45](https://github.com/worlon-code/splitandmerge/issues/45), [plan](plans/2026-12-26-resume-split.md)) | next |
 | T-102 | TODO | Per-job "disable cleanup" toggle (K-006). | v0.0.4 |
 | T-103 | TODO | Two-pane treatments for S4 / S7 / S8 / S15 (K-003). | v0.0.5+ |
 | T-104 | TODO | Strip-metadata toggle. | v0.0.6 |
-| T-105 | TODO | Audio / subtitle track filters per job. | v0.0.7 |
+| T-105 | DONE for splits, not released | Choose the audio and subtitle tracks of a split ([#46](https://github.com/worlon-code/splitandmerge/issues/46), [plan](plans/2026-12-26-choose-tracks.md)). Merges keep every track. | next |
 | T-106 | TODO | Hardware-decoder thumbnails on File Details (MediaCodec, **not** for split). | v0.0.8 |
 | T-107 | TODO | Migrate engine to in-house FFmpeg build via Gradle. | v1.1 |
 | T-108 | TODO | Re-encode mode for too-few-keyframes files (K-004). Only as part of the separate Smooth seeking section (T-138). Split itself never re-encodes. | v1.1+ |

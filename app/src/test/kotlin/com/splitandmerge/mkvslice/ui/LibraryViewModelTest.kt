@@ -1,6 +1,7 @@
 package com.splitandmerge.mkvslice.ui
 
 import android.content.Context
+import com.splitandmerge.mkvslice.data.db.FinishedPartCount
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
@@ -38,6 +39,7 @@ class LibraryViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         every { mockContext.cacheDir } returns java.io.File(".")
+        every { mockDao.observeFinishedParts() } returns flowOf(emptyList())
     }
 
     @After
@@ -121,6 +123,41 @@ class LibraryViewModelTest {
         coVerify { mockDao.requeueJob("old-merge", any()) }
         // No second job next to the failed one
         coVerify(exactly = 0) { mockDao.upsert(any()) }
+    }
+
+    @Test
+    fun testResumeKeepsTheFinishedParts() = runTest {
+        every { mockDao.observeAll() } returns flowOf(emptyList())
+
+        val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
+        viewModel.handleIntent(LibraryIntent.ResumeJob("stopped"))
+
+        coVerify { mockDao.requeueJob("stopped", any(), resume = true) }
+    }
+
+    @Test
+    fun testOnlySplitsWithAFolderOfTheirOwnCanBeResumed() = runTest {
+        fun job(id: String, type: JobType, folder: String?) = JobEntity(
+            id = id, type = type, createdAt = 1L, updatedAt = 1L, status = JobStatus.CANCELLED, progressPct = 40,
+            sourceUri = "", outputDirUri = "", outputBaseName = id, outputContainer = ".mkv", totalParts = 5,
+            outputUri = folder
+        )
+        every { mockDao.observeAll() } returns flowOf(
+            listOf(
+                job("split", JobType.SPLIT, "content://folder"),
+                job("older split", JobType.SPLIT, null),
+                job("merge", JobType.MERGE, "content://file")
+            )
+        )
+        every { mockDao.observeFinishedParts() } returns flowOf(
+            listOf("split", "older split", "merge").map { FinishedPartCount(it, 3) }
+        )
+
+        val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
+        val jobs = viewModel.state.first { !it.isInitialLoad }.jobs
+
+        assertEquals(listOf(3, 0, 0), jobs.map { it.finishedParts })
+        assertEquals(5, jobs[0].totalParts)
     }
 
     @Test

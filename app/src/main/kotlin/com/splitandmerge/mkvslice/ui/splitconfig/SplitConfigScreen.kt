@@ -244,6 +244,16 @@ fun SplitConfigScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                if (!state.isByteSplit && state.tracks.isNotEmpty()) {
+                    TrackPicker(
+                        tracks = state.tracks,
+                        leftOut = state.leftOut,
+                        nothingLeft = state.nothingLeft,
+                        onKeep = viewModel::keepTrack
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
                 Text("Output Folder", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(

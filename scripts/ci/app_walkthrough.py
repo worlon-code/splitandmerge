@@ -463,7 +463,7 @@ def app_log(lines):
     print("  LOGCAT " + "\n  LOGCAT ".join(x[:300] for x in out.splitlines() if not skip.search(x)))
 
 
-def split_job(tag, byte=False):
+def split_job(tag, byte=False, leave_out=None):
     start()
     tap("Split", last=True)
     screen(f"{tag}_1_picker")
@@ -476,6 +476,16 @@ def split_job(tag, byte=False):
     t = screen(f"{tag}_3_config", scrolls=2)
     check(f"{tag}: config hides raw storage links", not any("content://" in x for x in t),
           "; ".join(x for x in t if "content://" in x)[:160])
+    if leave_out:
+        tap("Choose", scrolls=3)
+        t = screen(f"{tag}_3a_tracks", scrolls=2)
+        tap(leave_out, contains=True, scrolls=2)
+        for _ in range(3):
+            if any(x.startswith("Kept:") for x in texts()):
+                break
+            scroll(False)
+        t = screen(f"{tag}_3b_left_out")
+        check(f"{tag}: says what is kept", any(x.startswith("Kept:") for x in t), str(t)[:200])
     if byte:
         for _ in range(3):
             scroll(False)
@@ -598,6 +608,9 @@ def merge_job(tag, names, folder):
 @step
 def merge_structural():
     parts = [p for p in files_on_device(OUT) if re.search(r"part\d+.*\.mkv$", p)]
+    lists = [p for p in files_on_device(OUT) if p.endswith(".split.json")]
+    check("split: the list of parts is in the parts' folder",
+          bool(lists) and all(os.path.dirname(p) in {os.path.dirname(x) for x in parts} for p in lists), str(lists))
     parts.sort()
     if len(parts) < 2:
         print("  the app made no parts here, so the merge uses parts cut on the computer")
@@ -994,6 +1007,48 @@ def lock_the_screen():
 
 
 @step
+def resume_after_the_app_is_killed():
+    """The app dies in the middle of a long split. Resume keeps the finished parts."""
+    push_long_video()
+    shell(f"rm -rf {OUT}/*")
+    start()
+    queue_split("long.mkv")
+    label = wait_job(["Splitting part 2", "Splitting part 3", "Completed Successfully", "Failed"], 240)
+    shell(f"am force-stop {PKG}")
+    if not check("resume: the app is killed half-way", str(label).startswith("Splitting part"), str(label)):
+        return
+    stat = f"find {OUT} -name '*.mkv' -exec stat -c '%n %s %Y' {{}} ';'"
+    killed_at = int(shell("date +%s").strip())
+    print("  left after the kill:", shell(stat).replace("\n", " | "))
+    start()
+    got = job_status("long")
+    tap("long", contains=True)
+    time.sleep(1)
+    t = screen("88_job_to_resume")
+    check("resume: the job offers it and counts the finished parts", got == "FAILED" and "Resume" in t and
+          any("parts are finished" in x or "part is finished" in x or "is finished" in x for x in t), f"{got} {str(t)[:300]}")
+    tap("Resume")
+    end = wait_job(["Completed Successfully", "Failed"], 240) if find("Cancel Job") or wait("Cancel Job", 5) else None
+    if not end:  # the list stays on the screen: follow the job there
+        end = {"DONE": "Completed Successfully"}.get(wait_status("long", ("DONE", "FAILED"), 240))
+    screen("89_resumed")
+    lines = [x.rsplit(" ", 2) for x in shell(stat).splitlines() if x.startswith("/")]
+    print("  after Resume:", lines)
+    check("resume: the split finishes", end == "Completed Successfully" and len(lines) == 3, f"{end}, {len(lines)} parts")
+    kept = [x[0] for x in lines if int(x[2]) <= killed_at]
+    check("resume: the finished parts are not made again", 0 < len(kept) < len(lines), str(kept))
+    frames = 0
+    for path, _, _ in lines:
+        dst = os.path.join(WORK, "resumed_" + os.path.basename(path))
+        adb("pull", path, dst, timeout=300)
+        frames += probe(dst)[2]
+    want = probe(f"{WORK}/long.mkv")[2]
+    check("resume: together the parts have the whole video", 0 <= frames - want <= 9, f"{frames} pictures, source {want}")
+    crashed("resume")
+    shell(f"rm -rf {OUT}/*")
+
+
+@step
 def background_time_limit():
     """Android 15 ends background work after 6 hours in a day. Here it gets 8 seconds."""
     if int(shell("getprop ro.build.version.sdk").strip() or 0) < 35:
@@ -1080,6 +1135,54 @@ def smooth_trial():
     check("smooth trial: finishes", any(l.startswith("FINISHED") for l in lines), f"{time.time() - t0:.0f}s")
     check("smooth trial: a keyframe every second", bool(gaps) and max(gaps) <= 1.1, str(gaps))
     crashed("smooth_trial")
+
+
+@step
+def split_without_subtitles():
+    """Leaves the subtitle track out. The other tracks stay."""
+    before = set(files_on_device(OUT))
+    if not split_job("64_tracks", leave_out="Subtitle, "):
+        return
+    src = probe(f"{WORK}/src.mkv")
+    for p in sorted(set(files_on_device(OUT)) - before):
+        if p.endswith(".mkv"):
+            dst = os.path.join(WORK, "tracks_" + os.path.basename(p))
+            adb("pull", p, dst)
+            got = probe(dst)
+            check("tracks: only the subtitle that was left out is missing",
+                  sorted(got[0] + ["subtitle"]) == sorted(src[0]), f"{got[0]}, source {src[0]}")
+
+
+@step
+def split_several():
+    """Picks two videos at once. Each one is split by a job of its own."""
+    before = set(files_on_device(OUT))
+    start()
+    tap("Split", last=True)
+    pick_files("AA_In", ["My.Show.S01E01.1080p.WEB-DL.x264.mkv", "defaults.mkv"])
+    time.sleep(3)
+    t = screen("65_several_1", scrolls=3)
+    if not check("several videos: one screen for all of them", "Split Several Videos" in t, str(t)[:300]):
+        return
+    check("several videos: the button counts them", "Split 2 videos" in t, str(t)[-300:])
+    tap("Split 2 videos")
+    time.sleep(3)
+    t = screen("66_several_queue")
+    check("several videos: the library shows the queue", "Video Splitter" in t, str(t)[:200])
+    folders = {}
+    for _ in range(30):
+        folders = {}
+        for p in set(files_on_device(OUT)) - before:
+            if p.endswith(".mkv"):
+                folders.setdefault(os.path.dirname(p), []).append(os.path.basename(p))
+        t = texts()
+        if len(folders) == 2 and not any(re.search(r"running|queued|waiting|pending", x, re.I) for x in t):
+            break
+        time.sleep(4)
+    screen("67_several_done")
+    check("several videos: each one has its parts in its own folder",
+          len(folders) == 2 and all(len(x) > 1 for x in folders.values()), str(folders)[:400])
+    crashed("split_several")
 
 
 @step
