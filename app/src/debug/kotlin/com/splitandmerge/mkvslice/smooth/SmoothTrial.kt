@@ -158,7 +158,7 @@ class SmoothTrial(
         val gap = SeekCheck.longestGap(probe.keyframes(source).map { it.time }, length)
         val packets = packets(source)
         say(
-            "Source: ${video.codecName} ${video.pixelFormat} ${video.width}x${video.height}, ${number(video.frameRate ?: 0.0)} fps, " +
+            "Source: ${video.codecName} ${video.pixelFormat} ${video.width}x${video.height}, ${number(video.frameRate ?: 0.0)} fps (measured ${number(video.measuredFrameRate ?: 0.0)}), " +
                 "${number(length)} s, ${megabytes(before.format.sizeBytes)} MB, longest gap ${number(gap)} s"
         )
         say("  packets $packets" + jumps(source, length, surface))
@@ -278,7 +278,7 @@ class SmoothTrial(
     private fun readable(path: String): String = FfmpegInput.pathOf(context, path)
 
     /** A phone's encoder can stop answering. The session then has no return code. */
-    private suspend fun ffmpeg(vararg arguments: String, limitSeconds: Double = 600.0): FFmpegSession {
+    internal suspend fun ffmpeg(vararg arguments: String, limitSeconds: Double = 600.0): FFmpegSession {
         val done = CompletableDeferred<Unit>()
         val session = FFmpegKit.executeWithArgumentsAsync(arguments) { done.complete(Unit) }
         // Real time, also in a test that has a clock of its own

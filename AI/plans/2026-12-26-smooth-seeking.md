@@ -95,6 +95,18 @@ needs a real phone, and is the first step below.
    0.96 to 0.97. A jump took 76 to 120 ms instead of 415 ms (the middle one of ten). The sixth way, which
    also reads the video with the phone's decoder, could not start on the emulator. That one is for the
    real phone to answer. ([Run](https://github.com/worlon-code/splitandmerge/actions/runs/51878412118))
+   *Third result, 2026-12-26:* on a Samsung Galaxy S25+ (Android 15) in Samsung's test lab:
+
+   | Video | Longest gap | Jump (the middle one of ten) |
+   |---|---|---|
+   | 1080p, 30 a second | 20.02 to 1.02 s | 595 to about 30 ms |
+   | 4K, 24 a second | 20.04 to 20.04 s | 1410 to 1074 ms |
+
+   The 4K video's header said 30000 pictures a second. The app asked for a keyframe after so many
+   pictures, while FFmpeg told the encoder 24, so the keyframes stayed far apart
+   ([#107](https://github.com/worlon-code/splitandmerge/issues/107)). The command now counts with the rate that
+   FFmpeg tells the encoder, and tells it none when that one can't be true. Device tests do both on an
+   emulator. A phone still has to show it in 4K.
 2. The job, one video. 3. The batch. 4. The checks for unsupported videos. 5. Docs and help text.
 
 ## Tests added/updated

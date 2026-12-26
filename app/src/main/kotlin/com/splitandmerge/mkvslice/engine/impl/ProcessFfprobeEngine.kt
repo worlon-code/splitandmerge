@@ -229,6 +229,7 @@ private fun parseStream(s: JsonObject): StreamInfo {
         attachmentMimeType = tag("mimetype"),
         frameRate  = parseRate(s["avg_frame_rate"]?.jsonPrimitive?.content)
                 ?: parseRate(s["r_frame_rate"]?.jsonPrimitive?.content),
+        measuredFrameRate = parseRate(s["r_frame_rate"]?.jsonPrimitive?.content),
         pixelFormat = s["pix_fmt"]?.jsonPrimitive?.content
     )
 }

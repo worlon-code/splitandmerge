@@ -76,6 +76,8 @@ class ProcessFfprobeEngineTest {
 
         assertEquals(23.976, rate("24000/1001", "24/1").frameRate!!, 0.001)
         assertEquals(25.0, rate("0/0", "25/1").frameRate!!, 0.0)
+        // A header that is wrong, as a phone's encoder wrote it
+        assertEquals(24.0, rate("30000/1", "24/1").measuredFrameRate!!, 0.0)
         assertEquals(null, rate("0/0", "0/0").frameRate)
         assertEquals("yuv420p10le", rate("25/1", "25/1").pixelFormat)
     }

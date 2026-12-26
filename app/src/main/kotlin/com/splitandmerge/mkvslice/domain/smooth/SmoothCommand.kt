@@ -4,6 +4,7 @@ import com.splitandmerge.mkvslice.domain.tracks.AttachedFile
 import com.splitandmerge.mkvslice.domain.tracks.AttachedFiles
 import com.splitandmerge.mkvslice.domain.tracks.SubtitleTracks
 import com.splitandmerge.mkvslice.engine.StreamInfo
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /** The phone's own video encoders, as FFmpeg calls them. */
@@ -82,7 +83,10 @@ object SmoothCommand {
         add("-c:v"); add(codec.encoder)
         profile?.let { add("-profile:v"); add(it) }
         add("-b:v"); add(bitsPerSecond.toString())
-        add("-g"); add((ceil(mainVideo(streams).frameRate ?: DEFAULT_RATE).toInt() * KEYFRAME_SECONDS).toString())
+        // FFmpeg divides this by the rate that it tells the encoder, and asks for a keyframe after so many seconds
+        val rate = rateToldToEncoder(mainVideo(streams))
+        add("-g"); add((ceil(rate ?: DEFAULT_RATE).toInt() * KEYFRAME_SECONDS).toString())
+        if (rate == null) { add("-vf"); add("setpts=PTS:strip_fps=1") }
         // Android's encoder gives no decoding times for B-frames
         add("-bf"); add("0")
         add("-pix_fmt"); add("nv12")
@@ -92,5 +96,19 @@ object SmoothCommand {
         add("-enc_time_base"); add("-1")
     }
 
+    /**
+     * The frame rate that FFmpeg tells the encoder: the one it worked out from the times of the pictures.
+     * Null when that can't be true, because an encoder that counts pictures would then put the keyframes far
+     * apart. The rate in the file's own header can be wrong too, so it only counts when a video can have it.
+     */
+    private fun rateToldToEncoder(video: StreamInfo): Double? {
+        val told = video.measuredFrameRate?.takeIf { it in POSSIBLE_RATES } ?: return null
+        val stored = video.frameRate?.takeIf { it in POSSIBLE_RATES } ?: return told
+        return told.takeIf { abs(1 - stored / told) <= 0.1 }
+    }
+
+    private val POSSIBLE_RATES = 1.0..240.0
+
+    /** What FFmpeg tells the encoder when it knows no frame rate. */
     private const val DEFAULT_RATE = 30.0
 }

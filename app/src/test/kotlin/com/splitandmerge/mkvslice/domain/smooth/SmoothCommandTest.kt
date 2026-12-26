@@ -8,7 +8,7 @@ import org.junit.Test
 
 class SmoothCommandTest {
 
-    private val video = StreamInfo(0, "video", "hevc", frameRate = 24000.0 / 1001)
+    private val video = StreamInfo(0, "video", "hevc", frameRate = 24000.0 / 1001, measuredFrameRate = 24000.0 / 1001)
     private val audio = StreamInfo(1, "audio", "ac3")
     private val text = StreamInfo(2, "subtitle", "mov_text")
     private val cover = StreamInfo(3, "video", "mjpeg", disposition = mapOf("attached_pic" to 1))
@@ -33,7 +33,24 @@ class SmoothCommandTest {
     @Test
     fun aKeyframeComesEverySecond() {
         assertEquals("24", encode().after("-g"))
-        assertEquals("30", encode(listOf(video.copy(frameRate = null))).after("-g"))
+        assertFalse(encode().contains("-vf"))
+    }
+
+    @Test
+    fun aWrongRateInTheFileDoesNotMoveTheKeyframesApart() {
+        val command = encode(listOf(video.copy(frameRate = 30_000.0, measuredFrameRate = 24.0)))
+        assertEquals("24", command.after("-g"))
+        assertFalse(command.contains("-vf"))
+    }
+
+    @Test
+    fun aRateThatCannotBeTrueIsNotToldToTheEncoder() {
+        fun rates(stored: Double?, measured: Double?) = encode(listOf(video.copy(frameRate = stored, measuredFrameRate = measured)))
+        listOf(rates(null, null), rates(24.0, 1000.0), rates(29.97, 120.0), rates(30_000.0, 90_000.0), rates(24.0, null)).forEach {
+            assertEquals("30", it.after("-g"))
+            assertEquals("setpts=PTS:strip_fps=1", it.after("-vf"))
+        }
+        assertEquals("60", rates(59.94, 60.0).after("-g"))
     }
 
     @Test

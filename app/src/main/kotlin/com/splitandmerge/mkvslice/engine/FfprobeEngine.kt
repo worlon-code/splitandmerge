@@ -25,6 +25,8 @@ data class StreamInfo(
     /** Pictures per second, for video tracks. Null if the file doesn't say. */
     val frameRate: Double? = null,
     /** How the pictures are stored, for example "yuv420p" or "yuv420p10le". */
+    /** [frameRate] is often what the file says. This one is what the times of its first pictures say. */
+    val measuredFrameRate: Double? = null,
     val pixelFormat: String? = null
 ) {
     /** A cover picture. FFmpeg reports it as a video track, and it must not be handled as one. */
