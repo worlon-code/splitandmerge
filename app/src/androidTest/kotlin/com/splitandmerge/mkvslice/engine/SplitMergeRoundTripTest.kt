@@ -97,7 +97,7 @@ class SplitMergeRoundTripTest {
 
     @Test
     fun anHdr10VideoKeepsItsColours() = runTest(timeout = TIMEOUT) {
-        checkPicture("fixture_hdr10.mkv", "yuv420p10le", "bt2020", "smpte2084", "bt2020nc", "MaxCLL=1000", "max_luminance=1000.0")
+        checkPicture("fixture_hdr10.mkv", "yuv420p10le", "bt2020", "smpte2084", "bt2020nc", "MaxCLL=1000", "max_luminance=1000.0", pictureInTwoParts = true)
     }
 
     @Test
@@ -193,8 +193,12 @@ class SplitMergeRoundTripTest {
         assertPacketsKept(source, merged)
     }
 
-    /** The parts and the merged video are marked as the source is, and hold the very same pictures. */
-    private suspend fun checkPicture(name: String, vararg marks: String) {
+    /**
+     * The parts and the merged video are marked as the source is, and hold the very same pictures.
+     * With [pictureInTwoParts], the last pictures of one part need the keyframe of the next one, so
+     * both parts have it. The merged video has it once.
+     */
+    private suspend fun checkPicture(name: String, vararg marks: String, pictureInTwoParts: Boolean = false) {
         val source = asset(name)
         val before = pictureMarks(source)
         marks.forEach { mark -> assertTrue("$mark is in the source: $before", before.any { mark in it }) }
@@ -204,17 +208,20 @@ class SplitMergeRoundTripTest {
         assertEquals("parts", PARTS, parts.size)
         (parts + merged).forEach { assertEquals(it.name, before.joinToString("\n"), pictureMarks(it).joinToString("\n")) }
 
+        assertEquals(
+            "pictures in the parts", packetCounts(source)[0] + (if (pictureInTwoParts) 1 else 0), parts.sumOf { packetCounts(it)[0] }
+        )
         assertPicturesInOrder(source, merged)
         assertPacketsKept(source, merged)
         // FFmpeg repeats the settings of H.264 at each keyframe when it joins files, so only HEVC is stored the same
-        if ("codec_name=hevc" in before) assertEquals("stored pictures", storedPictures(source), storedPictures(merged).distinct())
+        if ("codec_name=hevc" in before) assertEquals("stored pictures", storedPictures(source), storedPictures(merged))
     }
 
-    /** The keyframe at a cut can be there twice, one after the other. Nothing else can. */
+    /** Every picture once, in the order of the source. */
     private fun assertPicturesInOrder(source: File, merged: File) {
         val shown = shownPictures(source)
         val order = shownPictures(merged).map { shown.indexOf(it) }
-        assertEquals("shown pictures, all in all $order", shown.indices.toList(), order.filterIndexed { i, it -> i == 0 || order[i - 1] != it })
+        assertEquals("shown pictures, all in all $order", shown.indices.toList(), order)
     }
 
     /** What the file says of its picture: the format, the colours and the extra data. */
@@ -249,18 +256,12 @@ class SplitMergeRoundTripTest {
     private fun ffprobe(vararg arguments: String): List<String> =
         FFprobeKit.executeWithArguments(arguments).output.trim().lines().map { it.trim().trimEnd(',') }.filter { it.isNotEmpty() }
 
-    /**
-     * Every packet has to be there. The keyframe at each cut can be in both parts, and is then in the
-     * video twice; that depends on the order the source stores its pictures in.
-     */
+    /** Every packet has to be there, and none twice. */
     private fun assertPacketsKept(source: File, merged: File, tracks: Int = Int.MAX_VALUE) {
         val before = packetCounts(source).take(tracks)
         val after = packetCounts(merged).take(tracks)
         assertEquals("number of tracks", before.size, after.size)
-        assertTrue(
-            "video packets: ${after[0]}, and ${before[0]} in the source. Times: ${videoTimes(merged)}",
-            after[0] in before[0]..before[0] + PARTS - 1
-        )
+        assertEquals("video packets. Times: ${videoTimes(merged)}", before[0], after[0])
         assertEquals("packets of the other tracks", before.drop(1), after.drop(1))
     }
 
