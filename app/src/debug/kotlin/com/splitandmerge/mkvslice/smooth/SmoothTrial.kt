@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.view.Surface
 import com.antonkarpenko.ffmpegkit.FFmpegKit
-import com.antonkarpenko.ffmpegkit.FFmpegKitConfig
 import com.antonkarpenko.ffmpegkit.FFmpegSession
 import com.antonkarpenko.ffmpegkit.FFprobeKit
 import com.antonkarpenko.ffmpegkit.ReturnCode
@@ -18,6 +17,7 @@ import com.splitandmerge.mkvslice.domain.smooth.SmoothCodec
 import com.splitandmerge.mkvslice.domain.smooth.SmoothCommand
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.ProbeResult
+import com.splitandmerge.mkvslice.engine.impl.FfmpegInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -241,8 +241,7 @@ class SmoothTrial(
         return ", heat level ${context.getSystemService(PowerManager::class.java).currentThermalStatus} of 6"
     }
 
-    private fun readable(path: String): String =
-        if (path.startsWith("content:")) FFmpegKitConfig.getSafParameterForRead(context, Uri.parse(path)) else path
+    private fun readable(path: String): String = FfmpegInput.pathOf(context, path)
 
     /** A phone's encoder can stop answering. The session then has no return code. */
     private suspend fun ffmpeg(vararg arguments: String, limitSeconds: Double = 600.0): FFmpegSession {

@@ -88,6 +88,12 @@ needs a real phone, and is the first step below.
    subtitle packet, its longest gap between keyframes went from 10 seconds to 1.03 seconds, and the
    picture's likeness (SSIM) was 0.96. The trial now always works this way. An emulator's encoder runs
    on a computer, so its speed says nothing about a phone.
+   *Second result, 2026-12-26:* on GitHub's Android 14 emulator, a 20-second 640x360 video was
+   re-encoded in six ways and five of them worked. In those five, the longest gap between keyframes went
+   from 20 seconds to 1.04 seconds, every packet of the copied tracks was kept, and the likeness was
+   0.96 to 0.97. A jump took 76 to 120 ms instead of 415 ms (the middle one of ten). The sixth way, which
+   also reads the video with the phone's decoder, could not start on the emulator. That one is for the
+   real phone to answer. ([Run](https://github.com/worlon-code/splitandmerge/actions/runs/51878412118))
 2. The job, one video. 3. The batch. 4. The checks for unsupported videos. 5. Docs and help text.
 
 ## Tests added/updated
