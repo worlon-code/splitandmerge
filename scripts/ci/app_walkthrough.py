@@ -765,7 +765,7 @@ def failed_job_and_retry():
 @step
 def smooth_trial():
     """Runs the smooth seeking trial, which only the test build of its own branch has."""
-    if "SmoothTrialActivity" not in shell(f"cmd package resolve-activity --components {PKG}/com.splitandmerge.mkvslice.smooth.SmoothTrialActivity"):
+    if "SmoothTrialActivity" not in shell(f"dumpsys package {PKG}"):
         print("  not in this build")
         return
     adb("logcat", "-c")
