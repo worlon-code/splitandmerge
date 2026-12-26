@@ -29,6 +29,7 @@ import com.splitandmerge.mkvslice.domain.defaulttracks.defaultTracksJobStatus
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.data.db.DefaultTrackFileResultDao
 import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
+import com.splitandmerge.mkvslice.data.db.entity.canBeCancelled
 import com.splitandmerge.mkvslice.data.db.entity.failedIfNotEnded
 import com.splitandmerge.mkvslice.data.db.entity.stoppedByTimeLimit
 import kotlinx.serialization.json.Json
@@ -72,7 +73,7 @@ class JobService : Service() {
     private var currentJobId: String? = null
     private var currentJobType: com.splitandmerge.mkvslice.domain.model.JobType? = null
 
-    /** Per-job coroutine handle — cancelled and joined by [cancelCurrentJob] (A3). */
+    /** Per-job coroutine handle — cancelled and joined by [cancelRunningJob] (A3). */
     private var currentJobCoroutine: Job? = null
 
     override fun onCreate() {
@@ -86,7 +87,7 @@ class JobService : Service() {
         if (action == ACTION_CANCEL) {
             val jobId = intent.getStringExtra(EXTRA_JOB_ID)
             if (jobId != null && jobId == currentJobId) {
-                serviceScope.launch { cancelCurrentJob() }
+                serviceScope.launch { cancelRunningJob(jobId) }
             } else {
                 serviceScope.launch {
                     if (jobId != null) cancelWaitingJob(jobId)
@@ -148,7 +149,7 @@ class JobService : Service() {
                 }
                 updateNotification(processingText, 0)
 
-                // Store per-job coroutine handle so cancelCurrentJob() can join it (A3).
+                // Store per-job coroutine handle so cancelRunningJob() can join it (A3).
                 var error: Exception? = null
                 val running = serviceScope.launch {
                     try {
@@ -181,6 +182,7 @@ class JobService : Service() {
     }
 
     private suspend fun runDefaultTracksJob(jobId: String) {
+        if (jobDao.getById(jobId)?.status == JobStatus.CANCELLED) return
         val rows = defaultTrackFileResultDao.getResultsForJob(jobId)
         val totalRows = rows.size
         if (totalRows == 0) {
@@ -287,7 +289,7 @@ class JobService : Service() {
         serviceScope.launch {
             val jobId = currentJobId
             // Copying a large file can take longer to let go than Android waits
-            withTimeoutOrNull(TIME_LIMIT_STOP_MS) { cancelCurrentJob() }
+            if (jobId != null) withTimeoutOrNull(TIME_LIMIT_STOP_MS) { cancelRunningJob(jobId) }
             if (jobId != null) {
                 val job = jobDao.getById(jobId)
                 if (job != null && job.status != JobStatus.DONE) {
@@ -307,16 +309,19 @@ class JobService : Service() {
      * Cancels the running job coroutine and waits for its [finally] block to complete
      * before allowing the queue loop to advance (A3). Also kills FFmpeg.
      */
-    private suspend fun cancelCurrentJob() {
-        val jobId = currentJobId ?: return
+    private suspend fun cancelRunningJob(jobId: String) {
+        val running = currentJobCoroutine
+        // The queue may have moved on since the request came in, and what follows would stop the next
+        // job. A second tap on Cancel, or one that comes just as the job ends, has nothing left to do.
+        if (jobId != currentJobId) return
+        val job = jobDao.getById(jobId)
+        if (job?.canBeCancelled() != true) return
         Timber.i("Cancelling job $jobId")
         jobProgressTracker.setPhaseHint(jobId, null)
         // Write CANCELLED status first so Merger's catch block doesn't overwrite it with FAILED.
-        val job = jobDao.getById(jobId)
         jobDao.updateProgress(
-            jobId, JobStatus.CANCELLED, job?.progressPct ?: 0, null, null, job?.totalParts, System.currentTimeMillis()
+            jobId, JobStatus.CANCELLED, job.progressPct, null, null, job.totalParts, System.currentTimeMillis()
         )
-        val running = currentJobCoroutine
         running?.cancel()
         // This stops every FFmpeg run, so it has to come before the queue moves on to the next job.
         ffmpegEngine.cancel("all")

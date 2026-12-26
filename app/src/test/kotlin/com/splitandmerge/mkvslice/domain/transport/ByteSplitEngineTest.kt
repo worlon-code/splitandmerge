@@ -18,6 +18,9 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -411,6 +414,29 @@ class ByteSplitEngineTest {
         io.mockk.verify { createdFiles.last().delete() }
         // and the job stays cancelled
         coVerify(exactly = 0) { jobDao.upsert(match { it.status == JobStatus.FAILED }) }
+    }
+
+    @Test
+    fun `a cancelled split leaves no empty folder behind`() = runTest {
+        setupMockSAF(sourceBytes = ByteArray(30), capBytes = 10L)
+        val folder = DocumentFile.fromTreeUri(context, Uri.parse("content://media/out"))!!.createDirectory("fixture")!!
+        every { folder.listFiles() } returns emptyArray()
+        val job = jobDao.getById("test_job")!!
+
+        val running = launch(start = CoroutineStart.LAZY) { splitter.runSplit("test_job") }
+        // The database doesn't answer any more once the job's coroutine is cancelled, as Room does
+        coEvery { jobDao.getById("test_job") } answers {
+            if (running.isCancelled) throw CancellationException("cancelled")
+            job
+        }
+        every { contentResolver.openOutputStream(any()) } answers {
+            running.cancel()
+            ByteArrayOutputStream()
+        }
+        running.join()
+
+        assertTrue(running.isCancelled)
+        io.mockk.verify { folder.delete() }
     }
 
     @Test
