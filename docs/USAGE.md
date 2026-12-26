@@ -26,24 +26,25 @@ Configure size caps in GB or specify part quantities. Segment positions are pre-
 
 ### Steps
 1. Select a video from the system file picker.
-2. Enter a custom **Size Cap (GB)** or select **Part Count**.
-3. Tap **Confirm** to check the segment boundaries.
-4. Tap **Confirm Split** to launch the split process in place.
+2. Check the file details and tap **Configure Split**.
+3. Choose **Parts**, **Size Cap** or **Both**, an output name and an output folder.
+4. Tap **Continue** to see the split settings once more.
+5. Tap **Start Lossless Split**. The parts are written to the output folder, and your original video stays as it is.
 
 ---
 
 ## 3. Merging Video Parts
 
-Merge multiple video parts chronologically. Drag and drop rows to adjust the ordering before joining.
+Merge multiple video parts in order. Use the arrows on a row to move it up or down before joining.
 
 ![Merge Order Screen](screenshots/S10_merge_order.png)
 
 ### Steps
 1. Tap the **Merge** action on the Home Screen.
 2. Pick video files from the picker.
-3. Long press and drag rows to change their chronological order.
+3. Tap the up and down arrows on a row to change the order.
 4. Tap **Continue** to set the output filename and directory.
-5. Tap **Merge** to execute the fast concatenate operation.
+5. Tap **Start Merge** to join the parts.
 
 ---
 
