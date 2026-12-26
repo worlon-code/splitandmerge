@@ -29,7 +29,7 @@ object SmoothCommand {
      * transport stream doesn't ask for it, so the picture goes into one of those, and [join] puts it
      * together with the rest.
      *
-     * [decoder] is the phone's own decoder, or null to use FFmpeg's.
+     * [decoder] is FFmpeg's name of the decoder to use, or null to let it choose.
      */
     fun encodePicture(
         source: String,
@@ -37,11 +37,12 @@ object SmoothCommand {
         streams: List<StreamInfo>,
         codec: SmoothCodec,
         videoBitsPerSecond: Long,
-        decoder: PhoneDecoder? = null,
+        decoder: String? = null,
         profile: String? = null
     ): List<String> = buildList {
         add("-hide_banner"); add("-y")
-        decoder?.let { addAll(it.arguments(mainVideo(streams).index)) }
+        // By the track's own number, because a cover picture can come first
+        decoder?.let { add("-c:${mainVideo(streams).index}"); add(it) }
         add("-copyts")
         add("-i"); add(source)
         add("-map"); add("0:${mainVideo(streams).index}")

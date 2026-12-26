@@ -68,8 +68,8 @@ class SmoothEncoder @Inject constructor(
 
             val probe = ffprobeEngine.probeForEncoding(job.sourceUri)
             val encoders = PhoneEncoder.all()
-            val decoder = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover }?.let { PhoneDecoder.of(it) }
-            SmoothCheck.problem(probe, encoders, decoder)?.let { throw SmoothException("This video can't be re-encoded here. $it") }
+            val decoder = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover }?.let { Av1Decoder.of(it) }
+            SmoothCheck.problem(probe, encoders)?.let { throw SmoothException("This video can't be re-encoded here. $it") }
             val ways = EncoderChoice.ways(probe, SmoothSize.of(job.smoothSize), encoders)
             checkSpace(job, EncoderChoice.resultBytes(probe, ways))
             checkOtherTracks(job, probe, result)
@@ -121,13 +121,13 @@ class SmoothEncoder @Inject constructor(
      * encoder that refuses a video does so at once, and a failure hours later has another cause.
      */
     private suspend fun encodePicture(
-        job: JobEntity, probe: ProbeResult, ways: List<SmoothWay>, decoder: PhoneDecoder?, picture: File
+        job: JobEntity, probe: ProbeResult, ways: List<SmoothWay>, decoder: String?, picture: File
     ) {
         var problem = ""
         for (way in ways) {
             Timber.i(
                 "Encoding the picture with %s at %d bits per second, reading it with %s",
-                way.codec, way.bitsPerSecond, decoder?.let { if (it.isSoftware) "Android's decoder" else "the phone's decoder" } ?: "FFmpeg"
+                way.codec, way.bitsPerSecond, decoder ?: "FFmpeg"
             )
             val started = System.nanoTime()
             var reached = 0.0

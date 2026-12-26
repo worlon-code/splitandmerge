@@ -22,7 +22,7 @@ community fork** of FFmpegKit. The agent must:
    forks.
 2. Confirm 16 KB page-size support (Android 15 mandate).
 3. Confirm `arm64-v8a` artefact is available.
-4. Confirm LGPL build (no `-gpl` flag, no x264, no libfdk_aac).
+4. Confirm LGPL build (no `-gpl` flag, no x264, no libfdk_aac). Checked for `ffmpeg-kit-video:2.1.0` on 26 Dec 2026: its libraries say "LGPL version 3 or later".
 5. Pin the version in `gradle/libs.versions.toml`.
 6. Smoke-test on emulator + real device with `-version` and a 5-second
    `-c copy` against `app/src/androidTest/assets/fixture.mkv`.
@@ -502,10 +502,10 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
 1. **Look** (`SmoothCheck`, `SeekCheck`): HDR, 10 bit, Dolby Vision, 3D, interlaced and odd sizes are refused with
    the reason. A second of the other tracks is copied to an MKV file first, so that a track that MKV can't hold
    stops the job at once and not after hours.
-- **AV1 sources** (`PhoneDecoder`): FFmpeg's own `av1` decoder in the app's package gives no picture, and there is no
-  dav1d in it. So `-c:N av1_mediacodec` goes before the input, with the track's own number. For Android's software
-  decoder `-ndk_codec:N 1` is added, because FFmpeg passes over software decoders otherwise. Without any AV1
-  decoder the job stops with that reason. Android 10 and later do not all have one: the Android 11 emulator has none.
+- **AV1 sources** (`Av1Decoder`): FFmpeg's own `av1` decoder gives no picture without a graphics chip. So
+  `-c:N` goes before the input, with the track's own number: `av1_mediacodec` where the phone's chip decodes AV1 at
+  that size, else `libdav1d`, which is part of the app's FFmpeg (`ffmpeg-kit-video`). A chip decoder that fails
+  while it works is not replaced by dav1d.
 2. **Encode the picture** (`SmoothCommand.encodePicture`) with `h264_mediacodec` or `hevc_mediacodec` into
    `cache/smooth_picture.ts`. Straight into an MKV file, Android's encoder can hang. When an encoder refuses the
    video at the start, the next one of `EncoderChoice.ways` is tried. No progress for 2 minutes counts as stuck.

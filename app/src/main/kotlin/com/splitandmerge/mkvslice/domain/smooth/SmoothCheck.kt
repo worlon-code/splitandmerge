@@ -8,11 +8,8 @@ import com.splitandmerge.mkvslice.engine.StreamInfo
 /** Tells which videos the phone's encoder would spoil or can't take. Those are left as they are. */
 object SmoothCheck {
 
-    /**
-     * Why the video can't be re-encoded here, in words for the user. Null when it can. The [decoder] is the
-     * phone's own one for this video, where it needs that.
-     */
-    fun problem(probe: ProbeResult, encoders: List<PhoneEncoder>, decoder: PhoneDecoder? = null): String? {
+    /** Why the video can't be re-encoded here, in words for the user. Null when it can. */
+    fun problem(probe: ProbeResult, encoders: List<PhoneEncoder>): String? {
         val video = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover }
             ?: return "It has no picture, only sound."
         return when {
@@ -25,18 +22,12 @@ object SmoothCheck {
             video.isStereo3d -> "It is in 3D."
             video.fieldOrder in INTERLACED -> "Its pictures are interlaced, as in old TV recordings."
             isOdd(video) -> "Its picture has an odd size (${video.width} x ${video.height})."
-            // Dolby Vision, HDR and 10 bit come first: another phone would not help with those
-            PhoneDecoder.isNeededFor(video) && decoder == null -> "Its picture is in AV1, and this phone can't read that."
-            decoder != null && !decoder.canTake(video) ->
-                "Its picture is in AV1 and too large for this phone to read (${video.width} x ${video.height})."
             encoders.isEmpty() -> "This phone has no encoder for video."
             EncoderChoice.ways(probe, SmoothSize.SAME, encoders).isEmpty() ->
                 "Its picture is too large or too small for this phone's encoder (${video.width} x ${video.height})."
             else -> trackProblem(probe.streams)
         }
     }
-
-    private fun PhoneDecoder.canTake(video: StreamInfo) = takes(video.width ?: 0, video.height ?: 0, fits)
 
     private fun trackProblem(streams: List<StreamInfo>): String? {
         streams.firstOrNull { it.codecType == "audio" && it.codecName in SOUND_MKV_CANNOT_HOLD }?.let {

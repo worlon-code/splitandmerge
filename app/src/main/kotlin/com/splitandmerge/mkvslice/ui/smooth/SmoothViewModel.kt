@@ -15,7 +15,6 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.rename.READABLE_VIDEO_EXTENSIONS
 import com.splitandmerge.mkvslice.domain.rename.VideoScanner
 import com.splitandmerge.mkvslice.domain.smooth.EncoderChoice
-import com.splitandmerge.mkvslice.domain.smooth.PhoneDecoder
 import com.splitandmerge.mkvslice.domain.smooth.PhoneEncoder
 import com.splitandmerge.mkvslice.domain.smooth.SeekCheck
 import com.splitandmerge.mkvslice.domain.smooth.SmoothCheck
@@ -157,8 +156,7 @@ class SmoothViewModel @Inject constructor(
         try {
             val encoders = PhoneEncoder.all()
             val probe = ffprobeEngine.probeForEncoding(video.uri)
-            val decoder = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover }?.let { PhoneDecoder.of(it) }
-            val problem = SmoothCheck.problem(probe, encoders, decoder)
+            val problem = SmoothCheck.problem(probe, encoders)
             if (problem != null) return@withContext video.copy(need = SmoothNeed.IMPOSSIBLE, problem = problem)
             val gap = longestGapOf(ffprobeEngine, video.uri, probe)
             val isNeeded = gap > SeekCheck.SMOOTH_SECONDS

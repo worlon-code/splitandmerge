@@ -167,7 +167,7 @@ dependencies {
     // Logging
     implementation(libs.timber)
 
-    // FFmpeg Engine — com.antonkarpenko:ffmpeg-kit-min:2.1.0 (LGPL 3.0 only)
+    // FFmpeg Engine — com.antonkarpenko:ffmpeg-kit-video:2.1.0 (LGPL 3.0 only, with dav1d for AV1)
     implementation(libs.ffmpeg.kit)
 
     // Testing

@@ -13,8 +13,11 @@
 - Audio and subtitle tracks can be left out of a split.
 - Several videos can be picked at once. They get the same settings, and are split one after the other.
 
+📦 TECHNICAL
+- FFmpeg now comes with dav1d and the other libraries of the `ffmpeg-kit-video` package. All are under LGPL or freer licences, and are listed in the open source notices. The app is about 9 MB larger.
+
 🔧 BUG FIXES
-- Smooth Seeking reads AV1 videos with the phone's own AV1 decoder. Before, they failed with a message about the encoder. Where the phone has no such decoder, the app says so. (K-083)
+- Smooth Seeking can do AV1 videos, on every phone. Before, they failed with a message about the encoder. (K-083)
 - A split and merged video no longer shows one picture twice at each cut. (K-082)
 - A split and merged MP4 or TS video no longer shows a picture out of place at a cut. (K-081)
 - The first part of an MP4 keeps the very start of the sound. (K-080)

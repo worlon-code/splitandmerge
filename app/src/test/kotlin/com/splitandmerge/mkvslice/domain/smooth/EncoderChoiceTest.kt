@@ -108,12 +108,8 @@ class EncoderChoiceTest {
     }
 
     @Test
-    fun anAv1VideoNeedsAPhoneThatCanReadIt() {
-        val av1 = probe(picture.copy(codecName = "av1"))
-        fun decoder(fits: Boolean) = PhoneDecoder("av1", isSoftware = true) { _, _ -> fits }
-        assertNull(SmoothCheck.problem(av1, both, decoder(fits = true)))
-        assertTrue(SmoothCheck.problem(av1, both)!!.contains("this phone can't read that"))
-        assertTrue(SmoothCheck.problem(av1, both, decoder(fits = false))!!.contains("too large for this phone to read"))
+    fun aFormatThatTheAppCannotReadSaysSo() {
+        assertNull(SmoothCheck.problem(probe(picture.copy(codecName = "av1")), both))
         assertTrue(SmoothCheck.problem(probe(picture.copy(codecName = "evc")), both)!!.contains("can't read (evc)"))
     }
 }

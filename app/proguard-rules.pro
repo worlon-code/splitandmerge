@@ -10,7 +10,7 @@
 -keep class * extends androidx.room.RoomDatabase
 -dontwarn androidx.room.paging**
 
-# FFmpegKit (com.antonkarpenko:ffmpeg-kit-min, fork retains the
+# FFmpegKit (com.antonkarpenko:ffmpeg-kit-video, fork retains the
 # com.arthenica package). Native libs register methods against
 # these classes via JNI_OnLoad; R8 must NOT rename them.
 -keep class com.arthenica.** { *; }

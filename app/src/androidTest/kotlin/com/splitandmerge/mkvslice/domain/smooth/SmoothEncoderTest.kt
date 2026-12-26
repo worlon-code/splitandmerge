@@ -1,7 +1,6 @@
 package com.splitandmerge.mkvslice.domain.smooth
 
 import android.graphics.Color
-import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -125,9 +124,9 @@ class SmoothEncoderTest {
         Unit
     }
 
-    /** The app's FFmpeg can't decode AV1 by itself, so the phone's own decoder has to. */
+    /** Also on a device without an AV1 decoder, such as the emulator with Android 11. */
     @Test
-    fun anAv1VideoIsReadWithThePhonesDecoder() = runBlocking {
+    fun anAv1VideoIsRead() = runBlocking {
         // Red on the left, blue on the right, 22 seconds with a keyframe every 10
         val source = asset("fixture_av1.mp4")
         assertEquals("av1", probeEngine.probe(source.path).streams.first().codecName)
@@ -135,14 +134,6 @@ class SmoothEncoderTest {
 
         smoothEncoder.run(id)
 
-        // Not every device has one: the emulator with Android 11 has none. The app has to say so then
-        if (!hasAv1Decoder()) {
-            val message = jobDao.getById(id)!!.errorMessage.orEmpty()
-            assertTrue(message, "this phone can't read that" in message)
-            assertEquals(emptyList<String>(), outDir.list()!!.toList())
-            source.delete()
-            return@runBlocking
-        }
         assertEquals("${jobDao.getById(id)!!.errorMessage}", JobStatus.DONE, jobDao.getById(id)!!.status)
         val made = File(outDir, "Film (smooth).mkv")
         val after = probeEngine.probe(made.path)
@@ -154,9 +145,6 @@ class SmoothEncoderTest {
         source.delete()
         Unit
     }
-
-    private fun hasAv1Decoder() = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-        .any { !it.isEncoder && "video/av01" in it.supportedTypes }
 
     private fun asset(name: String) = File(context.cacheDir, name).apply {
         InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
