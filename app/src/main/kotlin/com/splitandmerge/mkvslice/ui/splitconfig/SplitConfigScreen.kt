@@ -283,11 +283,9 @@ fun SplitConfigScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (viewModel.isConfigValid() && state.predictedPartCount > 0) {
-                                splitSummary(state.predictedPartCount, state.predictedPartSizeGb)
-                            } else {
-                                "Invalid or incomplete split configuration."
-                            },
+                            text = splitSummary(
+                                state.predictedPartCount, state.predictedPartSizeGb, viewModel.isConfigValid()
+                            ),
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             fontSize = 14.sp
                         )

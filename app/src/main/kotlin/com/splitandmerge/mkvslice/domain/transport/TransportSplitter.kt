@@ -83,7 +83,7 @@ class TransportSplitter @Inject constructor(
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "more parts than bytes"))
                 return@withContext
             }
-            if (N > 65535) {
+            if (N > MAX_PARTS) {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Total parts exceed the limit of 65535"))
                 return@withContext
             }
@@ -105,15 +105,12 @@ class TransportSplitter @Inject constructor(
             // a memory card refuses a file that is one byte too large.
             val partOverhead = 64L + 32L + 32L + 4L + originalFilename.toByteArray(Charsets.UTF_8).size
             val payloadCap = if (capBytes > 2 * partOverhead) capBytes - partOverhead else capBytes
-            totalParts = if (originalTotalSize == 0L) {
-                1
-            } else {
-                Math.ceil(originalTotalSize.toDouble() / payloadCap).toLong().toInt().coerceAtLeast(1)
-            }
-            if (totalParts > 65535) {
+            val count = Math.ceil(originalTotalSize.toDouble() / payloadCap).toLong().coerceAtLeast(1L)
+            if (count > MAX_PARTS) {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Total parts exceed the limit of 65535"))
                 return@withContext
             }
+            totalParts = count.toInt()
             partPayloadSizes = LongArray(totalParts)
             for (idx in 0 until totalParts) {
                 partPayloadSizes[idx] = if (idx < totalParts - 1) {
@@ -175,6 +172,9 @@ class TransportSplitter @Inject constructor(
         // The part being written. Storage providers may add an extension to the name asked for
         // ("x.mkv.tmp" becomes "x.mkv.tmp.mkv"), so it can't be found again by name.
         var unfinishedPart: DocumentFile? = null
+        // Only these are removed when the split fails. The folder can hold parts of another split,
+        // if no new folder could be made.
+        val finishedParts = mutableListOf<DocumentFile>()
 
         try {
             val source = context.contentResolver.openInputStream(sourceUri)
@@ -318,6 +318,7 @@ class TransportSplitter @Inject constructor(
                     }
 
                     unfinishedPart = null
+                    finishedParts += finalFile
                     jobDao.upsertPart(PartEntity(
                         id = UUID.randomUUID().toString(),
                         jobId = jobId,
@@ -359,12 +360,7 @@ class TransportSplitter @Inject constructor(
             Timber.e(e, "Transport split failed")
             // Clean up partial files
             try { unfinishedPart?.delete() } catch (ignored: Exception) {}
-            val actualTotal = totalParts
-            for (i in 1..actualTotal) {
-                val partName = PartName.ofBytePart(job.outputBaseName, i, actualTotal, padWidth)
-                subfolder.findFile("$partName.tmp")?.delete()
-                subfolder.findFile(partName)?.delete()
-            }
+            finishedParts.forEach { part -> try { part.delete() } catch (ignored: Exception) {} }
             // Before the database is asked: that throws when the job was cancelled
             if (subfolder !== outDir && subfolder.listFiles().isEmpty()) subfolder.delete()
             // A job the user cancelled stays cancelled instead of turning into a failure
@@ -372,5 +368,10 @@ class TransportSplitter @Inject constructor(
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(e, "Split failed")))
             }
         }
+    }
+
+    companion object {
+        /** The part files have room for two bytes of "part x of y". */
+        const val MAX_PARTS = 65535
     }
 }
