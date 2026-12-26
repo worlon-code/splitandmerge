@@ -56,6 +56,7 @@
 - Set Default Tracks leaves the forced flag of subtitles alone that you did not choose. (K-064)
 - Set Default Tracks shows the titles of tracks, such as "Commentary". (K-065)
 - Set Default Tracks can change the subtitles of a video without sound, and leaves a file out that it can't read. (K-066)
+- Every number of parts from 2 to 50 can be picked. The slider skipped 7, 12, 19 and eight more. (K-067)
 - A job that was cut off when the app was closed now says so in plain words.
 
 ⚡ IMPROVEMENTS
