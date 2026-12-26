@@ -141,6 +141,7 @@ class ScreenshotTest {
             )
         )
         every { mockJobDao.observeAll() } returns flowOf(dummyJobs)
+        every { mockJobDao.observeFinishedParts() } returns flowOf(emptyList())
         LibraryViewModel(mockJobDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
     }
     

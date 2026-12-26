@@ -22,7 +22,7 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 
 | ID | Severity | Status | Title |
 |---|---|---|---|
-| K-001 | KNOWN | OPEN | No resume after a cancelled / interrupted job (re-run starts at part 1). Lands in v0.0.3. |
+| K-001 | KNOWN | OPEN | A normal split can be resumed after the last finished part. Byte-exact splits and merges still start over after a failure or Cancel. |
 | K-002 | KNOWN | OPEN | Cloud-backed inputs (e.g. Drive content URIs) are refused. Workaround: copy to local storage. v0.0.2 adds an "Import to app cache" path. |
 | K-003 | KNOWN | OPEN | No two-pane treatment yet for S4, S7, S8, S15. Phone-style layout is rendered on tablets. v0.0.5+. |
 | K-004 | KNOWN | OPEN | Single-keyframe / static-GOP files cannot split. Error sheet directs the user to "Open with another app". A re-encode fallback lands in v1.1+. |
@@ -36,7 +36,7 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-025 | KNOWN | OPEN | Byte-split parts (`part_NN_TT.mkv`) carry an `.mkv` extension but are NOT individually playable — they are raw binary chunks with a 64-byte `MKVSLICE` frame header prefix. Players will attempt to open them and show garbage or errors. User is warned in the Split Config screen. No fix planned; this is an architectural consequence of byte-exact split. |
 | K-026 | MAJOR | OPEN | Set Default Tracks skips files written by FFmpeg, and so every file this app makes, because they have no spare space next to the track list. Needs the owner's decision: use the free space elsewhere in the file, or say why in plain words. (O9 in the [app check](APP_CHECK_2026-12-26.md).) |
 | K-027 | MINOR | OPEN | Parts made by version 0.0.16 or earlier don't carry their exact length. A merge works it out from the sound, which can be off by a picture or two at a join. New parts are exact. |
-| K-028 | KNOWN | OPEN | On Android 15 and later the background work of all jobs together is limited to 6 hours in 24. A job that hits it stops, says so and can be retried. It starts from the beginning (K-001). |
+| K-028 | KNOWN | OPEN | On Android 15 and later the background work of all jobs together is limited to 6 hours in 24. A job that hits it stops, says so and can be retried. A normal split can be resumed, and other jobs start from the beginning (K-001). |
 | K-029 | KNOWN | OPEN | Splitting and merging are built around MKV. Other formats can be split, but the parts are always MKV. Wider support is a far-future feature (T-139). |
 
 ## Resolved

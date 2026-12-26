@@ -95,6 +95,38 @@ class SplitMergeRoundTripTest {
         assertEquals("subtitle texts", 2, packetCounts(merged)[2])
     }
 
+    @Test
+    fun anInterruptedSplitMakesOnlyTheMissingPart() = runTest(timeout = TIMEOUT) {
+        val source = createRichMkv()
+        val split = job(JobType.SPLIT, "split").copy(
+            sourceUri = source.path, mode = SplitMode.EXACT_PARTS, requestedParts = PARTS
+        )
+        jobDao.upsert(split)
+        splitter.runSplit(split.id)
+        assertDone(split.id)
+
+        // As if the phone had switched off while the last part was being written
+        val made = jobDao.getPartsForJob(split.id)
+        val files = made.map { File(Uri.parse(it.sourceUri).path!!) }
+        val whole = files.last().length()
+        files.last().writeBytes(ByteArray(1000))
+        files.dropLast(1).forEach { it.setLastModified(1_000_000_000_000L) }
+        jobDao.upsertPart(made.last().copy(status = PartStatus.FAILED, sourceUri = null, sizeBytes = null))
+        jobDao.upsert(jobDao.getById(split.id)!!.copy(status = JobStatus.FAILED))
+        val folder = files.first().parentFile!!
+        val names = folder.list()!!.sorted()
+
+        jobDao.requeueJob(split.id, now = System.currentTimeMillis(), resume = true)
+        splitter.runSplit(split.id)
+
+        assertDone(split.id)
+        assertEquals("the same files, and no second folder", names, folder.list()!!.sorted())
+        assertEquals(listOf("split"), workingDir.list()!!.filter { it.startsWith("split") })
+        assertEquals(listOf(1, 2, 3), jobDao.getPartsForJob(split.id).map { it.index })
+        files.dropLast(1).forEach { assertEquals("${it.name} is left alone", 1_000_000_000_000L, it.lastModified()) }
+        assertEquals("size of the last part", whole.toDouble(), files.last().length().toDouble(), 100.0)
+    }
+
     private suspend fun checkRoundTrip(source: File) {
         val merged = splitAndMerge(source)
         val before = ffprobeEngine.probe(source.path)

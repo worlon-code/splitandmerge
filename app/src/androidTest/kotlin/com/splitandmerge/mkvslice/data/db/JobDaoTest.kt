@@ -129,6 +129,23 @@ class JobDaoTest {
     }
 
     @Test
+    fun resumingASplitKeepsItsFolderAndParts() = runBlocking {
+        val finished = part("a").copy(status = PartStatus.DONE)
+        dao.insertJobWithFiles(failedJob(JobType.SPLIT).copy(outputUri = "content://folder"), parts = listOf(finished, part("b")))
+        assertEquals(listOf(FinishedPartCount("job", 1)), dao.observeFinishedParts().first())
+
+        dao.requeueJob("job", now = 5L, resume = true)
+
+        assertEquals("content://folder", dao.nextQueued()?.outputUri)
+        assertEquals(2, dao.getPartsForJob("job").size)
+
+        dao.deleteParts(listOf("b"))
+        assertEquals(listOf(finished), dao.getPartsForJob("job"))
+        dao.deleteParts(emptyList())
+        assertEquals(1, dao.getPartsForJob("job").size)
+    }
+
+    @Test
     fun retryingDefaultTracksLeavesFinishedFilesAlone() = runBlocking {
         fun file(id: String, status: String, at: Long) = DefaultTrackFileResultEntity(
             id = id, jobId = "job", uri = "content://$id", displayName = id, status = status, reason = "r", createdAt = at

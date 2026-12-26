@@ -23,6 +23,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -32,6 +33,7 @@ import javax.inject.Inject
 sealed interface LibraryIntent {
     data class RowTapped(val jobId: String) : LibraryIntent
     data class RetryJob(val jobId: String) : LibraryIntent
+    data class ResumeJob(val jobId: String) : LibraryIntent
     data class DeleteJob(val jobId: String) : LibraryIntent
 }
 
@@ -133,8 +135,8 @@ class LibraryViewModel @Inject constructor(
     private val _navigationEvents = Channel<NavCommand>(Channel.BUFFERED)
     val navigationEvents = _navigationEvents.receiveAsFlow()
 
-    val state: StateFlow<LibraryState> = jobDao.observeAll()
-        .map { entities ->
+    val state: StateFlow<LibraryState> = combine(jobDao.observeAll(), jobDao.observeFinishedParts()) { entities, finished ->
+            val finishedParts = finished.associate { it.jobId to it.parts }
             val jobList = entities.map { entity ->
                 Job(
                     id = entity.id,
@@ -150,7 +152,14 @@ class LibraryViewModel @Inject constructor(
                     maxPartBytes = entity.targetCapBytes,
                     manifestPath = entity.manifestPath,
                     errorDetails = entity.errorMessage,
-                    progress = entity.progressPct / 100f
+                    progress = entity.progressPct / 100f,
+                    totalParts = entity.totalParts,
+                    // Without the folder, as in jobs from older versions, there is nothing to go on from
+                    finishedParts = if (entity.type == JobType.SPLIT && entity.outputUri != null) {
+                        finishedParts[entity.id] ?: 0
+                    } else {
+                        0
+                    }
                 )
             }
             LibraryState(jobs = jobList, isInitialLoad = false)
@@ -193,19 +202,26 @@ class LibraryViewModel @Inject constructor(
                 }
                 is LibraryIntent.RetryJob -> {
                     jobDao.requeueJob(intent.jobId, System.currentTimeMillis())
-
-                    // Trigger JobService queue pick-up
-                    val serviceIntent = Intent(context, JobService::class.java)
-                    try {
-                        context.startForegroundService(serviceIntent)
-                    } catch (e: Exception) {
-                        context.startService(serviceIntent)
-                    }
+                    startQueue()
+                }
+                is LibraryIntent.ResumeJob -> {
+                    jobDao.requeueJob(intent.jobId, System.currentTimeMillis(), resume = true)
+                    startQueue()
                 }
                 is LibraryIntent.DeleteJob -> {
                     jobDao.deleteById(intent.jobId)
                 }
             }
+        }
+    }
+
+    /** Has [JobService] look for waiting jobs. */
+    private fun startQueue() {
+        val serviceIntent = Intent(context, JobService::class.java)
+        try {
+            context.startForegroundService(serviceIntent)
+        } catch (e: Exception) {
+            context.startService(serviceIntent)
         }
     }
 }

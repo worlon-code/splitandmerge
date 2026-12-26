@@ -27,6 +27,7 @@ import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.StreamInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
@@ -88,16 +89,6 @@ class Splitter @Inject constructor(
             val actualTotalParts = plan.cuts.size + 1
             jobDao.updateProgress(jobId, JobStatus.RUNNING, 0, null, null, actualTotalParts, System.currentTimeMillis())
 
-            // Better to stop here than hours later, with a full phone and half of the parts
-            checkSpace(
-                outputDirUri = job.outputDirUri,
-                totalBytes = probeResult.format.sizeBytes,
-                largestPartBytes = largestPartBytes(
-                    probeResult.format.sizeBytes, probeResult.format.durationSeconds, plan.cuts
-                )
-            )
-
-            // 3. Create or resume parts
             val outDirUri = Uri.parse(job.outputDirUri)
             val outDir = if (outDirUri.scheme == "file") {
                 DocumentFile.fromFile(File(outDirUri.path!!))
@@ -105,10 +96,35 @@ class Splitter @Inject constructor(
                 DocumentFile.fromTreeUri(context, outDirUri)
             } ?: throw IllegalStateException("Cannot access output directory")
 
+            // The folder and the finished parts of an earlier run, if this job was interrupted
+            val savedParts = if (job.outputUri == null) emptyList() else jobDao.getPartsForJob(jobId)
+            val earlierFolder = if (savedParts.isEmpty()) null else findFolder(outDir, job.outputUri)
+            val keep = if (earlierFolder == null) emptyMap() else keptParts(
+                earlierFolder, savedParts, plan.cuts, probeResult.format.durationSeconds
+            )
+            jobDao.deleteParts(savedParts.filter { keep[it.index]?.id != it.id }.map { it.id })
+
+            // Better to stop here than hours later, with a full phone and half of the parts
+            checkSpace(
+                outputDirUri = job.outputDirUri,
+                totalBytes = (probeResult.format.sizeBytes - keep.values.sumOf { it.sizeBytes ?: 0L }).coerceAtLeast(0L),
+                largestPartBytes = largestPartBytes(
+                    probeResult.format.sizeBytes, probeResult.format.durationSeconds, plan.cuts
+                )
+            )
+
+            // 3. Create or resume parts
             val manifestParts = mutableListOf<ManifestPart>()
 
-            // Ensure subfolder is created
-            createdFolder = outDir.createDirectory(job.outputBaseName)
+            if (earlierFolder != null && keep.isNotEmpty()) {
+                Timber.i("Resuming job $jobId: ${keep.size} of $actualTotalParts parts are finished")
+                createdFolder = earlierFolder
+                removeUnfinishedFiles(earlierFolder, savedParts)
+            } else {
+                createdFolder = outDir.createDirectory(job.outputBaseName)
+                // Without a folder of its own a job can't tell its files from the user's, so it can't resume
+                jobDao.setOutputUri(jobId, createdFolder?.uri?.toString())
+            }
             val subfolder = createdFolder ?: outDir
 
             jobProgressTracker.setPhaseHint(jobId, null)
@@ -127,6 +143,7 @@ class Splitter @Inject constructor(
                 val partStart = lastCut
                 val partEnd = cut
                 processPart(
+                    finished = keep[index],
                     jobId = jobId,
                     index = index,
                     startSec = partStart,
@@ -146,6 +163,7 @@ class Splitter @Inject constructor(
             // Final part
             val index = plan.cuts.size + 1
             processPart(
+                finished = keep[index],
                 jobId = jobId,
                 index = index,
                 startSec = lastCut,
@@ -214,7 +232,9 @@ class Splitter @Inject constructor(
         }
     }
 
+    /** Makes one part. If it is [finished] already, it only gets its line in the list of parts. */
     private suspend fun processPart(
+        finished: PartEntity?,
         jobId: String,
         index: Int,
         startSec: Double,
@@ -229,6 +249,11 @@ class Splitter @Inject constructor(
         streams: List<StreamInfo>,
         covers: List<AttachedFile>
     ) {
+        if (finished != null) {
+            manifestParts.add(ManifestPart(index, finished.name, startSec, endSec, finished.sizeBytes ?: 0L))
+            return
+        }
+
         // A file that is already there may be the user's own, so write next to it
         val partName = freeFileName(outDir, String.format("%s.part%03d.mkv", baseName, index))
 
@@ -330,7 +355,8 @@ class Splitter @Inject constructor(
                 }
                 writtenUri = destDocFile.uri.toString()
                 writtenName = destDocFile.name?.ifBlank { null } ?: partName
-                finalSize = destDocFile.length()
+                // Some storage apps don't tell the size of a new file at once
+                finalSize = destDocFile.length().takeIf { it > 0 } ?: tempFile.length()
             }
         } finally {
             tempFile.delete()
@@ -338,17 +364,35 @@ class Splitter @Inject constructor(
 
         manifestParts.add(ManifestPart(index, writtenName, startSec, endSec, finalSize))
 
-        jobDao.upsertPart(PartEntity(
-            id = partId,
-            jobId = jobId,
-            index = index,
-            name = writtenName,
-            sourceUri = writtenUri,
-            startSec = startSec,
-            endSec = endSec,
-            sizeBytes = finalSize,
-            status = PartStatus.DONE
-        ))
+        // The file is complete, so it counts as finished even if the job is being cancelled
+        withContext(NonCancellable) {
+            jobDao.upsertPart(PartEntity(
+                id = partId,
+                jobId = jobId,
+                index = index,
+                name = writtenName,
+                sourceUri = writtenUri,
+                startSec = startSec,
+                endSec = endSec,
+                sizeBytes = finalSize,
+                status = PartStatus.DONE
+            ))
+        }
+    }
+
+    private fun findFolder(outDir: DocumentFile, folderUri: String?): DocumentFile? =
+        outDir.listFiles().firstOrNull { it.isDirectory && it.uri.toString() == folderUri }
+
+    private fun keptParts(
+        folder: DocumentFile, saved: List<PartEntity>, cuts: List<Double>, durationSec: Double
+    ): Map<Int, PartEntity> {
+        val sizes = folder.listFiles().associate { it.name to it.length() }
+        return FinishedParts.toKeep(saved, cuts, durationSec) { sizes[it.name] }
+    }
+
+    /** A part that was being written when the phone switched off leaves a broken file behind. */
+    private fun removeUnfinishedFiles(folder: DocumentFile, saved: List<PartEntity>) {
+        saved.filter { it.status != PartStatus.DONE }.forEach { folder.findFile(it.name)?.delete() }
     }
 
     /** A path that FFmpeg can open. For a file behind a content address it works only once. */

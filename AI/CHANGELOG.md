@@ -7,6 +7,9 @@
 
 ## [Unreleased]
 
+🚀 NEW FEATURES
+- A split that was cancelled, failed or stopped can be resumed. The finished parts are kept, and only the rest is made.
+
 🔧 BUG FIXES
 - Set Default Tracks no longer damages videos in which several tracks have no stored flag, and a job in which every file failed no longer says Done.
 - Merging keeps every video, audio and subtitle track, chapters, fonts, covers, the title, and the default and forced tracks.

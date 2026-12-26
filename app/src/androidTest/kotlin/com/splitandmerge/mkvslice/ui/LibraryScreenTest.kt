@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.splitandmerge.mkvslice.data.db.FinishedPartCount
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
@@ -12,6 +14,7 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.ui.library.LibraryScreen
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
@@ -40,9 +43,12 @@ class LibraryScreenTest {
             sourceUri = "content://source/1",
             outputDirUri = "content://out/1",
             outputBaseName = "TestFailedApp",
-            outputContainer = ".mkv"
+            outputContainer = ".mkv",
+            totalParts = 5,
+            outputUri = "content://folder/1"
         )
         every { mockDao.observeAll() } returns flowOf(listOf(failedJob))
+        every { mockDao.observeFinishedParts() } returns flowOf(listOf(FinishedPartCount("failed-1", 3)))
         every { mockDao.observeById("failed-1") } returns flowOf(failedJob)
         coEvery { mockDao.getById("failed-1") } returns failedJob
 
@@ -76,5 +82,13 @@ class LibraryScreenTest {
         waitForText("Error Message")
         composeTestRule.onNodeWithText("Error Message").assertIsDisplayed()
         composeTestRule.onNodeWithText("Codec error: subtitle not supported").assertIsDisplayed()
+
+        // Three parts are there already, so the job can carry on
+        composeTestRule.onNodeWithText("3 of 5 parts are finished. Resume makes only the rest.").assertExists()
+        composeTestRule.onNodeWithText("Start over").assertExists()
+        composeTestRule.onNodeWithText("Resume").performScrollTo().performClick()
+        composeTestRule.waitUntil(10_000) {
+            runCatching { coVerify { mockDao.requeueJob("failed-1", any(), resume = true) } }.isSuccess
+        }
     }
 }

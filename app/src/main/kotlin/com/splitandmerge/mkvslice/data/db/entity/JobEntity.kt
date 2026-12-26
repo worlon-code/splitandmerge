@@ -29,14 +29,14 @@ data class JobEntity(
     val etaSeconds: Int? = null,        // Estimated time remaining
     val totalParts: Int? = null,        // Actual calculated parts by CutPlanner
     @ColumnInfo(defaultValue = "STRUCTURAL") val splitFormat: String = "STRUCTURAL",
-    val outputUri: String? = null,      // The merged file, once written. Split parts keep theirs in PartEntity
+    val outputUri: String? = null,      // The merged file, once written, or the folder with a split's parts
 )
 
 /**
  * The same job, ready to run again. It joins the end of the queue, and nothing of the last run stays
- * on its row.
+ * on its row. Only a job that is to [resume] keeps the folder with its finished parts.
  */
-fun JobEntity.queuedAgain(now: Long): JobEntity = copy(
+fun JobEntity.queuedAgain(now: Long, resume: Boolean = false): JobEntity = copy(
     status = JobStatus.QUEUED,
     progressPct = 0,
     errorMessage = null,
@@ -44,7 +44,7 @@ fun JobEntity.queuedAgain(now: Long): JobEntity = copy(
     updatedAt = now,
     speedMbs = null,
     etaSeconds = null,
-    outputUri = null
+    outputUri = if (resume) outputUri else null
 )
 
 /** The same job after Android ended the background work. */
@@ -60,4 +60,4 @@ fun JobEntity.stoppedByTimeLimit(now: Long): JobEntity = copy(
 /** Android 15 and later give an app 6 hours of this kind of background work a day. */
 const val TIME_LIMIT_MESSAGE =
     "Android allows 6 hours of background work a day, and this job reached that limit. " +
-        "Keep the app open and tap Retry to start it again."
+        "Keep the app open and start it again from here."

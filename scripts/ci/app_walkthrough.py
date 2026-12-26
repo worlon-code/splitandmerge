@@ -580,6 +580,9 @@ def merge_job(tag, names, folder):
 @step
 def merge_structural():
     parts = [p for p in files_on_device(OUT) if re.search(r"part\d+.*\.mkv$", p)]
+    lists = [p for p in files_on_device(OUT) if p.endswith(".split.json")]
+    check("split: the list of parts is in the parts' folder",
+          bool(lists) and all(os.path.dirname(p) in {os.path.dirname(x) for x in parts} for p in lists), str(lists))
     parts.sort()
     if len(parts) < 2:
         print("  the app made no parts here, so the merge uses parts cut on the computer")

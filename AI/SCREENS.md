@@ -235,6 +235,7 @@ Notes / edge cases
 - Title: original/cleaned filename + status badge.
 - Body: cancellation or failure timestamp, and failure error logs inside a tonal expandable container.
 - Buttons: Retry (runs the same job again; files that are done are left alone) / Delete row.
+- A split with finished parts shows "3 of 5 parts are finished" with Resume and Start over instead of Retry.
 - Constraints: width capped at 600dp on tablets.
 
 ## 4. Per-screen sample data

@@ -78,7 +78,8 @@ fun HelpScreen(
                 steps = listOf(
                     "Choose a video file via the system file picker.",
                     "Configure size limit caps (in GB) or specify part quantities to split by.",
-                    "Preview segment locations, check keep-screen-on state, and execute the in-place split operation."
+                    "Preview segment locations, check keep-screen-on state, and execute the in-place split operation.",
+                    "If a split stops halfway, tap it in the library and choose Resume. The finished parts are kept."
                 )
             )
 

@@ -60,6 +60,7 @@ internal fun LibraryNavigation(
         JobDetailSheet(
             job = job,
             onRetry = { viewModel.handleIntent(LibraryIntent.RetryJob(job.id)) },
+            onResume = { viewModel.handleIntent(LibraryIntent.ResumeJob(job.id)) },
             onDelete = { viewModel.handleIntent(LibraryIntent.DeleteJob(job.id)) },
             onDismiss = { detailSheetJob = null }
         )

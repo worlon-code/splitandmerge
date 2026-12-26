@@ -163,7 +163,7 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | ID | Status | Title | Target |
 |---|---|---|---|
 | T-100 | TODO | "Import to app cache" for cloud-backed inputs (K-002). | v0.0.2 |
-| T-101 | TODO | Resume cancelled / interrupted jobs (K-001). | v0.0.3 |
+| T-101 | DONE, not released | Resume interrupted splits ([#45](https://github.com/worlon-code/splitandmerge/issues/45), [plan](plans/2026-12-26-resume-split.md)) | next |
 | T-102 | TODO | Per-job "disable cleanup" toggle (K-006). | v0.0.4 |
 | T-103 | TODO | Two-pane treatments for S4 / S7 / S8 / S15 (K-003). | v0.0.5+ |
 | T-104 | TODO | Strip-metadata toggle. | v0.0.6 |
