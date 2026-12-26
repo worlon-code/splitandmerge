@@ -131,6 +131,23 @@ class SplitConfigViewModelTest {
     }
 
     @Test
+    fun aSavedFolderThatIsGone_isSaidBeforeTheSplitGoesOn() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://gone"))
+        every { outputFolderValidator.validate("content://gone", any(), any()) } returns OutputFolderValidation.NotReachable
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, context
+        )
+
+        org.junit.Assert.assertFalse(viewModel.isFolderReady())
+        assertEquals(OutputFolderValidation.NotReachable, viewModel.validationResult.value)
+
+        // The card is back in the phone
+        every { outputFolderValidator.validate("content://gone", any(), any()) } returns OutputFolderValidation.Ok
+        org.junit.Assert.assertTrue(viewModel.isFolderReady())
+        assertNull(viewModel.validationResult.value)
+    }
+
+    @Test
     fun onFolderPicked_validUri_callsValidator_persistsToDataStore_andClearsDialog() = runTest {
         val folder = "content://valid_folder"
         val needed = 2000000000L

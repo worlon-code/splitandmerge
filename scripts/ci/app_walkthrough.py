@@ -73,7 +73,11 @@ class Node:
         return self.text or self.desc
 
 
+last_dump_note = None
+
+
 def nodes():
+    global last_dump_note
     for _ in range(4):
         raw = adb("exec-out", "uiautomator", "dump", "/dev/tty", timeout=40)
         i, j = raw.find("<?xml"), raw.rfind("</hierarchy>")
@@ -83,6 +87,10 @@ def nodes():
             except ET.ParseError:
                 pass
         time.sleep(1)
+    note = " ".join(raw.split())[-200:] + " | " + " ".join(shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'").split())
+    if note != last_dump_note:  # the screen can't be read, for example while something keeps moving
+        print("  no screen tree:", note, flush=True)
+        last_dump_note = note
     return []
 
 
@@ -1097,6 +1105,10 @@ def tablet_problems():
             t = screen("79_tablet_folder_gone_2")
         check("tablet: a missing output folder gets a message", "Folder unavailable" in t, str(t)[:300])
         shell(f"mv {OUT}_away {OUT}")
+        if "Folder unavailable" in t:
+            tap("Cancel")
+            tap("Continue", scrolls=2)
+            check("tablet: the split goes on when the folder is back", wait("Confirm Split", 10) is not None)
 
         start(clear=True)
         tap("Pick folder")
