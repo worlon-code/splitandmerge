@@ -944,6 +944,48 @@ def lock_the_screen():
 
 
 @step
+def resume_after_the_app_is_killed():
+    """The app dies in the middle of a long split. Resume keeps the finished parts."""
+    push_long_video()
+    shell(f"rm -rf {OUT}/*")
+    start()
+    queue_split("long.mkv")
+    label = wait_job(["Splitting part 2", "Splitting part 3", "Completed Successfully", "Failed"], 240)
+    shell(f"am force-stop {PKG}")
+    if not check("resume: the app is killed half-way", str(label).startswith("Splitting part"), str(label)):
+        return
+    stat = f"find {OUT} -name '*.mkv' -exec stat -c '%n %s %Y' {{}} ';'"
+    killed_at = int(shell("date +%s").strip())
+    print("  left after the kill:", shell(stat).replace("\n", " | "))
+    start()
+    got = job_status("long")
+    tap("long", contains=True)
+    time.sleep(1)
+    t = screen("88_job_to_resume")
+    check("resume: the job offers it and counts the finished parts", got == "FAILED" and "Resume" in t and
+          any("parts are finished" in x or "part is finished" in x or "is finished" in x for x in t), f"{got} {str(t)[:300]}")
+    tap("Resume")
+    end = wait_job(["Completed Successfully", "Failed"], 240) if find("Cancel Job") or wait("Cancel Job", 5) else None
+    if not end:  # the list stays on the screen: follow the job there
+        end = {"DONE": "Completed Successfully"}.get(wait_status("long", ("DONE", "FAILED"), 240))
+    screen("89_resumed")
+    lines = [x.rsplit(" ", 2) for x in shell(stat).splitlines() if x.startswith("/")]
+    print("  after Resume:", lines)
+    check("resume: the split finishes", end == "Completed Successfully" and len(lines) == 3, f"{end}, {len(lines)} parts")
+    kept = [x[0] for x in lines if int(x[2]) <= killed_at]
+    check("resume: the finished parts are not made again", 0 < len(kept) < len(lines), str(kept))
+    frames = 0
+    for path, _, _ in lines:
+        dst = os.path.join(WORK, "resumed_" + os.path.basename(path))
+        adb("pull", path, dst, timeout=300)
+        frames += probe(dst)[2]
+    want = probe(f"{WORK}/long.mkv")[2]
+    check("resume: together the parts have the whole video", 0 <= frames - want <= 9, f"{frames} pictures, source {want}")
+    crashed("resume")
+    shell(f"rm -rf {OUT}/*")
+
+
+@step
 def background_time_limit():
     """Android 15 ends background work after 6 hours in a day. Here it gets 8 seconds."""
     if int(shell("getprop ro.build.version.sdk").strip() or 0) < 35:
