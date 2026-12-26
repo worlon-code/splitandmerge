@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -64,6 +65,11 @@ internal fun LibraryNavigation(
             onDelete = { viewModel.handleIntent(LibraryIntent.DeleteJob(job.id)) },
             onDismiss = { detailSheetJob = null }
         )
+    }
+
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        viewModel.rollbackMessages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
 
     val orphanJournals by viewModel.orphanJournals.collectAsState()
