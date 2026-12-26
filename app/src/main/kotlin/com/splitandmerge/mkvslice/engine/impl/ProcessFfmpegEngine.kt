@@ -12,6 +12,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import timber.log.Timber
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -34,11 +35,13 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
 
         Timber.tag("ENGINE").d("start token=%s args=%s", token, args)
 
+        val isOver = AtomicBoolean(false)
         val session = FFmpegKit.executeWithArgumentsAsync(
             args.toTypedArray(),
             /* completeCallback */ { session ->
                 val exit = session.returnCode?.value ?: -1
                 Timber.tag("ENGINE").d("done token=%s exit=%d", token, exit)
+                isOver.set(true)
                 activeSessions.remove(token)
                 // Waits for a place in the queue. If this one got lost, a failed run would pass for a good one
                 trySendBlocking(EngineEvent.Completed(exit))
@@ -55,6 +58,8 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
         )
 
         activeSessions[token] = session.sessionId
+        // A short run can be over before it is noted here. There is nothing left to cancel then
+        if (isOver.get()) activeSessions.remove(token)
         Timber.tag("ENGINE").d("start sessionId=%d token=%s", session.sessionId, token)
 
         awaitClose {
