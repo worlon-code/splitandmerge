@@ -103,7 +103,8 @@ class JobProgressViewModelTest {
             context = mockContext
         )
         
-        val state = viewModel.state.first()
+        // The parts are looked at on another thread, so the state is not there at once
+        val state = viewModel.state.first { it.jobId == jobId }
         assertNull(state.phaseHint)
     }
 
