@@ -113,8 +113,10 @@ Notes:
   It works in thousandths of a second, the unit of Matroska. The filter's own `tb` is the unit of the
   source in this FFmpeg build, and is wrong for MP4 and TS (K-081).
 - The first part has no `-ss`: sound in an MP4 can start a little before 0, and `-ss 0` skips it (K-080).
-- The next part's keyframe is kept in both parts, because the last pictures of an HEVC part can need
-  it. A merge puts both copies at the same time.
+- The next part's keyframe is in both parts only where the last pictures of a part can need it, which is
+  common in HEVC films. Reading the keyframes shows where: a picture is stored after the keyframe and
+  shown before it (`Keyframe.isNeededBefore`). A merge leaves the second copy out with a `noise=drop`
+  filter that remembers the time of the last keyframe (`MergePlan`, K-082).
 - `MKVSLICE_PART_SECONDS` lets a merge start the next part at its exact place (O3 in the
   [app check](APP_CHECK_2026-12-26.md)).
 - Subtitles that MKV can't hold and that aren't text stop the job with an explanation.

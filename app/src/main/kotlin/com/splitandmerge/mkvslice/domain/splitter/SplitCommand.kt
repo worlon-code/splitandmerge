@@ -12,6 +12,7 @@ object SplitCommand {
      * FFmpeg command that copies one part, from [startSec] to [endSec], without re-encoding.
      * Both times are timestamps as stored in the source, and [startSec] is on a keyframe.
      * [streams] are the source's tracks, and the ones in [leftOut] don't go into the part.
+     * [keepsNextKeyframe] is for a part whose last pictures can need the next part's first one.
      */
     fun build(
         source: String,
@@ -21,7 +22,8 @@ object SplitCommand {
         isLastPart: Boolean,
         streams: List<StreamInfo> = emptyList(),
         covers: List<AttachedFile> = emptyList(),
-        leftOut: Set<Int> = emptySet()
+        leftOut: Set<Int> = emptySet(),
+        keepsNextKeyframe: Boolean = true
     ): List<String> = buildList {
         val from = cutTime(startSec)
         val kept = streams.filter { it.index !in leftOut }
@@ -56,7 +58,7 @@ object SplitCommand {
                 if (SubtitleTracks.isConverted(stream)) { add("-bsf:s:$i"); add("noise=drop=$EARLY_TEXT") }
             }
         }
-        pictureFilter(startSec, endSec, isLastPart)?.let { add("-bsf:v"); add(it) }
+        pictureFilter(startSec, endSec, isLastPart, keepsNextKeyframe)?.let { add("-bsf:v"); add(it) }
         add("-avoid_negative_ts"); add("make_zero")
         add("-map_metadata"); add("0")
         add("-map_chapters"); add("0")
@@ -83,12 +85,13 @@ object SplitCommand {
      * Drops the pictures that belong to the parts next to this one. A video is stored in decoding
      * order, so around each keyframe there are pictures that are shown on the other side of it.
      *
-     * The next part's keyframe is kept: in many HEVC films the last pictures of this part need it.
-     * A merge puts both copies of it at the same time.
+     * In many HEVC films the last pictures of a part need the next part's keyframe, which is then in
+     * both parts. A merge takes the second copy out ([MergePlan]).
      */
-    private fun pictureFilter(startSec: Double, endSec: Double, isLastPart: Boolean): String? {
+    private fun pictureFilter(startSec: Double, endSec: Double, isLastPart: Boolean, keepsNextKeyframe: Boolean): String? {
         val early = "lt($PICTURE_TIME\\,-0.001)".takeIf { startSec > 0.0 }
-        val late = "gte($PICTURE_TIME\\,${seconds(endSec - startSec - 0.001)})*not(key)".takeIf { !isLastPart }
+        val late = "gte($PICTURE_TIME\\,${seconds(endSec - startSec - 0.001)})${if (keepsNextKeyframe) "*not(key)" else ""}"
+            .takeIf { !isLastPart }
         return listOfNotNull(early, late).joinToString("+").ifEmpty { null }?.let { "noise=drop=$it" }
     }
 

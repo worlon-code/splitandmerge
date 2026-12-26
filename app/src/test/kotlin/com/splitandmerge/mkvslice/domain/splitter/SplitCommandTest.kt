@@ -56,6 +56,15 @@ class SplitCommandTest {
     }
 
     @Test
+    fun `the next part's keyframe is only kept when a picture before it can need it`() {
+        fun part(keeps: Boolean) = SplitCommand.build(
+            "in.mp4", "out.mkv", startSec = 0.0, endSec = 10.0, isLastPart = false, keepsNextKeyframe = keeps
+        ).after("-bsf:v")
+        assertEquals("noise=drop=gte(pts*0.001\\,9.999000)", part(keeps = false))
+        assertEquals("noise=drop=gte(pts*0.001\\,9.999000)*not(key)", part(keeps = true))
+    }
+
+    @Test
     fun `the last part runs to the end and has no length written into it`() {
         val last = SplitCommand.build("in.mkv", "out.mkv", startSec = 25.5, endSec = 40.0, isLastPart = true)
         assertTrue("-copypriorss" in last)

@@ -17,7 +17,7 @@ class KeyframeReaderTest {
     """.trimIndent().toByteArray()
 
     private val expected =
-        listOf(Keyframe(0.0, 1250L), Keyframe(2.0, 34839L), Keyframe(4.0, 69059L), Keyframe(6.0, null))
+        listOf(0.0 to 1250L, 2.0 to 34839L, 4.0 to 69059L, 6.0 to null).map { Keyframe(it.first, it.second, isNeededBefore = false) }
 
     @Test
     fun `keyframes come with their place in the file, in order of time`() {
@@ -38,6 +38,19 @@ class KeyframeReaderTest {
             }
             assertEquals("pieces of $size bytes", expected, reader.keyframes())
         }
+    }
+
+    @Test
+    fun `a keyframe is needed before it is shown when an earlier picture is stored after it`() {
+        fun isNeeded(vararg after: String): Boolean {
+            val lines = (listOf("1.900000,10,___", "2.000000,20,K__") + after + listOf("4.000000,90,K__", "3.900000,99,___"))
+                .joinToString("\n", postfix = "\n").toByteArray()
+            return KeyframeReader().apply { accept(lines, lines.size) }.keyframes().first().isNeededBefore
+        }
+        assertEquals(false, isNeeded("2.166667,30,___", "2.041667,40,___"))
+        assertEquals(true, isNeeded("1.958333,30,___", "2.041667,40,___"))
+        assertEquals(true, isNeeded("2.166667,30,___", "1.958333,40,___"))
+        assertEquals("a file without times", true, isNeeded("N/A,30,___"))
     }
 
     @Test

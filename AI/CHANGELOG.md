@@ -14,6 +14,7 @@
 - Several videos can be picked at once. They get the same settings, and are split one after the other.
 
 🔧 BUG FIXES
+- A split and merged video no longer shows one picture twice at each cut. (K-082)
 - A split and merged MP4 or TS video no longer shows a picture out of place at a cut. (K-081)
 - The first part of an MP4 keeps the very start of the sound. (K-080)
 - On a tablet, "Recent Jobs" and the Rename button no longer wrap into a narrow column, and the form for a new cleanup pattern has room when the tablet is on its side. (K-078, K-079)

@@ -74,8 +74,11 @@ data class ProbeResult(
     val chapters: List<ChapterInfo> = emptyList()
 )
 
-/** A picture that starts a new part. [position] is where it is in the file, in bytes, if that is known. */
-data class Keyframe(val time: Double, val position: Long? = null)
+/**
+ * A picture that starts a new part. [position] is where it is in the file, in bytes, if that is known.
+ * [isNeededBefore] is false when no picture that is shown before this one can need it.
+ */
+data class Keyframe(val time: Double, val position: Long? = null, val isNeededBefore: Boolean = true)
 
 interface FfprobeEngine {
     suspend fun probe(uri: String): ProbeResult

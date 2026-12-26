@@ -27,8 +27,17 @@ internal class KeyframeReader {
     private fun endLine() {
         val fields = line.toString().trim().split(",")
         line.clear()
-        if (fields.size < 3 || !fields[2].startsWith("K")) return
-        val time = fields[0].toDoubleOrNull() ?: return
-        found += Keyframe(time, fields[1].toLongOrNull())
+        if (fields.size < 3) return
+        val time = fields[0].toDoubleOrNull()
+        if (fields[2].startsWith("K")) {
+            if (time != null) found += Keyframe(time, fields[1].toLongOrNull(), isNeededBefore = false)
+            return
+        }
+        // Pictures are stored in the order in which they are decoded. One that is stored after a
+        // keyframe and shown before it can need it. Without a time, nobody can tell.
+        val last = found.lastOrNull() ?: return
+        if (!last.isNeededBefore && (time == null || time < last.time)) {
+            found[found.lastIndex] = last.copy(isNeededBefore = true)
+        }
     }
 }
