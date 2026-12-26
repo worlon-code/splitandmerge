@@ -74,6 +74,8 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-058 | MAJOR | FIXED, not released | A video with a very long name could not be split. Android allows 255 bytes for a name, and one letter takes 3 of them in Telugu or Hindi, so about 80 letters were too many once ".part001.mkv" was added. A byte-exact split also failed when the name had a character that Android replaces, such as ":" in a name from a cloud app. |
 | K-059 | MINOR | FIXED, not released | A split or merge could be started when the saved output folder was gone or full. The job failed later. Only a newly picked folder was checked. |
 | K-060 | MODERATE | FIXED, not released | The title cleanup cut names that end with a hyphen and a word: "Spider-Man" became "Spider". This was the name for new parts, merged videos and Rename Videos. |
+| K-061 | MINOR | FIXED, not released | Cancelling a byte-exact split left an empty folder with the name of the video in the output folder. |
+| K-062 | MODERATE | FIXED, not released | Tapping Cancel twice quickly could also cancel the next job in the queue. Cancel tapped just as a job finished marked the finished job as cancelled. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

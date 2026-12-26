@@ -49,6 +49,9 @@ fun JobEntity.queuedAgain(now: Long, resume: Boolean = false): JobEntity = copy(
     outputUri = if (resume) outputUri else null
 )
 
+/** Whether Cancel still has something to stop. */
+fun JobEntity.canBeCancelled(): Boolean = status == JobStatus.QUEUED || status == JobStatus.RUNNING
+
 /** The same job after Android ended the background work. */
 fun JobEntity.stoppedByTimeLimit(now: Long): JobEntity = copy(
     status = JobStatus.FAILED,
