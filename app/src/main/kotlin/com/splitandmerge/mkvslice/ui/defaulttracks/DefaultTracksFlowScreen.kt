@@ -561,11 +561,10 @@ fun FileRowItem(
                         }
                     } else {
                         val currentDefaultSub = file.subtitleTracks.find { it.flagDefault == 1 }
+                            ?: file.subtitleTracks.firstOrNull()
                         if (currentDefaultSub != null) {
                             val forcedText = if (currentDefaultSub.flagForced == 1) " [F]" else ""
                             "SUB: Track ${currentDefaultSub.trackNumber} (${currentDefaultSub.language.uppercase()})$forcedText"
-                        } else if (file.subtitleTracks.isNotEmpty()) {
-                            "SUB: None"
                         } else {
                             null
                         }
