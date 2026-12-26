@@ -1,6 +1,7 @@
 package com.splitandmerge.mkvslice.domain.smooth
 
 import android.graphics.Color
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -134,7 +135,7 @@ class SmoothEncoderTest {
 
         smoothEncoder.run(id)
 
-        assertEquals("${jobDao.getById(id)!!.errorMessage}", JobStatus.DONE, jobDao.getById(id)!!.status)
+        assertEquals("${jobDao.getById(id)!!.errorMessage} ${videoDecoders()}", JobStatus.DONE, jobDao.getById(id)!!.status)
         val made = File(outDir, "Film (smooth).mkv")
         val after = probeEngine.probe(made.path)
         assertTrue("still ${after.streams.first().codecName}", after.streams.first().codecName in setOf("h264", "hevc"))
@@ -145,6 +146,11 @@ class SmoothEncoderTest {
         source.delete()
         Unit
     }
+
+    /** Says what the device has, when a video could not be read. */
+    private fun videoDecoders() = MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos
+        .filter { info -> !info.isEncoder && info.supportedTypes.any { it.startsWith("video/") } }
+        .joinToString(prefix = "Decoders: ") { "${it.name} ${it.supportedTypes.joinToString("+")}" }
 
     private fun asset(name: String) = File(context.cacheDir, name).apply {
         InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
