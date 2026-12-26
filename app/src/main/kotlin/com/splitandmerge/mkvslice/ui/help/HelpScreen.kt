@@ -90,7 +90,7 @@ fun HelpScreen(
                 imageRes = R.drawable.s10_merge_order,
                 steps = listOf(
                     "Select multiple part files that you wish to concatenate.",
-                    "Drag and drop to adjust the chronological order of the parts.",
+                    "Tap the up and down arrows on a part to change the order.",
                     "Verify segment continuity and kick off the merge process (no re-encoding, extremely fast)."
                 )
             )
