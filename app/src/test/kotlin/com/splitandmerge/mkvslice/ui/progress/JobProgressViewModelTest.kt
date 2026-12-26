@@ -162,4 +162,33 @@ class JobProgressViewModelTest {
         assertEquals("Merging part 2 of 3", mergeLabel(50, 3, true))
         assertEquals("Merging part 3 of 3", mergeLabel(100, 3, true))
     }
+
+    @Test
+    fun `a smooth seeking job says which of its steps it is at`() = runTest {
+        every { mockDao.observeById("job_smooth") } returns MutableStateFlow(
+            JobEntity(
+                id = "job_smooth", type = JobType.SMOOTH, createdAt = 1000L, updatedAt = 1000L, status = JobStatus.RUNNING,
+                outputBaseName = "Film (smooth)", outputContainer = ".mkv", sourceUri = "content://source",
+                outputDirUri = "content://out", progressPct = 10
+            )
+        )
+        fun label(hint: JobPhaseHint?) {
+            jobProgressTracker.setPhaseHint("job_smooth", hint)
+        }
+        val viewModel = JobProgressViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("jobId" to "job_smooth")),
+            jobDao = mockDao,
+            jobProgressTracker = jobProgressTracker,
+            partModeDetector = mockk(relaxed = true),
+            context = mockContext
+        )
+        for ((hint, text) in listOf(
+            JobPhaseHint.Analyzing to "Looking at the video",
+            null to "Re-encoding the picture",
+            JobPhaseHint.Finalizing to "Putting the tracks together"
+        )) {
+            label(hint)
+            assertEquals(text, viewModel.state.first { it.jobId == "job_smooth" && it.phaseLabel == text }.phaseLabel)
+        }
+    }
 }

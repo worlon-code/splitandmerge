@@ -26,6 +26,7 @@ object VideoScanner {
         context: Context,
         treeUri: Uri,
         includeSubfolders: Boolean,
+        extensions: Set<String> = VIDEO_EXTENSIONS,
         onProgress: (Int) -> Unit
     ): ScanResult {
         var scanCount = 0
@@ -84,7 +85,7 @@ object VideoScanner {
                         } else {
                             val dotIdx = displayName.lastIndexOf('.')
                             val extLower = if (dotIdx >= 0) displayName.substring(dotIdx + 1).lowercase() else ""
-                            if (VIDEO_EXTENSIONS.contains(extLower)) {
+                            if (extLower in extensions) {
                                 videoFiles.add(
                                     TempVideoFile(
                                         uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId),

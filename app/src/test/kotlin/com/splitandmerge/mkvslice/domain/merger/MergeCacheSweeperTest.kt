@@ -37,6 +37,11 @@ class MergeCacheSweeperTest {
         assertTrue(MergeCacheSweeper.isWhitelisted("attached_font_12"))
     }
 
+    @Test fun `isWhitelisted - what smooth seeking works with`() {
+        assertTrue(MergeCacheSweeper.isWhitelisted("smooth_picture.ts"))
+        assertTrue(MergeCacheSweeper.isWhitelisted("smooth_result.mkv"))
+    }
+
     @Test fun `isWhitelisted - concat dot txt exact`() {
         assertTrue(MergeCacheSweeper.isWhitelisted("concat.txt"))
     }

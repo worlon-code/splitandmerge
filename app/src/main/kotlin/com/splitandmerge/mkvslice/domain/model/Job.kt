@@ -3,7 +3,9 @@ package com.splitandmerge.mkvslice.domain.model
 enum class JobType {
     SPLIT,
     MERGE,
-    SET_DEFAULT_TRACKS
+    SET_DEFAULT_TRACKS,
+    /** Re-encodes the picture, so that a player can jump anywhere at once. */
+    SMOOTH
 }
 
 enum class JobStatus {

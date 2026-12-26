@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.Button
@@ -56,7 +57,8 @@ fun LibraryScreenTablet(
     onNavigateToJobDetail: (String) -> Unit,
     onNavigateToSplitResult: (String) -> Unit,
     onNavigateToMergeResult: (String) -> Unit,
-    onStartSplitManyFlow: (uris: List<String>) -> Unit = {}
+    onStartSplitManyFlow: (uris: List<String>) -> Unit = {},
+    onStartSmoothFlow: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
     val jobs = state.jobs
@@ -105,6 +107,17 @@ fun LibraryScreenTablet(
             floatingActionButton = {
                 Column(horizontalAlignment = Alignment.End) {
                     FloatingActionButton(
+                        onClick = onStartSmoothFlow,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    ) {
+                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.FastForward, contentDescription = "Smooth Seeking")
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Smooth seeking")
+                        }
+                    }
+                    FloatingActionButton(
                         onClick = onStartDefaultTracksFlow,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -152,17 +165,14 @@ fun LibraryScreenTablet(
                         .fillMaxHeight()
                         .padding(16.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Recent Jobs",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f)
-                        )
+                    // Held upright, the pane has no room for both on one line
+                    Text(
+                        text = "Recent Jobs",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onStartDefaultTracksFlow) {
                             Icon(Icons.Default.Flag, contentDescription = "Set Default Tracks")
                         }
@@ -171,6 +181,9 @@ fun LibraryScreenTablet(
                         }
                         IconButton(onClick = onStartMergeFlow) {
                             Icon(Icons.Default.CallMerge, contentDescription = "Merge")
+                        }
+                        IconButton(onClick = onStartSmoothFlow) {
+                            Icon(Icons.Default.FastForward, contentDescription = "Smooth Seeking")
                         }
                     }
                     

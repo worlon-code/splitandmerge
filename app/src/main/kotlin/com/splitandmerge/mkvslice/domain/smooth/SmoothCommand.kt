@@ -4,6 +4,7 @@ import com.splitandmerge.mkvslice.domain.tracks.AttachedFile
 import com.splitandmerge.mkvslice.domain.tracks.AttachedFiles
 import com.splitandmerge.mkvslice.domain.tracks.SubtitleTracks
 import com.splitandmerge.mkvslice.engine.StreamInfo
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -55,7 +56,10 @@ object SmoothCommand {
     fun join(
         picture: String, source: String, output: String, streams: List<StreamInfo>, covers: List<AttachedFile> = emptyList()
     ): List<String> = buildList {
+        val video = mainVideo(streams)
         add("-hide_banner"); add("-y")
+        // Broadcast recordings can hold tracks that FFmpeg has no name for
+        add("-ignore_unknown")
         add("-copyts")
         add("-i"); add(picture)
         add("-i"); add(source)
@@ -64,18 +68,51 @@ object SmoothCommand {
         // Matroska can't hold data tracks, and a cover is attached as a file
         add("-map"); add("-1:d?")
         streams.filter { it.isCover }.forEach { add("-map"); add("-1:${it.index}") }
-        add("-map"); add("-1:${mainVideo(streams).index}")
+        add("-map"); add("-1:${video.index}")
         add("-c"); add("copy")
         addAll(SubtitleTracks.conversionArguments(streams))
         add("-map_metadata"); add("1")
         add("-map_metadata:s:v:0"); add("1:s:v:0")
         add("-map_chapters"); add("1")
+        shape(video)?.let { add("-aspect:v:0"); add(it) }
+        // A recording can start hours into the day. Players show such a file as hours long
+        val start = startOf(streams)
+        if (start > LATE_START_SECONDS) { add("-output_ts_offset"); add("-%.3f".format(Locale.ROOT, start)) }
         addAll(AttachedFiles.attachArguments(covers, existing = streams.count { it.codecType == "attachment" }))
         add("-f"); add("matroska")
         add(output)
     }
 
-    private fun mainVideo(streams: List<StreamInfo>) = streams.first { it.codecType == "video" && !it.isCover }
+    /**
+     * Copies the first moment of everything but the picture, to nowhere. When an MKV file can't hold one of
+     * the tracks, this says so at once, and not after hours of encoding.
+     */
+    fun tryTheOtherTracks(source: String, output: String, streams: List<StreamInfo>): List<String> = buildList {
+        add("-hide_banner"); add("-y")
+        add("-ignore_unknown")
+        add("-t"); add("1")
+        add("-i"); add(source)
+        add("-map"); add("0")
+        add("-map"); add("-0:v?")
+        add("-map"); add("-0:d?")
+        add("-c"); add("copy")
+        addAll(SubtitleTracks.conversionArguments(streams))
+        add("-t"); add("1")
+        add("-f"); add("matroska")
+        add(output)
+    }
+
+    /** The first real picture track. A cover is a picture too, and it can come first. */
+    fun mainVideo(streams: List<StreamInfo>): StreamInfo = streams.first { it.codecType == "video" && !it.isCover }
+
+    /** The time at which the first track starts, in seconds, or 0 when that is close enough to it. */
+    fun startOf(streams: List<StreamInfo>): Double =
+        streams.filter { it.codecType == "video" && !it.isCover || it.codecType == "audio" }.mapNotNull { it.startTime }.minOrNull() ?: 0.0
+
+    /** Turned by a quarter, a wide picture becomes a tall one. FFmpeg has turned it for good by then. */
+    private fun shape(video: StreamInfo): String? = video.displayAspect?.let {
+        if (video.rotation % 180 == 0) it else it.split(":").reversed().joinToString(":")
+    }
 
     private fun picture(
         streams: List<StreamInfo>, codec: SmoothCodec, bitsPerSecond: Long, profile: String?
@@ -106,6 +143,8 @@ object SmoothCommand {
         val stored = video.frameRate?.takeIf { it in POSSIBLE_RATES } ?: return told
         return told.takeIf { abs(1 - stored / told) <= 0.1 }
     }
+
+    private const val LATE_START_SECONDS = 1.0
 
     private val POSSIBLE_RATES = 1.0..240.0
 

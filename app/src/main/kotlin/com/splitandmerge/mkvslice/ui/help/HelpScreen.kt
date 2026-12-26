@@ -67,7 +67,7 @@ fun HelpScreen(
                 imageRes = R.drawable.s2_library_phone,
                 steps = listOf(
                     "Launch the app to see your job execution history.",
-                    "Tap on the floating action buttons to start a new Split, Merge, Set Default Tracks, or Rename Videos flow.",
+                    "Tap on the floating action buttons to start a new Split, Merge, Set Default Tracks, or Smooth Seeking flow.",
                     "View real-time progress for active operations or tap on completed entries to view split/merge result details."
                 )
             )
@@ -125,6 +125,18 @@ fun HelpScreen(
                 )
             )
 
+            HelpSection(
+                title = "7. Smooth Seeking",
+                imageRes = null,
+                steps = listOf(
+                    "Use this for videos that take long to go on after you jump in them. Tap Smooth seeking in the library.",
+                    "Pick one or several videos, or a whole folder. Each one is looked at first, and the ones that need it are ticked.",
+                    "Choose how large the new picture may be and tap Start. This is the only feature that re-encodes, so it takes time. Keep the phone charging.",
+                    "You get a new MKV file with \"(smooth)\" in its name. Sound and subtitles are copied, and your original video stays as it is.",
+                    "HDR, Dolby Vision, 10 bit, 3D and interlaced videos are left out, because the phone's encoder would spoil them."
+                )
+            )
+
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
@@ -133,7 +145,7 @@ fun HelpScreen(
 @Composable
 fun HelpSection(
     title: String,
-    imageRes: Int,
+    imageRes: Int?,
     steps: List<String>
 ) {
     Card(
@@ -154,18 +166,20 @@ fun HelpSection(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
-            Image(
-                painter = painterResource(id = imageRes),
-                contentDescription = title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(320.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentScale = ContentScale.Fit
-            )
+            if (imageRes != null) {
+                Image(
+                    painter = painterResource(id = imageRes),
+                    contentDescription = title,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentScale = ContentScale.Fit
+                )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
             steps.forEachIndexed { index, step ->
                 Row(

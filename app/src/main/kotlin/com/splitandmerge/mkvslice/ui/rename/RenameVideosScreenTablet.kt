@@ -392,9 +392,10 @@ fun RenameVideosScreenTablet(
                                     Button(
                                         onClick = { viewModel.executeRename() },
                                         enabled = toRenameCount > 0,
-                                        modifier = Modifier.weight(1f)
+                                        // Held upright, half of the pane is too narrow for this text
+                                        modifier = Modifier.weight(2f)
                                     ) {
-                                        Text("Rename Selected ($toRenameCount)", fontSize = 16.sp)
+                                        Text("Rename Selected ($toRenameCount)", fontSize = 16.sp, maxLines = 1)
                                     }
                                 }
                             }

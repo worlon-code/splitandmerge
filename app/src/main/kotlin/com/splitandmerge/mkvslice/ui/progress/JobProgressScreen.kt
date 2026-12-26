@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.JobStatus
+import com.splitandmerge.mkvslice.domain.model.JobType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 
@@ -142,7 +143,7 @@ fun JobProgressScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Phase label — shown for RUNNING/QUEUED; terminal labels for other states.
-                val displayLabel = if (isAnalyzing) {
+                val displayLabel = if (isAnalyzing && state.jobType == JobType.SPLIT) {
                     stringResource(R.string.split_analyzing_title)
                 } else if (state.phaseLabel.isNotEmpty()) {
                     state.phaseLabel
@@ -168,7 +169,11 @@ fun JobProgressScreen(
                 if (isAnalyzing) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.split_analyzing_subtitle),
+                        text = if (state.jobType == JobType.SPLIT) {
+                            stringResource(R.string.split_analyzing_subtitle)
+                        } else {
+                            "This takes a few minutes for a large file."
+                        },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

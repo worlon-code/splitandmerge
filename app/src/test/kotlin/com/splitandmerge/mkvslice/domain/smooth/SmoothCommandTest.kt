@@ -81,4 +81,37 @@ class SmoothCommandTest {
         // The picture's times are those of the source, in both steps
         assertTrue(encode().contains("-copyts") && join.contains("-copyts"))
     }
+
+    @Test
+    fun aStretchedPictureKeepsItsShape() {
+        fun shape(rotation: Int) = SmoothCommand.join(
+            "p.ts", "in.mpg", "out.mkv", listOf(video.copy(displayAspect = "16:9", rotation = rotation), audio)
+        ).after("-aspect:v:0")
+        assertEquals("16:9", shape(0))
+        // FFmpeg turns the picture for good
+        assertEquals("9:16", shape(-90))
+        assertFalse(SmoothCommand.join("p.ts", "in.mp4", "out.mkv", listOf(video, audio)).contains("-aspect:v:0"))
+    }
+
+    @Test
+    fun aRecordingThatStartsHoursInStartsAtZero() {
+        fun join(start: Double) =
+            SmoothCommand.join("p.ts", "in.ts", "out.mkv", listOf(video.copy(startTime = start + 0.2), audio.copy(startTime = start)))
+        assertEquals("-36000.500", join(36000.5).after("-output_ts_offset"))
+        assertFalse(join(0.0).contains("-output_ts_offset"))
+    }
+
+    @Test
+    fun theOtherTracksAreTriedWithoutThePicture() {
+        val command = SmoothCommand.tryTheOtherTracks("in.mp4", "try.mkv", listOf(video, audio, text))
+        assertEquals(listOf("0", "-0:v?", "-0:d?"), command.indices.filter { command[it] == "-map" }.map { command[it + 1] })
+        assertEquals("copy", command.after("-c"))
+        assertEquals("subrip", command.after("-c:s:0"))
+        assertEquals("1", command.after("-t"))
+    }
+
+    @Test
+    fun aCoverIsNotTheVideo() {
+        assertEquals(1, SmoothCommand.mainVideo(listOf(cover.copy(index = 0), video.copy(index = 1))).index)
+    }
 }

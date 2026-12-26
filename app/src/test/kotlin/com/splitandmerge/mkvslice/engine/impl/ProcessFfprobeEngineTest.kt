@@ -134,4 +134,30 @@ class ProcessFfprobeEngineTest {
             parseFfprobeJson("[eac3 @ 0x1] no json present on this run")
         }
     }
+
+    @Test
+    fun whatAnEncoderHasToKnowIsRead() {
+        fun video(more: String) = parseFfprobeJson(cleanJson.replace("\"width\": 1920,", "\"width\": 1920, $more,")).streams[0]
+
+        val plain = parseFfprobeJson(cleanJson).streams[0]
+        assertEquals(listOf(null, null, null, null), listOf(plain.bitRate, plain.colorTransfer, plain.fieldOrder, plain.displayAspect))
+        assertEquals(0, plain.rotation)
+        assertEquals(listOf(false, false), listOf(plain.isDolbyVision, plain.isStereo3d))
+
+        assertEquals(5_000_000L, video("\"bit_rate\": \"5000000\"").bitRate)
+        assertEquals(4_000_000L, video("\"tags\": { \"BPS\": \"4000000\" }").bitRate)
+        assertEquals("smpte2084", video("\"color_transfer\": \"smpte2084\"").colorTransfer)
+        assertEquals("tt", video("\"field_order\": \"tt\"").fieldOrder)
+        assertEquals("16:9", video("\"sample_aspect_ratio\": \"64:45\", \"display_aspect_ratio\": \"16:9\"").displayAspect)
+        // The pixels are square, so the size tells the shape
+        assertEquals(null, video("\"sample_aspect_ratio\": \"1:1\", \"display_aspect_ratio\": \"16:9\"").displayAspect)
+        assertEquals(
+            -90, video("\"side_data_list\": [ { \"side_data_type\": \"Display Matrix\", \"rotation\": -90 } ]").rotation
+        )
+        assertEquals(
+            true, video("\"side_data_list\": [ { \"side_data_type\": \"DOVI configuration record\" } ]").isDolbyVision
+        )
+        assertEquals(true, video("\"tags\": { \"stereo_mode\": \"left_right\" }").isStereo3d)
+        assertEquals(false, video("\"tags\": { \"stereo_mode\": \"mono\" }").isStereo3d)
+    }
 }

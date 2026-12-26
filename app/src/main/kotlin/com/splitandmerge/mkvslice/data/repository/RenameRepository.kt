@@ -22,7 +22,7 @@ class RenameRepository @Inject constructor(
         includeSubfolders: Boolean,
         onProgress: (Int) -> Unit
     ): VideoScanner.ScanResult {
-        return VideoScanner.scanFolder(context, treeUri, includeSubfolders, onProgress)
+        return VideoScanner.scanFolder(context, treeUri, includeSubfolders, onProgress = onProgress)
     }
 
     fun scanPickedFiles(uris: List<Uri>): List<RenameFileRowState> {

@@ -214,7 +214,7 @@ fun CleanupPatternsScreenTablet(
                     )
 
                     LazyColumn(
-                        modifier = Modifier.weight(0.6f)
+                        modifier = Modifier.weight(1f)
                     ) {
                         items(state.patterns) { pattern ->
                             Card(
@@ -249,67 +249,69 @@ fun CleanupPatternsScreenTablet(
                                 }
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Add Pattern Form Card
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Add Custom Regex Rule", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = newRuleLabel,
-                                onValueChange = { newRuleLabel = it },
-                                label = { Text("Label / Description") },
+                        item {
+                            // Add Pattern Form Card. It scrolls with the list: beside it, held sideways, there
+                            // was only room for two rules
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = newRuleRegex,
-                                onValueChange = {
-                                    newRuleRegex = it
-                                    newRuleRegexError = try {
-                                        Regex(it)
-                                        null
-                                    } catch (e: Exception) {
-                                        e.message ?: "Invalid regex"
-                                    }
-                                },
-                                label = { Text("Regular Expression Pattern") },
-                                isError = newRuleRegexError != null,
-                                supportingText = { newRuleRegexError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = newRuleReplacement,
-                                onValueChange = { newRuleReplacement = it },
-                                label = { Text("Replace with (Optional)") },
-                                placeholder = { Text("Leave empty to delete matched text") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    if (newRuleLabel.isNotEmpty() && newRuleRegex.isNotEmpty() && newRuleRegexError == null) {
-                                        viewModel.addPattern(newRuleRegex, newRuleLabel, newRuleReplacement)
-                                        newRuleLabel = ""
-                                        newRuleRegex = ""
-                                        newRuleReplacement = ""
-                                    }
-                                },
-                                enabled = newRuleLabel.isNotEmpty() && newRuleRegex.isNotEmpty() && newRuleRegexError == null,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(8.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Add")
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Add Custom Rule")
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text("Add Custom Regex Rule", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = newRuleLabel,
+                                        onValueChange = { newRuleLabel = it },
+                                        label = { Text("Label / Description") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = newRuleRegex,
+                                        onValueChange = {
+                                            newRuleRegex = it
+                                            newRuleRegexError = try {
+                                                Regex(it)
+                                                null
+                                            } catch (e: Exception) {
+                                                e.message ?: "Invalid regex"
+                                            }
+                                        },
+                                        label = { Text("Regular Expression Pattern") },
+                                        isError = newRuleRegexError != null,
+                                        supportingText = { newRuleRegexError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = newRuleReplacement,
+                                        onValueChange = { newRuleReplacement = it },
+                                        label = { Text("Replace with (Optional)") },
+                                        placeholder = { Text("Leave empty to delete matched text") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Button(
+                                        onClick = {
+                                            if (newRuleLabel.isNotEmpty() && newRuleRegex.isNotEmpty() && newRuleRegexError == null) {
+                                                viewModel.addPattern(newRuleRegex, newRuleLabel, newRuleReplacement)
+                                                newRuleLabel = ""
+                                                newRuleRegex = ""
+                                                newRuleReplacement = ""
+                                            }
+                                        },
+                                        enabled = newRuleLabel.isNotEmpty() && newRuleRegex.isNotEmpty() && newRuleRegexError == null,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = "Add")
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Add Custom Rule")
+                                    }
+                                }
                             }
                         }
                     }

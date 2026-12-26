@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -23,6 +24,7 @@ interface SettingsRepository {
     suspend fun setKeepScreenOn(keep: Boolean)
     suspend fun setDefaultOutputFolderUri(uri: String)
     suspend fun setLastOfferedVersionCode(versionCode: Int)
+    suspend fun setSmoothPixelsPerSecond(pixels: Long) = Unit
 }
 
 @Singleton
@@ -37,6 +39,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val DEFAULT_OUTPUT_FOLDER_URI = stringPreferencesKey("default_output_folder_uri")
         val LAST_OFFERED_VERSION_CODE = intPreferencesKey("last_offered_version_code")
+        val SMOOTH_PIXELS_PER_SECOND = longPreferencesKey("smooth_pixels_per_second")
     }
 
     override val settingsFlow: Flow<SettingsState> = dataStore.data
@@ -69,7 +72,8 @@ class DataStoreSettingsRepository @Inject constructor(
                 improveReliability = preferences[PreferencesKeys.IMPROVE_RELIABILITY] ?: true,
                 keepScreenOn = preferences[PreferencesKeys.KEEP_SCREEN_ON] ?: false,
                 defaultOutputFolderUri = preferences[PreferencesKeys.DEFAULT_OUTPUT_FOLDER_URI] ?: "",
-                lastOfferedVersionCode = preferences[PreferencesKeys.LAST_OFFERED_VERSION_CODE] ?: 0
+                lastOfferedVersionCode = preferences[PreferencesKeys.LAST_OFFERED_VERSION_CODE] ?: 0,
+                smoothPixelsPerSecond = preferences[PreferencesKeys.SMOOTH_PIXELS_PER_SECOND] ?: 0L
             )
         }
 
@@ -106,6 +110,12 @@ class DataStoreSettingsRepository @Inject constructor(
     override suspend fun setLastOfferedVersionCode(versionCode: Int) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.LAST_OFFERED_VERSION_CODE] = versionCode
+        }
+    }
+
+    override suspend fun setSmoothPixelsPerSecond(pixels: Long) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.SMOOTH_PIXELS_PER_SECOND] = pixels
         }
     }
 }

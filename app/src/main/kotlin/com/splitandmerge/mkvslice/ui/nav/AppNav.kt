@@ -35,6 +35,7 @@ import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreenTablet
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
 import com.splitandmerge.mkvslice.ui.splitconfirm.SplitConfirmScreen
+import com.splitandmerge.mkvslice.ui.smooth.SmoothScreen
 import com.splitandmerge.mkvslice.ui.splitmany.SplitManyScreen
 import com.splitandmerge.mkvslice.ui.oss.OssNoticesScreen
 import com.splitandmerge.mkvslice.ui.logs.LogViewerScreen
@@ -103,7 +104,8 @@ fun AppNav(
                     onNavigateToMergeResult = { jobId ->
                         nav.navigate(Routes.mergeResult(jobId))
                     },
-                    onStartSplitManyFlow = { uris -> nav.navigate(Routes.splitMany(uris)) }
+                    onStartSplitManyFlow = { uris -> nav.navigate(Routes.splitMany(uris)) },
+                    onStartSmoothFlow = { nav.navigate(Routes.SMOOTH) }
                 )
             } else {
                 LibraryScreen(
@@ -121,7 +123,8 @@ fun AppNav(
                     onNavigateToMergeResult = { jobId ->
                         nav.navigate(Routes.mergeResult(jobId))
                     },
-                    onStartSplitManyFlow = { uris -> nav.navigate(Routes.splitMany(uris)) }
+                    onStartSplitManyFlow = { uris -> nav.navigate(Routes.splitMany(uris)) },
+                    onStartSmoothFlow = { nav.navigate(Routes.SMOOTH) }
                 )
             }
         }
@@ -194,6 +197,16 @@ fun AppNav(
             )
         }
 
+        composable(Routes.SMOOTH) { entry ->
+            val nav = ScreenNav(navController, entry)
+            SmoothScreen(
+                viewModel = hiltViewModel(),
+                onBack = { nav.popBackStack() },
+                // The library shows the queue
+                onStarted = { nav.popBackStack(Routes.LIBRARY, inclusive = false) }
+            )
+        }
+
         composable(Routes.SPLIT_CONFIRM) { entry ->
             val nav = ScreenNav(navController, entry)
             // Sharing ViewModel to show preview details in confirmation
@@ -227,7 +240,7 @@ fun AppNav(
                 jobId = jobId,
                 onNavigateToResult = { id ->
                     when (progressViewModel.state.value.jobType) {
-                        JobType.MERGE -> nav.navigate(Routes.mergeResult(id)) {
+                        JobType.MERGE, JobType.SMOOTH -> nav.navigate(Routes.mergeResult(id)) {
                             popUpTo(Routes.LIBRARY) { inclusive = false }
                         }
                         // It changes files in place, so there is no result page to show

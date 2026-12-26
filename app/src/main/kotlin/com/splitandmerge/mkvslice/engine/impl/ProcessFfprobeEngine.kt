@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -22,10 +23,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
 
+import java.util.Locale
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 
 import android.content.Context
 
@@ -84,7 +87,14 @@ class ProcessFfprobeEngine @Inject constructor(
         }
     }
 
-    override suspend fun keyframes(uri: String): List<Keyframe> =
+    override suspend fun keyframes(uri: String): List<Keyframe> = readKeyframes(uri, emptyList())
+
+    override suspend fun keyframesWithin(uri: String, spans: List<ClosedFloatingPointRange<Double>>): List<Keyframe> {
+        val intervals = spans.joinToString(",") { "%.3f%%%.3f".format(Locale.ROOT, it.start, it.endInclusive) }
+        return readKeyframes(uri, listOf("-read_intervals", intervals))
+    }
+
+    private suspend fun readKeyframes(uri: String, which: List<String>): List<Keyframe> =
             withContext(Dispatchers.IO) {
         val resolvedUri = FfmpegInput.pathOf(context, uri)
         // Use -show_packets instead of -show_frames -skip_frame nokey.
@@ -97,7 +107,8 @@ class ProcessFfprobeEngine @Inject constructor(
         val session = FfprobePipe.read(context, reader::accept) { pipe ->
             run(
                 "-v", "error", "-hide_banner",
-                "-select_streams", "v:0",
+                "-select_streams", "V:0", // capital: a cover is a video track too, and it can come first
+                *which.toTypedArray(),
                 "-show_packets", "-show_entries", "packet=pts_time,pos,flags",
                 "-of", "csv=p=0",
                 "-o", pipe,
@@ -197,6 +208,12 @@ private fun parseRate(value: String?): Double? {
     return if (top == null || bottom == null || top <= 0.0 || bottom <= 0.0) null else top / bottom
 }
 
+/** "16:11", the way FFmpeg writes the shape of a picture. "0:1" means that it isn't known. */
+private fun parseRatio(value: String?): Double? {
+    val (across, down) = value?.split(":")?.map { it.toDoubleOrNull() }?.takeIf { it.size == 2 } ?: return null
+    return if (across == null || down == null || across <= 0.0 || down <= 0.0) null else across / down
+}
+
 private fun parseStream(s: JsonObject): StreamInfo {
     val disposition = s["disposition"]?.jsonObject
             ?.entries
@@ -206,6 +223,8 @@ private fun parseStream(s: JsonObject): StreamInfo {
     val tags = tagsOf(s)
     fun tag(name: String) = tags.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
     fun seconds(name: String) = s[name]?.jsonPrimitive?.content?.toDoubleOrNull()
+
+    val sideData = (s["side_data_list"] as? JsonArray)?.map { it.jsonObject } ?: emptyList()
 
     val startTime = seconds("start_time")
     // Matroska has no length per track, only a tag with the time at which the track ends
@@ -230,6 +249,18 @@ private fun parseStream(s: JsonObject): StreamInfo {
         frameRate  = parseRate(s["avg_frame_rate"]?.jsonPrimitive?.content)
                 ?: parseRate(s["r_frame_rate"]?.jsonPrimitive?.content),
         measuredFrameRate = parseRate(s["r_frame_rate"]?.jsonPrimitive?.content),
-        pixelFormat = s["pix_fmt"]?.jsonPrimitive?.content
+        pixelFormat = s["pix_fmt"]?.jsonPrimitive?.content,
+        // Matroska has no rate per track, only a tag that some programs write
+        bitRate = (s["bit_rate"]?.jsonPrimitive?.content ?: tag("BPS") ?: tag("BPS-eng"))?.toLongOrNull()?.takeIf { it > 0 },
+        colorTransfer = s["color_transfer"]?.jsonPrimitive?.content,
+        fieldOrder = s["field_order"]?.jsonPrimitive?.content,
+        displayAspect = s["display_aspect_ratio"]?.jsonPrimitive?.content
+                ?.takeIf { s["sample_aspect_ratio"]?.jsonPrimitive?.content.let { ratio -> parseRatio(ratio) != null && ratio != "1:1" } }
+                ?.takeIf { parseRatio(it) != null },
+        rotation = sideData.firstNotNullOfOrNull { it["rotation"]?.jsonPrimitive?.content?.toDoubleOrNull() }?.roundToInt() ?: 0,
+        isDolbyVision = sideData.any { it["side_data_type"]?.jsonPrimitive?.content?.startsWith("DOVI") == true },
+        isStereo3d = tag("stereo_mode").let { it != null && it != "mono" } || sideData.any {
+            it["side_data_type"]?.jsonPrimitive?.content == "Stereo 3D" && it["type"]?.jsonPrimitive?.content.let { type -> type != null && type != "2D" }
+        }
     )
 }

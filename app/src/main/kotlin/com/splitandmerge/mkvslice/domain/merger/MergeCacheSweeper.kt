@@ -14,6 +14,7 @@ import java.io.File
  *   - staged_part*
  *   - merge_tmp*
  *   - attached_* (covers and fonts on their way into a new video)
+ *   - smooth_* (the new picture and the new video of a smooth seeking job)
  *   - concat.txt
  *   - *.part.tmp
  *   - *.mkv.tmp
@@ -71,6 +72,7 @@ object MergeCacheSweeper {
         name.startsWith("staged_part")   ||
         name.startsWith("merge_tmp")     ||
         name.startsWith("attached_")     ||
+        name.startsWith("smooth_")       ||
         name == "concat.txt"             ||
         name.endsWith(".part.tmp")       ||
         name.endsWith(".mkv.tmp")        ||

@@ -11,7 +11,7 @@ import com.splitandmerge.mkvslice.util.log.jobErrorMessage
 @Entity(tableName = "jobs")
 data class JobEntity(
     @PrimaryKey val id: String,
-    val type: JobType,                  // SPLIT | MERGE
+    val type: JobType,                  // SPLIT | MERGE | SET_DEFAULT_TRACKS | SMOOTH
     val createdAt: Long,                // epoch millis
     val updatedAt: Long,
     val status: JobStatus,              // QUEUED, RUNNING, DONE, FAILED, CANCELLED
@@ -32,6 +32,7 @@ data class JobEntity(
     @ColumnInfo(defaultValue = "STRUCTURAL") val splitFormat: String = "STRUCTURAL",
     val outputUri: String? = null,      // The merged file, once written, or the folder with a split's parts
     val leftOutTracks: String? = null,  // Tracks that a split leaves out, "2,5". Null keeps them all
+    val smoothSize: String? = null,     // For SMOOTH: a SmoothSize, how large the new picture may be
 )
 
 /**

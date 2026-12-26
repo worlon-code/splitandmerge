@@ -1,0 +1,135 @@
+package com.splitandmerge.mkvslice.domain.smooth
+
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.splitandmerge.mkvslice.data.db.JobDao
+import com.splitandmerge.mkvslice.data.db.entity.JobEntity
+import com.splitandmerge.mkvslice.domain.model.JobStatus
+import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.engine.FfprobeEngine
+import com.splitandmerge.mkvslice.smooth.SmoothTrial
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+
+/** The whole job, with the encoder of the phone or emulator it runs on. */
+@HiltAndroidTest
+@RunWith(AndroidJUnit4::class)
+class SmoothEncoderTest {
+
+    @get:Rule
+    val hiltRule = HiltAndroidRule(this)
+
+    @Inject lateinit var smoothEncoder: SmoothEncoder
+    @Inject lateinit var jobDao: JobDao
+    @Inject lateinit var probeEngine: FfprobeEngine
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val outDir = File(context.cacheDir, "smooth-test-out")
+
+    @Before
+    fun setUp() {
+        hiltRule.inject()
+        outDir.deleteRecursively()
+        outDir.mkdirs()
+    }
+
+    @After
+    fun tearDown() {
+        outDir.deleteRecursively()
+    }
+
+    private suspend fun sample(seconds: Int) =
+        SmoothTrial(context, probeEngine) {}.makeSample(width = 320, height = 180, rate = 30, seconds = seconds, megabits = 1)
+
+    private suspend fun addJob(source: File, size: SmoothSize = SmoothSize.SAME): String {
+        val id = UUID.randomUUID().toString()
+        jobDao.upsert(
+            JobEntity(
+                id = id, type = JobType.SMOOTH, createdAt = 1, updatedAt = 1, status = JobStatus.QUEUED, progressPct = 0,
+                sourceUri = Uri.fromFile(source).toString(), outputDirUri = Uri.fromFile(outDir).toString(),
+                outputBaseName = "Film (smooth)", outputContainer = ".mkv", smoothSize = size.name
+            )
+        )
+        return id
+    }
+
+    private fun leftOvers() = context.cacheDir.list()!!.filter { it.startsWith("smooth_") }
+
+    @Test
+    fun theNewVideoHasEveryTrackAndAJumpPointEverySecond() = runBlocking {
+        val source = sample(seconds = 25)
+        val bytes = source.readBytes()
+        val before = probeEngine.probe(source.path)
+        assertEquals(20.0, longestGapOf(probeEngine, source.path, before), 0.1)
+        val id = addJob(source)
+
+        smoothEncoder.run(id)
+
+        val job = jobDao.getById(id)!!
+        assertEquals("${job.errorMessage}", JobStatus.DONE, job.status)
+        val made = File(outDir, "Film (smooth).mkv")
+        assertEquals(Uri.fromFile(made).toString(), job.outputUri)
+        val after = probeEngine.probe(made.path)
+        assertEquals(before.streams.map { it.codecType to it.language }, after.streams.map { it.codecType to it.language })
+        // Only the picture is new
+        assertEquals(before.streams.drop(1).map { it.codecName }, after.streams.drop(1).map { it.codecName })
+        assertEquals(before.format.durationSeconds, after.format.durationSeconds, 0.2)
+        val gap = longestGapOf(probeEngine, made.path, after)
+        assertTrue("longest gap $gap", gap <= 1.1)
+        assertTrue("the original was changed", bytes.contentEquals(source.readBytes()))
+        assertEquals(emptyList<String>(), leftOvers())
+
+        // A second time, the first one stays
+        val again = addJob(source, SmoothSize.SMALLER)
+        smoothEncoder.run(again)
+        assertEquals("${jobDao.getById(again)!!.errorMessage}", JobStatus.DONE, jobDao.getById(again)!!.status)
+        assertEquals(2, outDir.list()!!.size)
+        source.delete()
+        Unit
+    }
+
+    @Test
+    fun aCancelledJobLeavesNothingBehind() = runBlocking {
+        val source = sample(seconds = 60)
+        val id = addJob(source)
+        val work = launch(Dispatchers.IO) { smoothEncoder.run(id) }
+        while (work.isActive && (jobDao.getById(id)?.progressPct ?: 0) == 0) delay(50)
+        assertTrue("it was finished before it could be cancelled", work.isActive)
+        work.cancelAndJoin()
+
+        assertEquals(emptyList<String>(), outDir.list()!!.toList())
+        assertEquals(emptyList<String>(), leftOvers())
+        assertTrue(source.exists())
+        source.delete()
+        Unit
+    }
+
+    @Test
+    fun aFileThatCannotBeDoneSaysWhy() = runBlocking {
+        val source = File(outDir, "words.mkv").apply { writeText("This is not a video") }
+        val id = addJob(source)
+        smoothEncoder.run(id)
+        val job = jobDao.getById(id)!!
+        assertEquals(JobStatus.FAILED, job.status)
+        assertTrue("${job.errorMessage}", !job.errorMessage.isNullOrBlank())
+        assertNull(job.outputUri)
+        assertEquals(listOf("words.mkv"), outDir.list()!!.toList())
+    }
+}

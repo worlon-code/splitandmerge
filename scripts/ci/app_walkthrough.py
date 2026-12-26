@@ -304,6 +304,11 @@ def pick_file(folder, name):
 def pick_files(folder, names):
     picker_root(folder)
     picker_open(folder)
+    pick_in_list(names)
+
+
+def pick_in_list(names):
+    """Marks each name in the folder that is open, and opens them."""
     for i, name in enumerate(names):
         n = in_list(name)
         if not n:
@@ -327,6 +332,10 @@ def pick_files(folder, names):
 def pick_folder(folder):
     picker_root(folder)
     picker_open(folder)
+    use_this_folder()
+
+
+def use_this_folder():
     n = wait("USE THIS FOLDER", 6, contains=True)
     if not n:
         raise LookupError(f"no 'Use this folder' button; it shows {texts()[:40]}")
@@ -1203,6 +1212,151 @@ def split_several():
     check("several videos: each one has its parts in its own folder",
           len(folders) == 2 and all(len(x) > 1 for x in folders.values()), str(folders)[:400])
     crashed("split_several")
+
+
+def longest_gap(path):
+    """Seconds between the two keyframes that are furthest apart."""
+    out = sh("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", path)
+    keys = sorted(float(x.split(",")[0]) for x in out.splitlines() if ",K" in x and x[0].isdigit())
+    return max((b - a for a, b in zip(keys, keys[1:])), default=float("inf"))
+
+
+@step
+def smooth_seeking():
+    """Re-encodes one video and then two at once, of three formats, and checks what comes out."""
+    start()
+    if not find("Smooth seeking"):
+        print("  not in this build")
+        return
+    folder = f"{DEV}/smooth"
+    shell(f"mkdir -p {folder}")
+    made = {}
+    for name, codec, keyframe, more in (("slow.mkv", "libx264", "720", ()), ("other.mp4", "libx265", "480", ("-x265-params", "log-level=error:keyint=480:min-keyint=480:scenecut=0")),
+                                        ("quick.mkv", "libx264", "24", ())):
+        path = made[name] = f"{WORK}/{name}"
+        ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=24:d=30", "-f", "lavfi", "-i", "sine=440:d=30", "-f", "lavfi", "-i", "sine=880:d=30",
+           "-map", "0", "-map", "1", "-map", "2", "-c:v", codec, "-preset", "ultrafast", "-g", keyframe, "-keyint_min", keyframe,
+           "-sc_threshold", "0", *more, "-pix_fmt", "yuv420p", "-c:a", "aac",
+           "-metadata:s:a:0", "language=tel", "-metadata:s:a:1", "language=eng", path)
+        adb("push", path, f"{folder}/{name}")
+        print("  made", name, probe(path), f"longest gap {longest_gap(path):.1f}s")
+    shell(f"echo nothing > {folder}/not_a_video.mkv")
+
+    def results(before, count, secs=600):
+        """The new files, once no job is at work any more."""
+        end, new, t = time.time() + secs, [], []
+        while time.time() < end:
+            new = [p for p in files_on_device(OUT) if p not in before and p.endswith(".mkv")]
+            t = texts()
+            if (len(new) >= count or any("failed" in x.lower() for x in t)) and not any(
+                    re.search(r"re-encoding the picture|looking at the video|putting the tracks|running|queued|in queue", x, re.I) for x in t):
+                break
+            time.sleep(4)
+        time.sleep(2)
+        return new, texts()
+
+    def verify(tag, new, name):
+        base = name.rsplit(".", 1)[0]
+        mine = [p for p in new if os.path.basename(p) == f"{base} (smooth).mkv"]
+        if not check(f"{tag}: '{name}' has a new copy", len(mine) == 1, str([os.path.basename(p) for p in new])):
+            return
+        dst = f"{WORK}/smooth_{base}.mkv"
+        adb("pull", mine[0], dst)
+        old, got, gap = probe(made[name]), probe(dst), longest_gap(dst)
+        check(f"{tag}: '{name}' has a jump point every second", gap <= 1.1, f"{longest_gap(made[name]):.1f}s before, {gap:.2f}s now")
+        check(f"{tag}: '{name}' has every track and picture", got[0] == old[0] and got[2] == old[2] and abs(got[1] - old[1]) < 0.3,
+              f"before {old}, now {got}")
+        back = f"{WORK}/original_{name}"
+        adb("pull", f"{folder}/{name}", back)
+        check(f"{tag}: the original '{name}' is unchanged", sha(back) == sha(made[name]), "")
+
+    # One video
+    before = set(files_on_device(OUT))
+    start()
+    screen("80_smooth_0_library")
+    tap("Smooth seeking")
+    t = screen("80_smooth_1_empty")
+    check("smooth seeking: the page opens", "Pick videos" in t and "Pick a folder" in t, str(t)[:200])
+    tap("Pick videos")
+    picker_root("AA_In")
+    picker_open("AA_In", "smooth")
+    pick_in_list(["slow.mkv"])
+    wait("Start 1 video", 60)
+    t = screen("80_smooth_2_one", scrolls=2)
+    check("smooth seeking: a slow video is seen as slow", any(x.startswith("Needs it: jump points are up to 30 seconds") for x in t), str(t)[:400])
+    tap("Start 1 video")
+    if find("Before you start"):
+        screen("80_smooth_2a_warning")
+        tap("Start anyway")
+    wait("slow (smooth)", 20, contains=True)
+    tap("slow (smooth)", contains=True)
+    time.sleep(1)
+    screen("80_smooth_3_progress")
+    end = wait_job(["Re-encoding Completed", "Failed", "Error"], 600)
+    time.sleep(3)
+    t = screen("80_smooth_4_result", scrolls=1)
+    if not check("smooth seeking, one video: job finishes", end == "Re-encoding Completed", str(end)):
+        app_log(60)
+    check("smooth seeking: the result tells the longest jump", any("seconds apart" in x for x in t), str(t)[:300])
+    verify("smooth seeking, one video", [p for p in files_on_device(OUT) if p not in before], "slow.mkv")
+    crashed("smooth_seeking_one")
+
+    # A folder of them
+    before = set(files_on_device(OUT))
+    start()
+    tap("Smooth seeking")
+    tap("Pick a folder")
+    picker_root("AA_In")
+    picker_open("AA_In", "smooth")
+    use_this_folder()
+    wait("Start 2 videos", 90)
+    t = screen("81_smooth_1_folder", scrolls=3)
+    check("smooth seeking: only the slow videos of a folder are chosen", "Start 2 videos" in t, str(t)[-200:])
+    check("smooth seeking: a quick video is seen as smooth", any(x.startswith("Already smooth") for x in t), str(t)[:500])
+    check("smooth seeking: a file that is no video is left out", any(x.startswith("Left out.") for x in t), str(t)[:500])
+    tap("Smaller", scrolls=2)
+    tap("Start 2 videos")
+    if find("Before you start"):
+        tap("Start anyway")
+    time.sleep(3)
+    screen("81_smooth_2_queue")
+    new, t = results(before, 2)
+    screen("81_smooth_3_done")
+    if not check("smooth seeking, a folder: two new videos", len(new) == 2, str(new) + str(t)[:300]):
+        app_log(60)
+    verify("smooth seeking, a folder", new, "other.mp4")
+    print("  new files", new)
+    crashed("smooth_seeking_folder")
+
+    # Cancelled halfway
+    before = set(files_on_device(OUT))
+    ff("-stream_loop", "39", "-i", made["slow.mkv"], "-map", "0", "-c", "copy", f"{WORK}/endless.mkv")
+    adb("push", f"{WORK}/endless.mkv", f"{DEV}/endless_smooth.mkv")
+    start()
+    tap("Smooth seeking")
+    tap("Pick videos")
+    picker_root("AA_In")
+    picker_open("AA_In")
+    pick_in_list(["endless_smooth.mkv"])
+    wait("Start 1 video", 60)
+    tap("Start 1 video")
+    if find("Before you start"):
+        tap("Start anyway")
+    wait("endless_smooth (smooth)", 20, contains=True)
+    tap("endless_smooth (smooth)", contains=True)
+    wait("Re-encoding the picture", 40, contains=True)
+    time.sleep(5)
+    t = screen("82_smooth_1_running")
+    check("smooth seeking: the page tells what it is doing", any("Re-encoding the picture" in x for x in t), str(t)[:300])
+    tap("Cancel Job", scrolls=2)
+    got = wait_status("endless_smooth", ("CANCELLED",), 20)
+    time.sleep(2)
+    screen("82_smooth_2_cancelled")
+    left = shell(f"run-as {PKG} ls cache").split()
+    check("smooth seeking: cancel leaves nothing behind",
+          got == "CANCELLED" and not [x for x in left if x.startswith("smooth_")] and not (set(files_on_device(OUT)) - before), f"{got} {left}")
+    shell(f"rm -f {DEV}/endless_smooth.mkv")
+    crashed("smooth_seeking_cancel")
 
 
 @step
