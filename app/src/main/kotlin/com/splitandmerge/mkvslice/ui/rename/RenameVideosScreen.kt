@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -88,10 +89,10 @@ fun RenameVideosScreenMobile(
     val selectedPatternIds by viewModel.selectedPatternIds.collectAsState()
     val inlineCreateState by viewModel.inlineCreateState.collectAsState()
 
-    var includeSubfolders by remember { mutableStateOf(false) }
+    var includeSubfolders by rememberSaveable { mutableStateOf(false) }
     var editingRow by remember { mutableStateOf<RenameFileRowState?>(null) }
     var patternPanelExpanded by remember { mutableStateOf(true) }
-    var showInlineCreate by remember { mutableStateOf(false) }
+    var showInlineCreate by rememberSaveable { mutableStateOf(false) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = remember {
