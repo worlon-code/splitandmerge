@@ -60,6 +60,7 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-044 | MINOR | FIXED, not released | Set Default Tracks: a job whose files all had the right tracks already was shown as failed. |
 | K-045 | MAJOR | FIXED, not released | Set Default Tracks remembered choices it should not: after Cancel, a file picked again still had them, and a file left out by a second "Apply to all similar" kept the track of the first one, without showing it. |
 | K-046 | MINOR | FIXED, not released | On a phone set to a language with its own digits (Marathi, Bengali, Arabic), the part names had those digits, as in "Film.part००१.mkv". |
+| K-047 | MINOR | FIXED, not released | Set Default Tracks left the checksum of the track list as it was, so it no longer fitted. FFmpeg writes one, also into the parts that this app makes. Players that were tried play such a file, but a checking tool can call it damaged. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |

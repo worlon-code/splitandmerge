@@ -31,6 +31,7 @@
 - Set Default Tracks: files that already have the right tracks no longer make the job fail. (K-044)
 - Set Default Tracks: Cancel really forgets your choices, and a file that a second "Apply to all similar" leaves out no longer keeps the track of the first one. (K-045)
 - Parts are numbered with the digits 0 to 9 in every phone language. (K-046)
+- Set Default Tracks also updates the checksum of the track list, where a video has one. (K-047)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.

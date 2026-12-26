@@ -881,6 +881,31 @@ class DefaultTracksEngineTest {
         }
     }
 
+    /** Tracks as FFmpeg writes it, with a checksum of the rest in front. */
+    private fun tracksWithChecksum(content: ByteArray): ByteArray {
+        val crc = java.util.zip.CRC32().apply { update(content) }.value
+        return makeElement(0x1654AE6BL, makeElement(0xBFL, ByteArray(4) { (crc ushr (8 * it)).toByte() }) + content)
+    }
+
+    @Test
+    fun theChecksumOfTheTracksFitsAfterAChange() {
+        val padding = makeElement(0xECL, ByteArray(60))
+        val flips = tracksWithChecksum(makeTrackEntry(1, 2, 1) + makeTrackEntry(2, 2, 0) + makeTrackEntry(3, 17, 1))
+        val inside = tracksWithChecksum(fourTracksWithoutFlags() + padding)
+        val after = tracksWithChecksum(fourTracksWithoutFlags())
+        for (data in listOf(makeValidMkv(tracksPayload = flips), makeValidMkv(tracksPayload = inside), makeValidMkv(tracksPayload = after, segmentPostTracksPayload = padding))) {
+            assertEditKeepsRestOfFile(data, EditSpec(2L, null, false))
+            val changed = FakeFileDescriptor(fakeFileSystem.files["shared_void_file"]!!.data)
+            val parsed = EbmlReader().parse(changed)
+            assertNotNull(parsed.tracksChecksumOffset)
+            assertTrue(TracksChecksum.isRight(changed, parsed))
+        }
+
+        // Without this change the checksum would have stayed as it was
+        val wrong = FakeFileDescriptor(makeValidMkv(tracksPayload = flips).also { it[it.size - 6] = (it[it.size - 6] + 1).toByte() })
+        assertFalse(TracksChecksum.isRight(wrong, EbmlReader().parse(wrong)))
+    }
+
     @Test
     fun testFlagEditorDoesNotUsePaddingOfAnotherTrack() {
         // The only padding is inside track 2, so a flag for track 1 cannot be written there.
