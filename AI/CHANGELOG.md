@@ -60,6 +60,7 @@
 - Cancelling a job no longer crashes the app when the video engine ends at the same moment. (K-070)
 - On a tablet, a new job always shows on top of the list. (K-071)
 - A split starts even when its screen closes before the job is stored. (K-072)
+- With the phone held sideways, a running job can be cancelled, and the result screens show everything. (K-073)
 - A job that was cut off when the app was closed now says so in plain words.
 
 ⚡ IMPROVEMENTS

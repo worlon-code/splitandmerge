@@ -616,18 +616,19 @@ def merge_structural():
     before = set(files_on_device(OUT))
     rel = parts[0][len(OUT) + 1:].split("/")
     merge_job("20_merge", [os.path.basename(p) for p in parts], rel[:-1])
-    # On a short screen the last button is below the edge
+    # On a short screen, such as a phone held sideways, the details and the last button need scrolling
     global SIZE
     shell("wm size 1080x900")
     SIZE = (1080, 900)
     time.sleep(3)
-    before_scroll = find("Back to Library")
-    scroll()
-    scroll()
+    seen = set()
+    for _ in range(6):
+        seen.update(texts())
+        scroll()
+    seen.update(texts())
     screen("21_merge_result_short_screen")
-    n = find("Back to Library")
-    check("merge result: scrolls to its last button", bool(n) and n.b[3] - n.b[1] > 20,
-          f"before {before_scroll.b if before_scroll else None}, after {n.b if n else None}")
+    check("merge result: a short screen shows the details and the buttons",
+          {"Total Size", "Time Taken", "Play Video", "Back to Library"} <= seen, str(sorted(seen)))
     phone()
     time.sleep(1)
     if find("Play Video"):
