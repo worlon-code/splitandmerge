@@ -12,6 +12,7 @@ The exit code is always 0 unless --strict is passed, so a finding does not hide
 the rest of the run.
 """
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -1218,7 +1219,17 @@ def longest_gap(path):
     """Seconds between the two keyframes that are furthest apart."""
     out = sh("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", path)
     keys = sorted(float(x.split(",")[0]) for x in out.splitlines() if ",K" in x and x[0].isdigit())
-    return max((b - a for a, b in zip(keys, keys[1:])), default=float("inf"))
+    return max((b - a for a, b in zip(keys, keys[1:])), default=probe(path)[1])
+
+
+def names_of(path):
+    """Kind, language and name of each track, and the names of the fonts."""
+    out = sh("ffprobe", "-v", "error", "-show_entries", "stream=codec_type:stream_tags=language,title,filename", "-of", "json", path)
+    found = []
+    for x in json.loads(out)["streams"]:
+        tags = {k.lower(): v for k, v in x.get("tags", {}).items()}
+        found.append((x["codec_type"], *(tags.get(k) for k in ("language", "title", "filename"))))
+    return found
 
 
 @step
@@ -1238,6 +1249,15 @@ def smooth_seeking():
            "-map", "0", "-map", "1", "-map", "2", "-c:v", codec, "-preset", "ultrafast", "-g", keyframe, "-keyint_min", keyframe,
            "-sc_threshold", "0", *more, "-pix_fmt", "yuv420p", "-c:a", "aac",
            "-metadata:s:a:0", "language=tel", "-metadata:s:a:1", "language=eng", path)
+        if name == "slow.mkv":
+            # Subtitles, a font and names, which must all come along
+            for file, text in (("smooth.srt", "1\n00:00:01,000 --> 00:00:04,000\nHello\n"), ("smooth.ttf", "not really a font")):
+                with open(f"{WORK}/{file}", "w") as out:
+                    out.write(text)
+            ff("-i", path, "-i", f"{WORK}/smooth.srt", "-map", "0", "-map", "1", "-c", "copy", "-attach", f"{WORK}/smooth.ttf",
+               "-metadata:s:t", "mimetype=application/x-truetype-font", "-metadata:s:v:0", "language=tel", "-metadata:s:v:0", "title=The picture",
+               "-metadata:s:a:1", "title=Commentary", "-metadata:s:s:0", "language=eng", f"{WORK}/smooth_named.mkv")
+            os.replace(f"{WORK}/smooth_named.mkv", path)
         adb("push", path, f"{folder}/{name}")
         print("  made", name, probe(path), f"longest gap {longest_gap(path):.1f}s")
     shell(f"echo nothing > {folder}/not_a_video.mkv")
@@ -1266,6 +1286,10 @@ def smooth_seeking():
         check(f"{tag}: '{name}' has a jump point every second", gap <= 1.1, f"{longest_gap(made[name]):.1f}s before, {gap:.2f}s now")
         check(f"{tag}: '{name}' has every track and picture", got[0] == old[0] and got[2] == old[2] and abs(got[1] - old[1]) < 0.3,
               f"before {old}, now {got}")
+        old, got = names_of(made[name]), names_of(dst)
+        # MP4 always gives the picture a language, also when it says that it is unknown
+        check(f"{tag}: '{name}' keeps the languages and names", [x for x in old if x[0] != "video"] == [x for x in got if x[0] != "video"]
+              and (old[0][1] in (None, "und") or old[0] == got[0]), f"before {old}, now {got}")
         back = f"{WORK}/original_{name}"
         adb("pull", f"{folder}/{name}", back)
         check(f"{tag}: the original '{name}' is unchanged", sha(back) == sha(made[name]), "")
