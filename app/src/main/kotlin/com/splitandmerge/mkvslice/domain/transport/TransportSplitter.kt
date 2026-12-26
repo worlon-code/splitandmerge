@@ -96,10 +96,14 @@ class TransportSplitter @Inject constructor(
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Byte split requires a target cap size"))
                 return@withContext
             }
+            // Each part also holds a few bytes that describe it. They count too, since an upload or
+            // a memory card refuses a file that is one byte too large.
+            val partOverhead = 64L + 32L + 32L + 4L + originalFilename.toByteArray(Charsets.UTF_8).size
+            val payloadCap = if (capBytes > 2 * partOverhead) capBytes - partOverhead else capBytes
             totalParts = if (originalTotalSize == 0L) {
                 1
             } else {
-                Math.ceil(originalTotalSize.toDouble() / capBytes).toLong().toInt().coerceAtLeast(1)
+                Math.ceil(originalTotalSize.toDouble() / payloadCap).toLong().toInt().coerceAtLeast(1)
             }
             if (totalParts > 65535) {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Total parts exceed the limit of 65535"))
@@ -108,9 +112,9 @@ class TransportSplitter @Inject constructor(
             partPayloadSizes = LongArray(totalParts)
             for (idx in 0 until totalParts) {
                 partPayloadSizes[idx] = if (idx < totalParts - 1) {
-                    capBytes
+                    payloadCap
                 } else {
-                    originalTotalSize - (totalParts - 1) * capBytes
+                    originalTotalSize - (totalParts - 1) * payloadCap
                 }
             }
         }
@@ -360,6 +364,7 @@ class TransportSplitter @Inject constructor(
             if (jobDao.getById(jobId)?.status != JobStatus.CANCELLED) {
                 jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = e.message))
             }
+            if (subfolder !== outDir && subfolder.listFiles().isEmpty()) subfolder.delete()
         }
     }
 }

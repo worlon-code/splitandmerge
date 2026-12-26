@@ -6,10 +6,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
+import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.merger.MergeFormatters
 import com.splitandmerge.mkvslice.domain.merger.MergePhase
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
@@ -102,8 +104,8 @@ class JobProgressViewModel @Inject constructor(
                         }
                         buildMergeLabel(pct, totalParts, inputsStagedCached!!, outputStagedCached!!)
                     } else if (!isMerge && jobEntity.status == JobStatus.RUNNING) {
-                        val currentPart = ((pct / 100f) * totalParts).toInt().coerceIn(1, totalParts)
-                        "Splitting part $currentPart of $totalParts"
+                        val current = currentPart(jobDao.getPartsForJob(jobId), totalParts)
+                        "Splitting part $current of $totalParts"
                     } else {
                         when (jobEntity.status) {
                             JobStatus.QUEUED    -> "In Queue…"
@@ -195,11 +197,11 @@ class JobProgressViewModel @Inject constructor(
         
         return when (phase) {
             MergePhase.STAGING -> {
-                val partIdx = ((localPct / 100.0) * totalParts).toInt().coerceIn(1, totalParts)
+                val partIdx = ((localPct / 100.0) * totalParts).toInt() + 1
                 if (totalSteps > 1) {
-                    "Step 1 of $totalSteps · Staging part $partIdx of $totalParts"
+                    "Step 1 of $totalSteps · Staging part ${partIdx.coerceAtMost(totalParts)} of $totalParts"
                 } else {
-                    "Staging part $partIdx of $totalParts"
+                    "Staging part ${partIdx.coerceAtMost(totalParts)} of $totalParts"
                 }
             }
             MergePhase.CONCAT -> {
@@ -229,4 +231,10 @@ class JobProgressViewModel @Inject constructor(
         }
         context.startService(intent)
     }
+}
+
+/** The part that is being made: the one marked so, or else the one after the finished parts. */
+internal fun currentPart(parts: List<PartEntity>, totalParts: Int): Int {
+    val running = parts.firstOrNull { it.status == PartStatus.RUNNING }?.index
+    return (running ?: (parts.count { it.status == PartStatus.DONE } + 1)).coerceIn(1, totalParts.coerceAtLeast(1))
 }

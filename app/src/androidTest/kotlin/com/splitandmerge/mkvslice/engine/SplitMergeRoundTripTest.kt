@@ -103,7 +103,8 @@ class SplitMergeRoundTripTest {
         fun describe(probe: ProbeResult) = probe.streams.map { listOf(it.codecType, it.codecName, it.language, it.title) }
         val before = describe(ffprobeEngine.probe(source.path))
         assertEquals(before.filterIndexed { i, _ -> i != 1 && i != 4 }, describe(ffprobeEngine.probe(merged.path)))
-        assertEquals("sound and subtitles", packetCounts(source).slice(listOf(2, 3)), packetCounts(merged).drop(1))
+        val counts = packetCounts(source).filterIndexed { i, _ -> i != 1 && i != 4 }
+        assertEquals("sound, subtitles and cover", counts.drop(1), packetCounts(merged).drop(1))
     }
 
     @Test

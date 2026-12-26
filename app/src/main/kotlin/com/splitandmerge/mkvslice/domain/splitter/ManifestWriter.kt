@@ -1,7 +1,6 @@
 package com.splitandmerge.mkvslice.domain.splitter
 
 import android.content.Context
-import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.splitandmerge.mkvslice.domain.model.Manifest
 import kotlinx.coroutines.Dispatchers
@@ -19,22 +18,17 @@ class ManifestWriter @Inject constructor(
     }
 
     /**
-     * Serializes the [manifest] to JSON and writes it to `<baseName>.split.json` inside [outputDirUri].
+     * Serializes the [manifest] to JSON and writes it to `<baseName>.split.json` inside [dir].
+     * A folder within the output folder can't be found again by its address, so it is passed as it is.
      */
-    suspend fun writeManifest(outputDirUri: Uri, baseName: String, manifest: Manifest): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun writeManifest(dir: DocumentFile, baseName: String, manifest: Manifest): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val dir = if (outputDirUri.scheme == "file") {
-                DocumentFile.fromFile(java.io.File(outputDirUri.path!!))
-            } else {
-                DocumentFile.fromTreeUri(context, outputDirUri)
-            } ?: return@withContext Result.failure(Exception("Cannot access output directory"))
-            
             val filename = "$baseName.split.json"
             val jsonString = json.encodeToString(manifest)
             
-            if (outputDirUri.scheme == "file") {
+            if (dir.uri.scheme == "file") {
                 // Direct file operations for file:// URIs
-                java.io.File(outputDirUri.path!!, filename).writeText(jsonString, Charsets.UTF_8)
+                java.io.File(dir.uri.path!!, filename).writeText(jsonString, Charsets.UTF_8)
                 return@withContext Result.success(Unit)
             }
             

@@ -187,61 +187,39 @@ along with the probe result for the duration of the screen.
 
 ```kotlin
 class CutPlanner @Inject constructor() {
-
     fun plan(
         mode: SplitMode,
-        requestedParts: Int?,                  // required for EXACT_PARTS / BOTH
-        targetCapBytes: Long,                  // 9 GB by default
-        ceilingBytes: Long,                    // 9.5 GB; never exceeded
+        requestedParts: Int?,        // required for EXACT_PARTS / BOTH
+        targetCapBytes: Long,        // the size limit the user picked; any size
         durationSeconds: Double,
         totalSizeBytes: Long,
-        keyframes: List<Double>,
-    ): CutPlan {
-        require(durationSeconds > 0)
-        require(keyframes.first() == 0.0 || keyframes.isNotEmpty())
-
-        val cuts = when (mode) {
-            SplitMode.EXACT_PARTS   -> exactParts(requestedParts!!, durationSeconds, keyframes)
-            SplitMode.SIZE_CAP_ONLY -> sizeCap(durationSeconds, totalSizeBytes, ceilingBytes, keyframes)
-            SplitMode.BOTH          -> both(requestedParts!!, durationSeconds, totalSizeBytes, ceilingBytes, keyframes)
-        }
-        return finalise(cuts, durationSeconds, totalSizeBytes, mode, requestedParts, targetCapBytes, ceilingBytes)
-    }
-
-    private fun nearestKeyframeAtOrBefore(t: Double, kf: List<Double>): Double {
-        val idx = kf.binarySearch(t)
-        return if (idx >= 0) kf[idx] else kf[(-idx - 1 - 1).coerceAtLeast(0)]
-    }
-
-    // ... see analysis/03-SPLIT-ALGORITHM.md §3.3 for the full algorithm
+        keyframes: List<Keyframe>,   // time, and the place in the file where ffprobe knows it
+    ): CutPlan                       // cuts in seconds, and the planned bytes of each part
 }
 ```
+
+A size limit is planned with the real bytes between keyframes, from the packet
+positions that ffprobe gives (`packet=pts_time,pos,flags`), and not with the average
+bitrate: a busy scene can hold ten times the data of a calm one. Parts are planned to
+97 % of the limit, or 95 % when the positions are unknown and the sizes are estimated
+from the length.
 
 Key invariants tested in `CutPlannerTest`:
 
 - `plan(EXACT_PARTS, n=N).cuts.size == N - 1`.
-- `plan(SIZE_CAP_ONLY).expectedPartSizes.all { it <= ceilingBytes }`.
-- `plan(BOTH)`: cap wins when equal-parts would exceed it.
+- `plan(SIZE_CAP_ONLY).partBytes.all { it <= targetCapBytes }`, for calm and busy scenes too.
+- `plan(BOTH)`: the limit wins when equal parts would exceed it, and there are never fewer
+  parts than asked for.
 - All cuts are members of the keyframe list.
-- Empty-keyframe fallback returns a single cut at duration / 2.
 
-## 7. Verification + auto-resplit
+One group of pictures larger than the limit can't be cut without re-encoding, so such a
+part stays larger.
 
-After all parts written:
-
-```kotlin
-parts.forEach { p ->
-    val sz = saf.length(p.uri)
-    if (sz > job.plan.ceilingBytes) {
-        // Re-split this part in half at its midpoint keyframe.
-        // Rare. Backed by an integration test.
-        splitter.resplit(p, halfwayKeyframe(p))
-    }
-}
-```
+## 7. Verification
 
 We always verify with `ffprobe -v error -show_format <uri>` to confirm a
-valid file before marking the part DONE.
+valid file before marking the part DONE. There is no re-split after the fact: the
+size limit is kept by the plan (section 6).
 
 ## 8. Manifest
 
