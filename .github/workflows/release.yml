@@ -1,18 +1,49 @@
 name: Release
+
+# Publishes the version in app/build.gradle.kts: the button under Actions, "Run workflow", on main.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to publish, such as 0.0.17. It must be the one in the app
+        type: string
+        required: true
   push:
     tags: ['v*']
+
 permissions:
   contents: write
+
+concurrency:
+  group: release
+
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+
+      - name: Check the version and the branch
+        env:
+          ASKED: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF_NAME" = main ] || { echo "::error::Releases are made from main"; exit 1; }
+            [ "$ASKED" = "$version" ] || { echo "::error::The app is version $version, not $ASKED"; exit 1; }
+          else
+            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag does not fit version $version"; exit 1; }
+          fi
+          ! gh release view "v$version" >/dev/null 2>&1 || { echo "::error::v$version is already released"; exit 1; }
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
+
       - name: Restore signing files
         env:
           KS: ${{ secrets.KEYSTORE_B64 }}
@@ -20,8 +51,35 @@ jobs:
         run: |
           echo "$KS" | base64 -d > keystore.jks
           echo "$PROPS" | base64 -d > keystore.properties
-      - run: bash gradlew assembleRelease -PrequireReleaseKey
+
+      - name: Lint and test
+        run: bash gradlew lint test --no-daemon --warning-mode=summary
+
+      - name: Build the release
+        run: bash gradlew assembleRelease -PrequireReleaseKey --no-daemon
+
+      - name: Check the signature
+        run: bash scripts/release/check_signature.sh app/build/outputs/apk/release/app-release.apk
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/release/*.apk --generate-notes
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          python3 scripts/release/make_manifest.py "$apk" "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "$apk" videosplitter-version.json --target "$GITHUB_SHA" \
+            --title "Release v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+      # The app looks for updates in this file on main. Committed through the API, so that GitHub signs it
+      - name: Tell the app about the new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg head "$head" --arg title "chore: update file for v$VERSION" \
+            --arg contents "$(base64 -w0 videosplitter-version.json)" '{
+              query: "mutation($i: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $i) { commit { oid } } }",
+              variables: {i: {branch: {repositoryNameWithOwner: $repo, branchName: "main"}, expectedHeadOid: $head,
+                message: {headline: $title},
+                fileChanges: {additions: [{path: "videosplitter-version.json", contents: $contents}]}}}}' \
+            | gh api graphql --input -
