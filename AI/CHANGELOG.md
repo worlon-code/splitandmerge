@@ -28,6 +28,8 @@
 - The update text no longer shows garbled symbols, and a cover picture is no longer taken for the video in File Details. (K-041)
 - Rename Videos: when two files would get the same name, unticking one lets the other be renamed. (K-042)
 - Set Default Tracks: "Apply to all similar" now tells every language apart, such as Telugu, Tamil and Malayalam, also when a file writes them with two letters. (K-043)
+- Set Default Tracks: files that already have the right tracks no longer make the job fail. (K-044)
+- Set Default Tracks: Cancel really forgets your choices, and a file that a second "Apply to all similar" leaves out no longer keeps the track of the first one. (K-045)
 
 ⚡ IMPROVEMENTS
 - Folders show their name instead of a raw address, small files show their real size, and size boxes can be typed in freely.

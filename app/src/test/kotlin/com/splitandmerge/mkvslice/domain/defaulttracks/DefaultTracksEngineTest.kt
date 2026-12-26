@@ -1155,9 +1155,11 @@ class DefaultTracksEngineTest {
     }
 
     @Test
-    fun `a job that changed none of its files has failed`() {
+    fun `a job fails when none of its files are as they should be`() {
         assertEquals(JobStatus.FAILED, defaultTracksJobStatus(listOf("FAILED", "SKIPPED")))
         assertEquals(JobStatus.DONE, defaultTracksJobStatus(listOf("FAILED", "DONE")))
+        assertEquals("the file was right already", JobStatus.DONE, defaultTracksJobStatus(listOf("UNCHANGED")))
+        assertEquals(JobStatus.DONE, defaultTracksJobStatus(listOf("SKIPPED", "UNCHANGED")))
         assertEquals(JobStatus.DONE, defaultTracksJobStatus(emptyList()))
     }
 
