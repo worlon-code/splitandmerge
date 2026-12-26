@@ -928,9 +928,9 @@ def cancel_jobs():
 
 @step
 def cancel_while_reading():
-    push_long_video()
+    push_long_video("endless", hours=20, crf=32)  # must still be read when the screen is looked at
     start()
-    queue_split("long.mkv")
+    queue_split("endless.mkv")
     n = wait("Cancel Job", 10)
     t = texts()
     reading = "Analyzing video structure" in t
@@ -938,7 +938,7 @@ def cancel_while_reading():
     t0 = time.time()
     tap_node(n)
     gone = wait("Recent Jobs", 15)
-    got = wait_status("long", ("CANCELLED",), 15)
+    got = wait_status("endless", ("CANCELLED",), 15)
     check("cancel while reading: the job stops within 10 seconds",
           bool(gone) and got == "CANCELLED" and time.time() - t0 < 10, f"{got} after {time.time() - t0:.1f}s")
     # A job that only looks cancelled would hold this one up
@@ -947,6 +947,7 @@ def cancel_while_reading():
     end = wait_job(["Completed Successfully", "Failed", "Error"], 60)
     check("cancel while reading: the next job runs", end == "Completed Successfully", str(end))
     crashed("cancel_while_reading")
+    shell(f"rm -f {DEV}/endless.mkv")
 
 
 @step
@@ -1001,11 +1002,14 @@ def background_time_limit():
     push_long_video("endless", hours=20, crf=32)  # must still be at work when the limit comes
     new_copy("later.mkv")
     shell(f"am force-stop {PKG}; rm -rf {OUT}/*")
-    shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
+    # Google's services set Android's settings back to their own values now and then
+    shell("device_config set_sync_disabled_for_tests persistent")
     adb("logcat", "-c")
     try:
+        ours = re.compile(rf"time limit reached|timed? ?out.*{re.escape(PKG)}|{re.escape(PKG)}.*timed? ?out|DidNotStop", re.I)
         start()
         for _ in range(3):
+            shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
             queue_split("endless.mkv")
             wait("Cancel Job", 10)
             tap("Close")
@@ -1014,11 +1018,13 @@ def background_time_limit():
             to_library()
             if job_status("endless") == "RUNNING":
                 break
+            # The app is in the background while the file picker is open, so the limit can come there too
+            if ours.search(adb("logcat", "-d", "-v", "brief")):
+                break
             # On a fast machine the long job can be over before the second video is picked
             print("  the long job was already over, so both are started again")
             wait_status("later", ("DONE", "FAILED"), 90)
             shell(f"rm -rf {OUT}/*")
-        ours = re.compile(rf"time limit reached|timed? ?out.*{re.escape(PKG)}|{re.escape(PKG)}.*timed? ?out|DidNotStop", re.I)
         # The limit counts while the app is in the background. A slow emulator can miss the home key
         for _ in range(6):
             shell("input keyevent 3")
@@ -1037,6 +1043,7 @@ def background_time_limit():
         check("time limit: the app is still alive", bool(shell(f"pidof {PKG}").strip()), "")
     finally:
         shell("device_config delete activity_manager data_sync_fgs_timeout_duration")
+        shell("device_config set_sync_disabled_for_tests none")
     shell(f"am start -W -n {PKG}/{ACT}")
     time.sleep(2)
     to_library()
