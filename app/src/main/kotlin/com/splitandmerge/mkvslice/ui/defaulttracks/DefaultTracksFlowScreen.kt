@@ -502,7 +502,7 @@ fun FileRowItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clickable(enabled = file.isMkv, onClick = onClick),
+            .clickable(enabled = file.canBeChanged, onClick = onClick),
         shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
@@ -513,7 +513,7 @@ fun FileRowItem(
             Checkbox(
                 checked = file.isChecked,
                 onCheckedChange = { onToggle() },
-                enabled = file.isMkv
+                enabled = file.canBeChanged
             )
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -561,10 +561,11 @@ fun FileRowItem(
                         }
                     } else {
                         val currentDefaultSub = file.subtitleTracks.find { it.flagDefault == 1 }
-                            ?: file.subtitleTracks.firstOrNull()
                         if (currentDefaultSub != null) {
                             val forcedText = if (currentDefaultSub.flagForced == 1) " [F]" else ""
                             "SUB: Track ${currentDefaultSub.trackNumber} (${currentDefaultSub.language.uppercase()})$forcedText"
+                        } else if (file.subtitleTracks.isNotEmpty()) {
+                            "SUB: None"
                         } else {
                             null
                         }
@@ -592,10 +593,11 @@ fun FileRowItem(
                         }
                     }
                 }
-                if (!file.reason.isNullOrBlank() && file.reason != "not-mkv") {
+                val note = rowNote(file.status, file.reason)
+                if (note.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = file.reason,
+                        text = note,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.error,
                         maxLines = 2,
@@ -759,11 +761,10 @@ fun TrackEditorScreen(
                                     onClick = { selectedAudioChoice = AudioChoice.Track(track.trackNumber) }
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text("Track ${track.trackNumber} (${track.language.uppercase()})",
                                         fontWeight = FontWeight.SemiBold)
-                                    Text(track.codec, fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    TrackDetails(track)
                                 }
                                 if (isDefault) {
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -855,8 +856,7 @@ fun TrackEditorScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("Track ${track.trackNumber} (${track.language.uppercase()})",
                                         fontWeight = FontWeight.SemiBold)
-                                    Text(track.codec, fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    TrackDetails(track)
                                 }
                                 if (isDefault) {
                                     Badge(containerColor = MaterialTheme.colorScheme.primaryContainer) {
@@ -935,6 +935,15 @@ fun TrackEditorScreen(
             }
         }
     }
+}
+
+/** The title of a track tells two tracks in the same language apart, such as a film and its commentary. */
+@Composable
+private fun TrackDetails(track: TrackInfo) {
+    track.name?.takeIf { it.isNotBlank() }?.let {
+        Text(it, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    Text(track.codec, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -1164,42 +1173,51 @@ fun ResultsContent(
     viewModel: DefaultTracksViewModel,
     onDone: () -> Unit
 ) {
-    val resultsState = viewModel.filesList.collectAsState().value
-    
-    val totalCount = resultsState.size
-    val nonMkvCount = resultsState.count { it.status == "SKIPPED" && it.reason == "not-mkv" }
-    
-    // Read the terminal result count directly from results list
-    val updatedCount = resultsState.count { it.status == "DONE" }
-    val unchangedCount = resultsState.count { it.status == "UNCHANGED" }
-    val skippedCount = resultsState.count { it.status == "SKIPPED" && it.reason != "not-mkv" }
-    val failedCount = resultsState.count { it.status == "FAILED" }
+    val files by viewModel.filesList.collectAsState()
+    val summary = summarize(files)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+            .padding(24.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "Processing Results Summary",
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-
-            ResultCountRow(label = "Updated (DONE)", count = updatedCount, color = Color(0xFF385723))
-            ResultCountRow(label = "Unchanged", count = unchangedCount, color = MaterialTheme.colorScheme.onSurface)
-            ResultCountRow(label = "Skipped (excluding non-MKV)", count = skippedCount, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ResultCountRow(label = "Failed", count = failedCount, color = MaterialTheme.colorScheme.error)
-            ResultCountRow(label = "Non-MKV skipped count", count = nonMkvCount, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-            viewModel.scanNotice?.let { notice ->
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            item {
+                Text(
+                    text = "Processing Results Summary",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                )
                 Spacer(modifier = Modifier.height(16.dp))
-                NoticeBar(notice)
+
+                ResultCountRow("Updated", summary.updated, Color(0xFF385723))
+                ResultCountRow("Already right", summary.alreadyRight, MaterialTheme.colorScheme.onSurface)
+                ResultCountRow("Skipped", summary.skipped, MaterialTheme.colorScheme.onSurfaceVariant)
+                ResultCountRow("Failed", summary.failed, MaterialTheme.colorScheme.error)
+                if (summary.needsALook > 0) {
+                    ResultCountRow("Need a look", summary.needsALook, MaterialTheme.colorScheme.error)
+                }
+                if (summary.notMkv > 0) {
+                    ResultCountRow("Not MKV files", summary.notMkv, MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                viewModel.scanNotice?.let { notice ->
+                    Spacer(modifier = Modifier.height(16.dp))
+                    NoticeBar(notice)
+                }
+                if (summary.problems.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Text("Files that were not changed", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+            }
+            items(summary.problems) { file ->
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text(file.name, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(file.why, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
+        Spacer(modifier = Modifier.height(12.dp))
 
         Button(
             onClick = onDone,
