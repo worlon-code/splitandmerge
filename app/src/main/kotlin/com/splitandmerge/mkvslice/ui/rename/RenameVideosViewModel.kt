@@ -579,7 +579,8 @@ class RenameVideosViewModel @Inject constructor(
             RenameInputItem(
                 id = file.id,
                 oldDisplayName = file.displayName,
-                newBaseName = file.newBaseName,
+                // An unticked file keeps its name, so the name it would have got is free for another one
+                newBaseName = if (file.isChecked) file.newBaseName else file.displayName.substringBeforeLast("."),
                 supportsRename = file.supportsRename,
                 parentKnown = file.parentKnown,
                 existingNamesInParent = file.existingNamesInParent,
