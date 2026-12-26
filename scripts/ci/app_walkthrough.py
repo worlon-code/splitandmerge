@@ -172,8 +172,16 @@ def start(clear=False):
     shell(f"am force-stop {PKG}")
     if clear:
         shell(f"pm clear {PKG}")
-    shell(f"am start -W -n {PKG}/{ACT}")
-    time.sleep(3)
+    for _ in range(4):
+        shell(f"am start -W -n {PKG}/{ACT}")
+        time.sleep(3)
+        top = shell("dumpsys activity activities | grep -m1 -i resumedactivity")
+        if "launcher" not in top.lower():
+            break
+        # Just after the start of Android its home screen can come up over the app. A crash is found elsewhere
+        print("  the home screen came up over the app; opening it again")
+        shell("input keyevent 4")
+        time.sleep(5)
     if clear and find("Allow"):  # Android 13 and later ask about notifications
         screen("00_notifications")
         tap("Allow")
@@ -1185,7 +1193,7 @@ def main():
     phone()
     shell("settings put global window_animation_scale 0; settings put global animator_duration_scale 0; "
           "settings put global transition_animation_scale 0; settings put global hide_error_dialogs 1; "
-          "input keyevent 82")
+          "wm dismiss-keyguard")
     n = find("Wait")  # a busy emulator says that its own launcher is slow
     if n:
         tap_node(n)
