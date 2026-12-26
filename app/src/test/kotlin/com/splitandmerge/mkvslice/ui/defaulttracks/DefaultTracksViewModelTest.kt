@@ -501,6 +501,22 @@ class DefaultTracksViewModelTest {
     }
 
     @Test
+    fun aFileThatCouldNotBeReadStaysOutOfTheBatch() = runTest(testDispatcher) {
+        val good = FileRowState(
+            uri = "content://test/good.mkv", displayName = "good.mkv", sizeBytes = 1L, isMkv = true, isChecked = false,
+            audioTracks = listOf(audio(1, "eng", true)), currentSpec = EditSpec(1L, null, false)
+        )
+        val unread = FileRowState(
+            uri = "content://test/unread.mkv", displayName = "unread.mkv", sizeBytes = 1L, isMkv = true,
+            isChecked = false, status = "SKIPPED", reason = "read-failed"
+        )
+        show(listOf(good, unread))
+        viewModel.selectAll()
+        viewModel.toggleCheck(unread.uri)
+        assertEquals(listOf(good.uri), viewModel.filesList.value.filter { it.isChecked }.map { it.uri })
+    }
+
+    @Test
     fun cancellingForgetsTheChoices() = runTest(testDispatcher) {
         viewModel.confirmEditor("content://test/A.mkv", AudioChoice.Track(1L), SubChoice.NoneSub, false)
         viewModel.saveDraft("content://test/B.mkv", AudioChoice.Track(2L), SubChoice.NoneSub, false)

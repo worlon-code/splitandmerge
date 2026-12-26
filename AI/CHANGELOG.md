@@ -50,6 +50,10 @@
 - Title cleanup no longer cuts names like "Spider-Man" to "Spider". A cleanup rule that you changed yourself stays as it is. (K-060)
 - Cancelling a byte-exact split no longer leaves an empty folder behind. (K-061)
 - Tapping Cancel twice, or just as a job finishes, no longer cancels the next job or marks the finished one as cancelled. (K-062)
+- Set Default Tracks: the results name every file that was not changed and say why, first of all the ones that need a look. (K-063)
+- Set Default Tracks leaves the forced flag of subtitles alone that you did not choose. (K-064)
+- Set Default Tracks shows the titles of tracks, such as "Commentary". (K-065)
+- Set Default Tracks can change the subtitles of a video without sound, and leaves a file out that it can't read. (K-066)
 - A job that was cut off when the app was closed now says so in plain words.
 
 ⚡ IMPROVEMENTS

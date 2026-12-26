@@ -76,6 +76,10 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-060 | MODERATE | FIXED, not released | The title cleanup cut names that end with a hyphen and a word: "Spider-Man" became "Spider". This was the name for new parts, merged videos and Rename Videos. |
 | K-061 | MINOR | FIXED, not released | Cancelling a byte-exact split left an empty folder with the name of the video in the output folder. |
 | K-062 | MODERATE | FIXED, not released | Tapping Cancel twice quickly could also cancel the next job in the queue. Cancel tapped just as a job finished marked the finished job as cancelled. |
+| K-063 | MODERATE | FIXED, not released | The results of Set Default Tracks left out files whose change stopped half-way and could not be undone, and gave no names or reasons for any file. Files that were not ticked were counted as "Unchanged". |
+| K-064 | MODERATE | FIXED, not released | Set Default Tracks switched off the forced flag of every other subtitle, also with "Keep current". Subtitles for signs and foreign speech then no longer showed by themselves. |
+| K-065 | MINOR | FIXED, not released | The track editor of Set Default Tracks did not show the titles of tracks, so a film and its commentary in the same language looked the same. |
+| K-066 | MINOR | FIXED, not released | Set Default Tracks could not change the subtitles of a video without sound, kept a file ticked that it could not read, and named the first subtitle as the default where there was none. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |
