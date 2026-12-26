@@ -50,7 +50,7 @@ test run. A fix that was only read in the code stays open with `needs phone test
 
 | ID | Status | Title | Owner |
 |---|---|---|---|
-| T-055 | TODO | Storage check + auto-resplit fallback. | agent |
+| T-055 | DONE | Storage check. The size limit is kept by planning with real file positions, so no re-split is needed. | agent |
 | T-056 | TODO | End-to-end test: split a 1 GB fixture; subs intact. | agent |
 
 ## Phase 6 — Engine: merge

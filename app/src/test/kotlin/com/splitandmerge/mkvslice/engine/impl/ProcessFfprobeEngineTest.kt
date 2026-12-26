@@ -1,5 +1,6 @@
 package com.splitandmerge.mkvslice.engine.impl
 
+import com.splitandmerge.mkvslice.engine.Keyframe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -119,5 +120,23 @@ class ProcessFfprobeEngineTest {
         assertThrows(IllegalArgumentException::class.java) {
             parseFfprobeJson("[eac3 @ 0x1] no json present on this run")
         }
+    }
+
+    @Test
+    fun `keyframes come with their place in the file, in order of time`() {
+        val output = """
+            [matroska,webm @ 0xb400007219e000] some, Kind of, Kept message
+            0.000000,1250,K__
+            0.042000,9000,___
+            4.000000,69059,K__
+            2.000000,34839,K__,
+            6.000000,N/A,K__
+            N/A,70000,K__
+        """.trimIndent()
+
+        assertEquals(
+            listOf(Keyframe(0.0, 1250L), Keyframe(2.0, 34839L), Keyframe(4.0, 69059L), Keyframe(6.0, null)),
+            parseKeyframes(output)
+        )
     }
 }

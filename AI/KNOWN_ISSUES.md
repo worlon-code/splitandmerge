@@ -47,6 +47,11 @@ Status legend: `OPEN`, `IN-PROGRESS`, `FIXED-IN-vX.Y.Z`.
 | K-031 | BLOCK | FIXED, not released | A merge kept one track of each kind and dropped the rest. A byte-exact merge deleted a file with the original's name. (F2, F3) |
 | K-032 | MAJOR | FIXED, not released | Parts overlapped or lost pictures at the cuts, and merges lost chapters, fonts, track flags and exact times. (F4, O1, O3) |
 | K-033 | MAJOR | FIXED, not released | Everything else in the [app check of 2026-12-26](APP_CHECK_2026-12-26.md): F5 to F18, O2, O4 to O8, O10 to O18, O20 to O30 and N1 to N7. One GitHub issue each. |
+| K-034 | MAJOR | FIXED, not released | A size limit above about 9.5 GB always failed. |
+| K-035 | MAJOR | FIXED, not released | Parts could be far larger than the size limit in a video with calm and busy scenes. |
+| K-036 | MINOR | FIXED, not released | The `.split.json` file could land next to the parts folder instead of in it. |
+| K-037 | MINOR | FIXED, not released | Progress showed the part before the one being made, and FFmpeg's speed factor as MB/s. |
+| K-038 | MINOR | FIXED, not released | Byte-exact parts were about 100 bytes over the size limit, and a failed byte-exact split left an empty folder. |
 | K-018 | MINOR | FIXED-IN-v0.0.12 | Round-trip drift — superseded by Transport byte-exact engine for SHA-256 identity use-cases. FFmpeg structural merge drift is a known limitation of the FFmpeg path (audio-snap deferred to v1+). |
 | K-019 | MINOR | FIXED-IN-v0.0.11 | FileSystem-seam refactor (mockable Merger disk I/O) |
 | K-024 | MAJOR | FIXED-IN-v0.0.11 | androidTest constructor compile break (SettingsRepository in Merger ctor) |
