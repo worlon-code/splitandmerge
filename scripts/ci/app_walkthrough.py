@@ -615,8 +615,8 @@ def merge_structural():
     merge_job("20_merge", [os.path.basename(p) for p in parts], rel[:-1])
     # On a short screen the last button is below the edge
     global SIZE
-    shell("wm size 1080x1300")
-    SIZE = (1080, 1300)
+    shell("wm size 1080x900")
+    SIZE = (1080, 900)
     time.sleep(3)
     before_scroll = find("Back to Library")
     scroll()
@@ -916,8 +916,11 @@ def cancel_jobs():
         frames += probe(dst)[2]
     want = probe(f"{WORK}/src.mkv")[2]
     check("cancel: that job has all of its video", 0 <= frames - want <= 9, f"{frames} frames, source {want}")
-    check("cancel: nothing is left of the cancelled jobs", not parts_of("endless") and not parts_of("waits"),
-          str(parts_of("endless") + parts_of("waits")))
+    # Finished parts stay, for the user or for a later Resume. A half-written one must not
+    left = [int(x) for x in shell(f"find {OUT} -name 'endless.part*.mkv' -exec stat -c %s {{}} ';'").split()]
+    whole = os.path.getsize(f"{WORK}/endless.mkv") / 3 * .95
+    check("cancel: only finished parts are left of the cancelled jobs",
+          not parts_of("waits") and len(left) < 3 and all(x > whole for x in left), f"{left}, a part is about {whole / .95:.0f}")
     crashed("cancel_jobs")
     shell(f"rm -f {DEV}/endless.mkv")
 
@@ -994,14 +997,14 @@ def background_time_limit():
     if int(shell("getprop ro.build.version.sdk").strip() or 0) < 35:
         print("  this Android has no such limit")
         return
-    push_long_video()
+    push_long_video("endless", hours=20, crf=32)  # must still be at work when the limit comes
     new_copy("later.mkv")
     shell(f"am force-stop {PKG}; rm -rf {OUT}/*")
     shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
     adb("logcat", "-c")
     try:
         start()
-        queue_split("long.mkv")
+        queue_split("endless.mkv")
         wait("Cancel Job", 10)
         tap("Close")
         queue_split("later.mkv")
@@ -1023,13 +1026,14 @@ def background_time_limit():
     got = wait_status("later", ("DONE", "FAILED"), 90)
     screen("86_after_the_time_limit")
     check("time limit: the waiting job runs once the app is open again", got == "DONE", str(got))
-    got = job_status("long")
+    got = job_status("endless")
     check("time limit: the stopped job is marked as failed", got == "FAILED", str(got))
-    tap("long", contains=True)
+    tap("endless", contains=True)
     time.sleep(1)
     t = screen("87_time_limit_message")
     check("time limit: the job says why it stopped", any("6 hours of background work" in x for x in t), str(t)[:300])
     crashed("background_time_limit")
+    shell(f"rm -f {DEV}/endless.mkv")
 
 
 @step
