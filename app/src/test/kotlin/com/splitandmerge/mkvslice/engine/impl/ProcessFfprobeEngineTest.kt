@@ -151,13 +151,32 @@ class ProcessFfprobeEngineTest {
         assertEquals("16:9", video("\"sample_aspect_ratio\": \"64:45\", \"display_aspect_ratio\": \"16:9\"").displayAspect)
         // The pixels are square, so the size tells the shape
         assertEquals(null, video("\"sample_aspect_ratio\": \"1:1\", \"display_aspect_ratio\": \"16:9\"").displayAspect)
-        assertEquals(
-            -90, video("\"side_data_list\": [ { \"side_data_type\": \"Display Matrix\", \"rotation\": -90 } ]").rotation
-        )
-        assertEquals(
-            true, video("\"side_data_list\": [ { \"side_data_type\": \"DOVI configuration record\" } ]").isDolbyVision
-        )
         assertEquals(true, video("\"tags\": { \"stereo_mode\": \"left_right\" }").isStereo3d)
         assertEquals(false, video("\"tags\": { \"stereo_mode\": \"mono\" }").isStereo3d)
+    }
+
+    @Test
+    fun theNotesOnAPictureAreReadFromTheDescription() {
+        fun video(vararg notes: String) = withPictureNotes(
+            parseFfprobeJson(cleanJson),
+            """
+            Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'film.mp4':
+              Stream #0:0[0x1](und): Video: h264 (avc1 / 0x31637661), yuv420p(progressive), 1920x1080, 24 fps (default)
+                Metadata:
+                  handler_name    : displaymatrix: rotation of 45.00 degrees
+                Side data:
+            """.trimIndent() + notes.joinToString("") { "\n      $it" } + "\n" + """
+              Stream #0:1[0x2](und): Audio: aac, 44100 Hz, mono, fltp (default)
+                Side data:
+                  displaymatrix: rotation of 180.00 degrees
+            """.trimIndent()
+        ).streams[0]
+
+        assertEquals(-90, video("displaymatrix: rotation of -90.00 degrees").rotation)
+        assertEquals(0, video().rotation)
+        val dolby = video("DOVI configuration record: version: 1.0, profile: 8, level: 1", "Content Light Level Metadata, MaxCLL=1000")
+        assertEquals(listOf(true, false), listOf(dolby.isDolbyVision, dolby.isStereo3d))
+        assertEquals(true, video("stereo3d: side by side").isStereo3d)
+        assertEquals(false, video("stereo3d: 2D").isStereo3d)
     }
 }

@@ -70,7 +70,7 @@ class SmoothViewModelTest {
         every { validator.validate(any(), any(), any()) } returns OutputFolderValidation.Ok
         every { context.cacheDir } returns File(System.getProperty("java.io.tmpdir")!!)
         every { context.registerReceiver(null, any()) } returns null
-        coEvery { ffprobeEngine.probe(any()) } returns probe
+        coEvery { ffprobeEngine.probeForEncoding(any()) } returns probe
         coEvery { ffprobeEngine.keyframes(any()) } returns keyframesEvery(20)
         coEvery { ffprobeEngine.keyframes("content://quick") } returns keyframesEvery(1)
         coEvery { jobDao.upsert(capture(saved)) } returns Unit
@@ -130,8 +130,8 @@ class SmoothViewModelTest {
 
     @Test
     fun `a video that can't be done says why and can't be chosen`() {
-        coEvery { ffprobeEngine.probe("content://hdr") } returns probe.copy(streams = listOf(video.copy(colorTransfer = "smpte2084")))
-        coEvery { ffprobeEngine.probe("content://text") } throws IllegalStateException("not a video")
+        coEvery { ffprobeEngine.probeForEncoding("content://hdr") } returns probe.copy(streams = listOf(video.copy(colorTransfer = "smpte2084")))
+        coEvery { ffprobeEngine.probeForEncoding("content://text") } throws IllegalStateException("not a video")
         val viewModel = viewModel("content://hdr", "content://text", "content://1")
         viewModel.choose("content://hdr", true)
 
@@ -144,7 +144,7 @@ class SmoothViewModelTest {
     @Test
     fun `it can't start while a video is being looked at, nor without one`() {
         val look = CompletableDeferred<ProbeResult>()
-        coEvery { ffprobeEngine.probe(any()) } coAnswers { look.await() }
+        coEvery { ffprobeEngine.probeForEncoding(any()) } coAnswers { look.await() }
         val viewModel = SmoothViewModel(jobDao, settingsRepository, validator, ffprobeEngine, context)
         assertFalse(viewModel.state.value.canStart)
         viewModel.addVideos(listOf(uriOf("content://1")))

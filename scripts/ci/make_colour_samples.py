@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the three small videos of SplitMergeRoundTripTest that have special colours or are in 3D.
+"""Makes the small test videos that have special colours, are in 3D, or come from a phone held upright.
 
     python3 scripts/ci/make_colour_samples.py app/src/androidTest/assets
 
@@ -95,6 +95,11 @@ def main(folder):
 
         ff(*PICTURE, *SOUND, *TRACKS, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "36", "-g", "48",
            "-metadata:s:v", "stereo_mode=left_right", os.path.join(folder, "fixture_3d.mkv"))
+
+        # Red above blue, and a note to turn it by a quarter
+        ff("-f", "lavfi", "-i", f"color=red:s=320x90:r=24:d={SECONDS}", *SOUND, "-map", "0", "-map", "1", "-vf", "pad=320:180:0:0:blue",
+           "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "30", "-g", "48", "-c:a", "aac", "-b:a", "32k", f"{tmp}/lying.mp4")
+        ff("-display_rotation", "90", "-i", f"{tmp}/lying.mp4", "-map", "0", "-c", "copy", os.path.join(folder, "fixture_upright.mp4"))
 
 
 if __name__ == "__main__":

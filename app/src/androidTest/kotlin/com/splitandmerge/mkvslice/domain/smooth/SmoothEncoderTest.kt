@@ -1,5 +1,7 @@
 package com.splitandmerge.mkvslice.domain.smooth
 
+import android.graphics.Color
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -103,6 +105,34 @@ class SmoothEncoderTest {
         assertEquals(2, outDir.list()!!.size)
         source.delete()
         Unit
+    }
+
+    /** A phone stores such a video lying down, with a note to turn it. */
+    @Test
+    fun aVideoOfAPhoneHeldUprightStaysUpright() = runBlocking {
+        val source = File(context.cacheDir, "upright.mp4").apply {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("fixture_upright.mp4").use { input ->
+                outputStream().use { input.copyTo(it) }
+            }
+        }
+        assertEquals("rotation", 90, probeEngine.probeForEncoding(source.path).streams.first().rotation)
+        val id = addJob(source)
+        smoothEncoder.run(id)
+        assertEquals("${jobDao.getById(id)!!.errorMessage}", JobStatus.DONE, jobDao.getById(id)!!.status)
+
+        assertEquals("180x320, red on the left, blue on the right", look(source))
+        assertEquals(look(source), look(File(outDir, "Film (smooth).mkv")))
+        source.delete()
+        Unit
+    }
+
+    /** The size and the colours of a picture as Android shows it. */
+    private fun look(file: File): String = MediaMetadataRetriever().run {
+        setDataSource(file.path)
+        val picture = getFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST)!!
+        release()
+        fun colour(x: Int) = picture.getPixel(x, picture.height / 2).let { if (Color.red(it) > Color.blue(it)) "red" else "blue" }
+        "${picture.width}x${picture.height}, ${colour(picture.width / 10)} on the left, ${colour(picture.width * 9 / 10)} on the right"
     }
 
     @Test

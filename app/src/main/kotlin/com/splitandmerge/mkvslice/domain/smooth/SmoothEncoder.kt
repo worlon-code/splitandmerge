@@ -66,7 +66,7 @@ class SmoothEncoder @Inject constructor(
             jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Analyzing)
             jobDao.updateProgress(jobId, JobStatus.RUNNING, 0, null, null, null, System.currentTimeMillis())
 
-            val probe = ffprobeEngine.probe(job.sourceUri)
+            val probe = ffprobeEngine.probeForEncoding(job.sourceUri)
             val encoders = PhoneEncoder.all()
             SmoothCheck.problem(probe, encoders)?.let { throw SmoothException("This video can't be re-encoded here. $it") }
             val ways = EncoderChoice.ways(probe, SmoothSize.of(job.smoothSize), encoders)

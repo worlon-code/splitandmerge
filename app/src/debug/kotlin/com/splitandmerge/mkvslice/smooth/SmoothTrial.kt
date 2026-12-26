@@ -151,7 +151,7 @@ class SmoothTrial(
 
     /** Encodes [source] in every one of [ways]. With a [surface], a player then tries to jump in each result. */
     suspend fun run(source: String, ways: List<Way>, surface: Surface? = null): List<Outcome> {
-        val before = probe.probe(source)
+        val before = probe.probeForEncoding(source)
         val video = before.streams.first { it.codecType == "video" && !it.isCover }
         val length = before.format.durationSeconds
         val bits = (before.format.sizeBytes * 8 / length * PICTURE_SHARE).toLong()

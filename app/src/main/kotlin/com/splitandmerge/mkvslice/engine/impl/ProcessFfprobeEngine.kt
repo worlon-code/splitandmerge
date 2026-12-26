@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -85,6 +84,13 @@ class ProcessFfprobeEngine @Inject constructor(
             )
             throw EngineError.NotAVideo()
         }
+    }
+
+    override suspend fun probeForEncoding(uri: String): ProbeResult {
+        val probe = probe(uri)
+        // FFmpegKit's ffprobe leaves these out of its JSON, and only names them when it describes the file
+        val description = run("-v", "info", "-hide_banner", FfmpegInput.pathOf(context, uri)).allLogsAsString.orEmpty()
+        return withPictureNotes(probe, description)
     }
 
     override suspend fun keyframes(uri: String): List<Keyframe> = readKeyframes(uri, emptyList())
@@ -224,8 +230,6 @@ private fun parseStream(s: JsonObject): StreamInfo {
     fun tag(name: String) = tags.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
     fun seconds(name: String) = s[name]?.jsonPrimitive?.content?.toDoubleOrNull()
 
-    val sideData = (s["side_data_list"] as? JsonArray)?.map { it.jsonObject } ?: emptyList()
-
     val startTime = seconds("start_time")
     // Matroska has no length per track, only a tag with the time at which the track ends
     val endTime = seconds("duration")?.let { (startTime ?: 0.0) + it }
@@ -257,10 +261,39 @@ private fun parseStream(s: JsonObject): StreamInfo {
         displayAspect = s["display_aspect_ratio"]?.jsonPrimitive?.content
                 ?.takeIf { s["sample_aspect_ratio"]?.jsonPrimitive?.content.let { ratio -> parseRatio(ratio) != null && ratio != "1:1" } }
                 ?.takeIf { parseRatio(it) != null },
-        rotation = sideData.firstNotNullOfOrNull { it["rotation"]?.jsonPrimitive?.content?.toDoubleOrNull() }?.roundToInt() ?: 0,
-        isDolbyVision = sideData.any { it["side_data_type"]?.jsonPrimitive?.content?.startsWith("DOVI") == true },
-        isStereo3d = tag("stereo_mode").let { it != null && it != "mono" } || sideData.any {
-            it["side_data_type"]?.jsonPrimitive?.content == "Stereo 3D" && it["type"]?.jsonPrimitive?.content.let { type -> type != null && type != "2D" }
-        }
+        isStereo3d = tag("stereo_mode").let { it != null && it != "mono" }
     )
 }
+
+/**
+ * Adds what FFmpeg's description of the file says below each track, for example:
+ * ```
+ *   Stream #0:0[0x1](und): Video: h264 ...
+ *     Side data:
+ *       displaymatrix: rotation of -90.00 degrees
+ * ```
+ */
+internal fun withPictureNotes(probe: ProbeResult, description: String): ProbeResult {
+    val notes = mutableMapOf<Int, MutableList<String>>()
+    var track: Int? = null
+    var isInNotes = false
+    description.lines().map { it.trim() }.forEach { line ->
+        val start = TRACK_LINE.find(line)
+        when {
+            start != null -> { track = start.groupValues[1].toInt(); isInNotes = false }
+            line.startsWith("Side data:") -> isInNotes = true
+            isInNotes -> track?.let { notes.getOrPut(it) { mutableListOf() }.add(line) }
+        }
+    }
+    return probe.copy(streams = probe.streams.map { stream ->
+        val own = notes[stream.index] ?: return@map stream
+        stream.copy(
+            rotation = own.firstNotNullOfOrNull { TURNED.find(it) }?.groupValues?.get(1)?.toDoubleOrNull()?.roundToInt() ?: 0,
+            isDolbyVision = own.any { it.startsWith("DOVI configuration record") },
+            isStereo3d = stream.isStereo3d || own.any { it.startsWith("stereo3d:") && !it.startsWith("stereo3d: 2D") }
+        )
+    })
+}
+
+private val TRACK_LINE = Regex("""^Stream #\d+:(\d+)""")
+private val TURNED = Regex("""^displaymatrix: rotation of (-?[\d.]+) degrees""")

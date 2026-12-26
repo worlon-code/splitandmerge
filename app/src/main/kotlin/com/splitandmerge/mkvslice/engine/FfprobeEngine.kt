@@ -36,7 +36,7 @@ data class StreamInfo(
     val fieldOrder: String? = null,
     /** The shape in which the picture is shown, for example "16:9", if it isn't that of its pixels. */
     val displayAspect: String? = null,
-    /** How far a player turns the picture, in degrees. */
+    /** How far a player turns the picture, in degrees. Only [FfprobeEngine.probeForEncoding] knows it, and the next two. */
     val rotation: Int = 0,
     val isDolbyVision: Boolean = false,
     /** Two pictures in one, one for each eye. */
@@ -79,6 +79,8 @@ data class Keyframe(val time: Double, val position: Long? = null)
 
 interface FfprobeEngine {
     suspend fun probe(uri: String): ProbeResult
+    /** The same and whether the picture is turned, Dolby Vision or 3D, for which the file is opened a second time. */
+    suspend fun probeForEncoding(uri: String): ProbeResult = probe(uri)
     /** The places at which the video can be cut, in order of time. */
     suspend fun keyframes(uri: String): List<Keyframe>
     /** Only those in the given spans of seconds, which reads much less of a large file. */

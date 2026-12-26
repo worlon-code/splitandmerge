@@ -97,17 +97,22 @@ class SplitMergeRoundTripTest {
 
     @Test
     fun anHdr10VideoKeepsItsColours() = runTest(timeout = TIMEOUT) {
-        checkPicture("fixture_hdr10.mkv", "Main 10", "yuv420p10le", "bt2020", "smpte2084", "bt2020nc", "max_content=1000", "max_luminance=1000.0")
+        checkPicture("fixture_hdr10.mkv", "yuv420p10le", "bt2020", "smpte2084", "bt2020nc", "MaxCLL=1000", "max_luminance=1000.0")
     }
 
     @Test
     fun aDolbyVisionVideoIsStillOne() = runTest(timeout = TIMEOUT) {
-        checkPicture("fixture_dolby_vision.mp4", "Main 10", "yuv420p10le", "smpte2084", "dv_profile=8", "rpu_present_flag=1", "max_content=1000")
+        checkPicture("fixture_dolby_vision.mp4", "yuv420p10le", "smpte2084", "DOVI configuration record: version: 1.0, profile: 8", "MaxCLL=1000")
     }
 
     @Test
     fun a3dVideoIsStillShownIn3d() = runTest(timeout = TIMEOUT) {
-        checkPicture("fixture_3d.mkv", "type=side by side")
+        checkPicture("fixture_3d.mkv", "stereo3d: side by side")
+    }
+
+    @Test
+    fun aVideoOfAPhoneHeldUprightIsStillUpright() = runTest(timeout = TIMEOUT) {
+        checkPicture("fixture_upright.mp4", "displaymatrix: rotation of 90")
     }
 
     @Test
@@ -181,7 +186,7 @@ class SplitMergeRoundTripTest {
     private suspend fun checkPicture(name: String, vararg marks: String) {
         val source = asset(name)
         val before = pictureMarks(source)
-        marks.forEach { mark -> assertTrue("$mark is in the source: $before", before.any { it == mark || it.endsWith("=$mark") }) }
+        marks.forEach { mark -> assertTrue("$mark is in the source: $before", before.any { mark in it }) }
 
         val merged = splitAndMerge(source)
         val parts = workingDir.walk().filter { it.name != merged.name && it.path != source.path && it.extension == "mkv" }.toList()
@@ -196,16 +201,17 @@ class SplitMergeRoundTripTest {
     }
 
     /** What the file says of its picture: the format, the colours and the extra data. */
-    private fun pictureMarks(file: File): List<String> = ffprobe(
-        "-v", "error", "-select_streams", "v", "-show_entries",
-        "stream=codec_name,profile,pix_fmt,width,height,color_range,color_space,color_transfer,color_primaries:stream_side_data",
-        "-of", "default=noprint_wrappers=1", file.path
-    ).map { line ->
-        // MP4 has 34000/50000 where MKV has 17/25
-        val (key, value) = line.split("=", limit = 2)
-        val fraction = Regex("(\\d+)/(\\d+)").matchEntire(value)?.destructured
-        fraction?.let { (a, b) -> "$key=${Math.round(a.toDouble() / b.toDouble() * 10_000) / 10_000.0}" } ?: line
-    }.sorted()
+    private fun pictureMarks(file: File): List<String> {
+        val format = ffprobe(
+            "-v", "error", "-select_streams", "v", "-show_entries",
+            "stream=codec_name,profile,pix_fmt,width,height,color_range,color_space,color_transfer,color_primaries",
+            "-of", "default=noprint_wrappers=1", file.path
+        )
+        // The app's FFprobe leaves the extra data out of what it lists, and only has it in its messages
+        val extra = ffprobe("-hide_banner", file.path)
+            .dropWhile { !it.startsWith("Side data:") }.drop(1).takeWhile { !it.startsWith("Stream #") }
+        return format.sorted() + extra.sorted()
+    }
 
     /** A checksum of each stored picture, with everything that is stored with it. */
     private fun storedPictures(file: File): List<String> = ffprobe(

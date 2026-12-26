@@ -155,7 +155,7 @@ class SmoothViewModel @Inject constructor(
     private suspend fun look(video: VideoToSmooth): VideoToSmooth = withContext(Dispatchers.IO) {
         try {
             val encoders = PhoneEncoder.all()
-            val probe = ffprobeEngine.probe(video.uri)
+            val probe = ffprobeEngine.probeForEncoding(video.uri)
             val problem = SmoothCheck.problem(probe, encoders)
             if (problem != null) return@withContext video.copy(need = SmoothNeed.IMPOSSIBLE, problem = problem)
             val gap = longestGapOf(ffprobeEngine, video.uri, probe)
