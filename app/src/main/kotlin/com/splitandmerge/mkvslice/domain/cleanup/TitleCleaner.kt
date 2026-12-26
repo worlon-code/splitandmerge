@@ -36,7 +36,7 @@ class TitleCleaner @Inject constructor(
         }
 
         val fallback = filename.substringBeforeLast(".")
-        return if (baseName.length >= 2) baseName.trim() else fallback.trim()
+        return baseName.trim().takeIf { it.length >= 2 } ?: fallback.trim()
     }
 }
 
@@ -52,5 +52,5 @@ fun cleanTitleWith(baseName: String, patterns: List<CleanupPatternEntity>): Stri
         }
     }
 
-    return if (cleaned.length >= 2) cleaned.trim() else baseName.trim()
+    return cleaned.trim().takeIf { it.length >= 2 } ?: baseName.trim()
 }

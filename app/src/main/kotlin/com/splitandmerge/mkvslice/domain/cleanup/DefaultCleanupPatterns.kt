@@ -2,6 +2,16 @@ package com.splitandmerge.mkvslice.domain.cleanup
 
 import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 
+/** This rule up to version 0.0.16. It also cut names like "Spider-Man" to "Spider". */
+const val OLD_RELEASE_GROUP_REGEX = "-([A-Z][A-Za-z0-9]{2,15})$"
+
+/**
+ * "-GROUP" at the end, when it is not simply the second half of a word: after a dot, space, bracket or
+ * digit, or in a name that has a year, an episode or a gap where another rule took something out.
+ */
+const val RELEASE_GROUP_REGEX =
+    "(?<=[\\s._)\\]\\d-]|(?:(?:19|20)\\d{2}|S\\d{2}E\\d{2}|[\\s.]{2}).{1,120})-([A-Z][A-Za-z0-9]{2,15})$"
+
 val DEFAULT_CLEANUP_PATTERNS = listOf(
     CleanupPatternEntity(
         id = "url_prefix",
@@ -75,7 +85,7 @@ val DEFAULT_CLEANUP_PATTERNS = listOf(
     ),
     CleanupPatternEntity(
         id = "release_group",
-        regex = "-([A-Z][A-Za-z0-9]{2,15})$",
+        regex = RELEASE_GROUP_REGEX,
         replacement = "",
         enabled = true,
         isBuiltIn = true,
