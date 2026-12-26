@@ -172,7 +172,7 @@ as strings.
 @Entity(tableName = "jobs")
 data class JobEntity(
     @PrimaryKey val id: String,
-    val type: JobType,                  // SPLIT | MERGE
+    val type: JobType,                  // SPLIT | MERGE | SET_DEFAULT_TRACKS | SMOOTH
     val createdAt: Long,                // epoch millis
     val updatedAt: Long,
     val status: JobStatus,              // QUEUED, RUNNING, DONE, FAILED, CANCELLED
@@ -192,9 +192,10 @@ data class JobEntity(
     // v7
     val outputUri: String? = null,      // MERGE: the finished file. SPLIT: the folder with the parts
     val leftOutTracks: String? = null,  // SPLIT: tracks that are left out, as "2,5". Null keeps them all
+    val smoothSize: String? = null,     // SMOOTH: "SAME", "BETTER" or "SMALLER"
 )
 
-enum class JobType { SPLIT, MERGE }
+enum class JobType { SPLIT, MERGE, SET_DEFAULT_TRACKS, SMOOTH }
 enum class JobStatus { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
 ```
 
@@ -278,6 +279,7 @@ Stored under `com.splitandmerge.mkvslice.preferences_pb`:
 | v5 → v6 | Tables for Set Default Tracks | Migration_5_6 |
 | v6 → v7 | `jobs.outputUri TEXT` | Migration_6_7 |
 | v7 → v8 | `jobs.leftOutTracks TEXT` | Migration_7_8 |
+| v8 → v9 | `jobs.smoothSize TEXT` | Migration_8_9 |
 
 A job and its parts or files are saved in one transaction (`JobDao`), so the service can't pick up a
 job that is only half saved. Retry puts the same row back in the queue (`JobDao.requeueJob`).

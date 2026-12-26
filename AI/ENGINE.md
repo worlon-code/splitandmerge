@@ -367,13 +367,12 @@ ecosystem evolves. Plan for:
 
 - v1.1: migrate from chosen fork to in-house FFmpeg build (Gradle task).
 - v1.2: add hardware-decoder path for thumbnails (MediaCodec, NOT for split).
-- v1.3: re-encode mode for files with too-few keyframes (graceful
-  degradation). Out of scope for v1.
+- Files with too few keyframes: done as a section of its own, Smooth seeking (section 19).
 
 ## 17. What an agent must NOT do here
 
 - ❌ Add a new flag to the split / merge command without updating this file.
-- ❌ Replace `-c copy` with anything that re-encodes.
+- ❌ Replace `-c copy` with anything that re-encodes. Only Smooth seeking encodes (section 19).
 - ❌ Use the `concat` filter (re-encodes). Demuxer only.
 - ❌ Use the `concat:` protocol (broken for MKV).
 - ❌ Skip pre-merge validation.
@@ -488,3 +487,25 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
 - ❌ Delete the output file when the merge completes but verification fails.
 - ❌ Accept missing parts — fail closed.
 - ❌ Mix MB (binary) and MB (decimal) — stick to binary (1024-based) throughout.
+
+---
+
+## 19. Smooth seeking (the only place that re-encodes)
+
+`domain/smooth/`. Everything but the picture is copied. One `SMOOTH` job is one video:
+
+1. **Look** (`SmoothCheck`, `SeekCheck`): HDR, 10 bit, Dolby Vision, 3D, interlaced and odd sizes are refused with
+   the reason. A second of the other tracks is copied to an MKV file first, so that a track that MKV can't hold
+   stops the job at once and not after hours.
+2. **Encode the picture** (`SmoothCommand.encodePicture`) with `h264_mediacodec` or `hevc_mediacodec` into
+   `cache/smooth_picture.ts`. Straight into an MKV file, Android's encoder can hang. When an encoder refuses the
+   video at the start, the next one of `EncoderChoice.ways` is tried. No progress for 2 minutes counts as stuck.
+3. **Join** (`SmoothCommand.join`) the picture and the copied tracks into `cache/smooth_result.mkv`.
+4. **Check** (`SmoothResult`): every track is there, the picture goes on to the end, and jumps are quicker than
+   before. Only then it is moved to the output folder as `Name (smooth).mkv`. The original is never touched.
+
+- **Keyframes:** `-g` counts pictures, and FFmpeg turns it into seconds with the rate it tells the encoder. That
+  is the rate it measured, never the one in the file's header, which can be wrong (#107).
+- **Size:** the picture's own bits per second times the user's choice (0.7, 1 or 1.5), and 1.5 times as many
+  from HEVC to H.264. The encoder's own limit is kept.
+- **Not allowed:** encoders under the GPL such as x264, encoding sound, or using this from another feature.

@@ -184,4 +184,7 @@ extraction, and playback — none of which we do. They are bad for:
 - Concat (no first-class operation).
 
 So MediaCodec may appear in v1.x for **thumbnails** on the File Details
-screen, but never for the engine.
+screen, but never for splitting or merging.
+
+One section does encode: Smooth seeking (`domain/smooth/`). It reaches the phone's encoder through FFmpeg,
+so the tracks, the checks and the cancelling work as everywhere else. See ENGINE.md section 19.

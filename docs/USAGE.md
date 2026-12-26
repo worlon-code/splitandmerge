@@ -15,6 +15,7 @@ The Library screen displays your execution history. Tap on the floating action b
 2. **Merge Video Parts**: Rejoin parts without re-encoding.
 3. **Set Default Tracks**: Reconfigure default/forced streams on MKVs.
 4. **Rename Videos (Batch)**: Clean video titles in batch.
+5. **Smooth Seeking**: Make a copy in which a player can jump anywhere at once.
 
 ---
 
@@ -115,3 +116,21 @@ Get notified when a new release is available, with support for automatic SHA-256
 1. Open **Settings**.
 2. Tap **Check for updates**.
 3. If an update is available, review the changelog and tap **Download & Install**.
+
+---
+
+## 8. Smooth Seeking
+
+Some videos have a jump point only every 10 or 20 seconds, so a player is slow when you jump in them. This section makes a new copy with a jump point every second. The picture is encoded again by your phone, which takes time and loses a little quality. The sound and the subtitles are copied, and your original video stays as it is.
+
+### Steps
+1. Tap **Smooth seeking** on the Home Screen.
+2. Tap **Pick videos** for one or more videos of any format, or **Pick a folder** for all videos in it.
+3. The app looks at each video. The ones that need it are ticked. You can tick the ones that are smooth already, and the ones that can't be done say why.
+4. Choose how big the new picture may be: **Smaller**, **Same size** or **Better**.
+5. Choose the output folder and tap **Start**. The videos are done one after the other, and the library shows the time that is left.
+
+### Good to know
+- The new video is an MKV file and has "(smooth)" in its name.
+- A long video takes long: on a Galaxy S21 FE a 2-hour film needs a little over an hour in 1080p and about 3.5 hours in 4K. Keep the phone on its charger.
+- HDR, 10-bit, Dolby Vision, 3D and interlaced videos can't be done yet.

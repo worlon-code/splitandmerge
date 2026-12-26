@@ -8,11 +8,13 @@
 ## [Unreleased]
 
 🚀 NEW FEATURES
+- Smooth Seeking, a new section: it makes a copy of a video in which a player can jump anywhere at once. One video, several or a whole folder, in any format. Only the picture is encoded again. The sound, the subtitles and the original stay as they are.
 - A split that was cancelled, failed or stopped can be resumed. The finished parts are kept, and only the rest is made.
 - Audio and subtitle tracks can be left out of a split.
 - Several videos can be picked at once. They get the same settings, and are split one after the other.
 
 🔧 BUG FIXES
+- On a tablet, "Recent Jobs" and the Rename button no longer wrap into a narrow column, and the form for a new cleanup pattern has room when the tablet is on its side. (K-078, K-079)
 - A split stops with a message when a part comes out empty, instead of saying that it was successful. (K-074)
 - Set Default Tracks can change the parts and merged videos that this app makes, and other files written by FFmpeg. (K-026)
 - The details of a job open fully, so that Resume, Retry and Delete are not under the phone's navigation bar. (K-075)

@@ -13,6 +13,8 @@ flowchart TD
 
     S2 -->|+ Split (FAB / nav)| S3[S3 SAF picker — file]
     S2 -->|+ Merge (FAB / nav)| S9[S9 SAF picker — first part]
+    S2 -->|Smooth seeking (FAB / nav)| S17[S17 Smooth Seeking]
+    S17 -->|Start: one job per video| S2
     S2 -->|tap row, status RUNNING| S7[S7 Split Progress]
     S2 -->|tap row, status DONE| S8[S8 Split Result]
     S2 -->|nav: Queue| S14[S14 Jobs]

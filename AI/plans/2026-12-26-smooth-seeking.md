@@ -1,6 +1,8 @@
 # Smooth seeking: re-encode one video or a batch
 
-Status: STEP 1 APPROVED by the owner on 2026-12-26 ("Build the trial"). Steps 2 to 5 wait for its results.
+Status: APPROVED by the owner on 2026-12-26. First step 1 ("Build the trial"), and after the trial had worked
+on two phones the section itself: "let's use the actual app so reencode that new feature are not getting tested
+right we need them to get tested also". Steps 2 to 4 are built on the branch `feature/smooth-seeking`.
 
 ## Problem
 
@@ -52,9 +54,7 @@ needs a real phone, and is the first step below.
 
 - **Time.** Encoding is far slower than copying. The first phone test measures it, and the app then
   shows an estimate before you start.
-- **6 hours a day.** Android 15 limits background work. Encoding would use Android's own type for it
-  (`mediaProcessing`), which is limited to 6 hours in 24. The queue stops cleanly
-  and goes on when the app is opened again.
+- **6 hours a day.** Android 15 limits background work. The job says so when it was stopped by this, and Retry starts it again.
 - **Quality.** Each encode loses a little. *Better* keeps the loss small.
 - **HDR and 10-bit video.** FFmpeg's link to the phone's encoder takes 8-bit pictures only, so these
   would lose their colours. The first version marks them *Can't be done here*.
@@ -68,9 +68,9 @@ needs a real phone, and is the first step below.
 - New `domain/smooth/`: `SeekCheck.kt` (is it needed), `SmoothCommand.kt` (the FFmpeg command),
   `EncoderChoice.kt` (what the phone has), `SmoothEncoder.kt` (runs one job)
 - New `ui/smooth/`: pick and list, options, results
-- `JobEntity.kt`, `JobDao.kt`, one migration (version 7 to 8): a new kind of job and its options
-- `JobService.kt`, `AndroidManifest.xml`: run the new job, and one new permission for the
-  `mediaProcessing` type, which Android grants by itself
+- `JobEntity.kt`, `JobDao.kt`, one migration (version 8 to 9): a new kind of job and its options
+- `JobService.kt`: run the new job. It stays in the service the app has, of the type `dataSync`. The type
+  `mediaProcessing` has the same limit of 6 hours and would have needed a service and a permission of its own
 - `LibraryScreen.kt`, `LibraryScreenTablet.kt`, `AppNav.kt`, `Routes.kt`: the way in
 - `AGENTS.md`: the exception, in the owner's words
 
