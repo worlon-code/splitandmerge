@@ -16,6 +16,7 @@ import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.splitter.PartEstimate
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.SafeName
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.ui.library.displayNameOf
@@ -169,7 +170,7 @@ class SplitManyViewModel @Inject constructor(
                         type = JobType.SPLIT,
                         status = JobStatus.QUEUED,
                         sourceUri = video.uri,
-                        outputBaseName = video.baseName.trim(),
+                        outputBaseName = SafeName.of(video.baseName, "Video"),
                         outputDirUri = current.outputFolder,
                         outputContainer = ".mkv",
                         mode = current.mode,

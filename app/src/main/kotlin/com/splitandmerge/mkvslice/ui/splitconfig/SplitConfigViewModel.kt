@@ -16,6 +16,7 @@ import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.splitter.PartEstimate
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.domain.storage.SafeName
 import com.splitandmerge.mkvslice.domain.tracks.TrackChoice
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
@@ -427,7 +428,7 @@ class SplitConfigViewModel @Inject constructor(
                 type = JobType.SPLIT,
                 status = JobStatus.QUEUED,
                 sourceUri = currentState.uri,
-                outputBaseName = currentState.baseName,
+                outputBaseName = SafeName.of(currentState.baseName, "Video"),
                 outputDirUri = currentState.outputFolder.ifEmpty { "content://unknown" },
                 outputContainer = ".mkv",
                 mode = currentState.mode,

@@ -209,4 +209,16 @@ class MergeConfigViewModelTest {
 
         coVerify(exactly = 1) { jobDao.insertJobWithFiles(any(), any(), any()) }
     }
+
+    @Test
+    fun aNameThatAndroidDoesNotTake_isChangedBeforeTheJobStarts() = runTest {
+        val viewModel = MergeConfigViewModel(
+            jobDao, context, titleCleaner, settingsRepository, outputFolderValidator
+        )
+        viewModel.initMock("content://part1,content://part2")
+        viewModel.updateBaseName("AC/DC: Live")
+        viewModel.submitMergeJob {}
+
+        coVerify { jobDao.insertJobWithFiles(match { it.outputBaseName == "AC_DC_ Live" }, any(), any()) }
+    }
 }
