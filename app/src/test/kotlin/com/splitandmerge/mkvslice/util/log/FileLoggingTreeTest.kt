@@ -115,6 +115,30 @@ class FileLoggingTreeTest {
     }
 
     @Test
+    fun `every file starts with the app and the phone, also after the app was started anew`() {
+        val logsDir = tempFolder.newFolder("logs")
+        var time = ZonedDateTime.of(2026, 6, 14, 23, 59, 59, 0, java.time.ZoneId.systemDefault())
+        fun run(vararg messages: String) {
+            val tree = FileLoggingTree(logsDir, "App 1.0, Android 14, Some Phone") { time }
+            messages.forEach { tree.logForTest(4, "TEST", it, null) }
+            tree.close()
+        }
+        fun lines(day: String) = File(logsDir, "app-$day.log").readLines().map { it.substringAfter("  I  ") }
+        val about = "ABOUT  App 1.0, Android 14, Some Phone"
+
+        run("one", "two")
+        run("three")
+        assertEquals(listOf(about, "TEST  one", "TEST  two", about, "TEST  three"), lines("2026-06-14"))
+
+        val tree = FileLoggingTree(logsDir, "App 1.0, Android 14, Some Phone") { time }
+        tree.logForTest(4, "TEST", "four", null)
+        time = time.plusSeconds(2)
+        tree.logForTest(4, "TEST", "five", null)
+        tree.close()
+        assertEquals(listOf(about, "TEST  five"), lines("2026-06-15"))
+    }
+
+    @Test
     fun `day rollover creates new file`() {
         val logsDir = tempFolder.newFolder("logs")
         var mockTime = ZonedDateTime.of(2026, 6, 14, 23, 59, 59, 0, java.time.ZoneId.systemDefault())

@@ -1234,7 +1234,7 @@ def names_of(path):
 
 @step
 def smooth_seeking():
-    """Re-encodes one video and then two at once, of three formats, and checks what comes out."""
+    """Re-encodes one video and then three at once, of three formats, and checks what comes out."""
     start()
     if not find("Smooth seeking"):
         print("  not in this build")
@@ -1243,7 +1243,7 @@ def smooth_seeking():
     shell(f"mkdir -p {folder}")
     made = {}
     for name, codec, keyframe, more in (("slow.mkv", "libx264", "720", ()), ("other.mp4", "libx265", "480", ("-x265-params", "log-level=error:keyint=480:min-keyint=480:scenecut=0")),
-                                        ("quick.mkv", "libx264", "24", ())):
+                                        ("quick.mkv", "libx264", "24", ()), ("av1.mkv", "libaom-av1", "480", ("-cpu-used", "8"))):
         path = made[name] = f"{WORK}/{name}"
         ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=24:d=30", "-f", "lavfi", "-i", "sine=440:d=30", "-f", "lavfi", "-i", "sine=880:d=30",
            "-map", "0", "-map", "1", "-map", "2", "-c:v", codec, "-preset", "ultrafast", "-g", keyframe, "-keyint_min", keyframe,
@@ -1333,22 +1333,23 @@ def smooth_seeking():
     picker_root("AA_In")
     picker_open("AA_In", "smooth")
     use_this_folder()
-    wait("Start 2 videos", 90)
+    wait("Start 3 videos", 90)
     t = screen("81_smooth_1_folder", scrolls=3)
-    check("smooth seeking: only the slow videos of a folder are chosen", "Start 2 videos" in t, str(t)[-200:])
+    check("smooth seeking: only the slow videos of a folder are chosen", "Start 3 videos" in t, str(t)[-200:])
     check("smooth seeking: a quick video is seen as smooth", any(x.startswith("Already smooth") for x in t), str(t)[:500])
     check("smooth seeking: a file that is no video is left out", any(x.startswith("Left out.") for x in t), str(t)[:500])
     tap("Smaller", scrolls=2)
-    tap("Start 2 videos")
+    tap("Start 3 videos")
     if find("Before you start"):
         tap("Start anyway")
     time.sleep(3)
     screen("81_smooth_2_queue")
-    new, t = results(before, 2)
+    new, t = results(before, 3)
     screen("81_smooth_3_done")
-    if not check("smooth seeking, a folder: two new videos", len(new) == 2, str(new) + str(t)[:300]):
+    if not check("smooth seeking, a folder: three new videos", len(new) == 3, str(new) + str(t)[:300]):
         app_log(60)
     verify("smooth seeking, a folder", new, "other.mp4")
+    verify("smooth seeking, AV1", new, "av1.mkv")
     print("  new files", new)
     crashed("smooth_seeking_folder")
 

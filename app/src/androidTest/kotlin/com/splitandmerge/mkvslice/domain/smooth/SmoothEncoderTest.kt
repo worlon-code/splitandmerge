@@ -1,6 +1,8 @@
 package com.splitandmerge.mkvslice.domain.smooth
 
 import android.graphics.Color
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -110,11 +112,7 @@ class SmoothEncoderTest {
     /** A phone stores such a video lying down, with a note to turn it. */
     @Test
     fun aVideoOfAPhoneHeldUprightStaysUpright() = runBlocking {
-        val source = File(context.cacheDir, "upright.mp4").apply {
-            InstrumentationRegistry.getInstrumentation().context.assets.open("fixture_upright.mp4").use { input ->
-                outputStream().use { input.copyTo(it) }
-            }
-        }
+        val source = asset("fixture_upright.mp4")
         assertEquals("rotation", 90, probeEngine.probeForEncoding(source.path).streams.first().rotation)
         val id = addJob(source)
         smoothEncoder.run(id)
@@ -124,6 +122,47 @@ class SmoothEncoderTest {
         assertEquals(look(source), look(File(outDir, "Film (smooth).mkv")))
         source.delete()
         Unit
+    }
+
+    /** The app's FFmpeg can't decode AV1 by itself, so the phone's own decoder has to. */
+    @Test
+    fun anAv1VideoIsReadWithThePhonesDecoder() = runBlocking {
+        // Red on the left, blue on the right, 22 seconds with a keyframe every 10
+        val source = asset("fixture_av1.mp4")
+        assertEquals("av1", probeEngine.probe(source.path).streams.first().codecName)
+        val id = addJob(source)
+
+        smoothEncoder.run(id)
+
+        assertEquals("${jobDao.getById(id)!!.errorMessage}", JobStatus.DONE, jobDao.getById(id)!!.status)
+        val made = File(outDir, "Film (smooth).mkv")
+        val after = probeEngine.probe(made.path)
+        assertTrue("still ${after.streams.first().codecName}", after.streams.first().codecName in setOf("h264", "hevc"))
+        assertEquals(660, pictures(made))
+        assertEquals("320x180, red on the left, blue on the right", look(made))
+        val gap = longestGapOf(probeEngine, made.path, after)
+        assertTrue("longest gap $gap", gap <= 1.1)
+        source.delete()
+        Unit
+    }
+
+    private fun asset(name: String) = File(context.cacheDir, name).apply {
+        InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
+            outputStream().use { input.copyTo(it) }
+        }
+    }
+
+    /** How many pictures the video track has. */
+    private fun pictures(file: File): Int = MediaExtractor().run {
+        setDataSource(file.path)
+        selectTrack((0 until trackCount).first { getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("video/") })
+        var count = 0
+        while (sampleTime >= 0) {
+            count++
+            advance()
+        }
+        release()
+        count
     }
 
     /** The size and the colours of a picture as Android shows it. */

@@ -101,7 +101,8 @@ fun SmoothScreen(
                     Text(
                         text = "Some videos take long to go on after you jump in them. This makes a new copy that goes on " +
                             "at once. The picture is encoded again, which takes time and costs a little quality. " +
-                            "The sound and subtitles stay the same, and your original video is not changed.",
+                            "The sound and subtitles stay the same, and your original video is not changed. " +
+                            "The copy of an AV1 video is H.264 or HEVC.",
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

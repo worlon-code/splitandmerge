@@ -101,6 +101,7 @@ Custom user patterns are exercised by `CleanupEngineCustomRulesTest`.
 |---|---|---|
 | `app/src/androidTest/assets/fixture.mkv` | 60 s 720p HEVC + ASS English + 2 audio (eng E-AC3, tel AAC). Used by EngineSmokeTest. | ~10 MB |
 | `app/src/androidTest/assets/fixture.mp4` | Same content in MP4 to test container-promote dialog (D3). | ~10 MB |
+| `app/src/androidTest/assets/fixture_av1.mp4` | 22 s 320x180 AV1 + AAC, keyframe every 10 s, left half red, right half blue. Used by SmoothEncoderTest. | ~165 KB |
 | `app/src/test/resources/probe-bahubali.json` | Probe JSON used by JVM unit tests. | <5 KB |
 | `app/src/test/resources/probe-kantara.json` | Same, second movie. | <5 KB |
 | `app/src/test/resources/keyframes-7200s.txt` | Pre-computed keyframe list for cut planner unit tests. | <50 KB |
