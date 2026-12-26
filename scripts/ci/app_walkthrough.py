@@ -1059,11 +1059,19 @@ def background_time_limit():
     adb("logcat", "-c")
     try:
         start()
-        queue_split("endless.mkv")
-        wait("Cancel Job", 10)
-        tap("Close")
-        queue_split("later.mkv")
-        wait("Cancel Job", 10)
+        for _ in range(3):
+            queue_split("endless.mkv")
+            wait("Cancel Job", 10)
+            tap("Close")
+            queue_split("later.mkv")
+            wait("Cancel Job", 10)
+            to_library()
+            if job_status("endless") == "RUNNING":
+                break
+            # On a fast machine the long job can be over before the second video is picked
+            print("  the long job was already over, so both are started again")
+            wait_status("later", ("DONE", "FAILED"), 90)
+            shell(f"rm -rf {OUT}/*")
         shell("input keyevent 3")  # home: the limit counts while the app is in the background
         time.sleep(20)
         log = adb("logcat", "-d", "-v", "brief")
