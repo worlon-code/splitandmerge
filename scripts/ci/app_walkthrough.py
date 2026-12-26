@@ -1082,6 +1082,7 @@ def background_time_limit():
             if ours.search(log):
                 break
         else:
+            print("  limit:", shell("device_config get activity_manager data_sync_fgs_timeout_duration").strip())
             print("  in front:", shell("dumpsys activity activities | grep -i ResumedActivity").strip()[:300])
             print("  service:", " ".join(shell(f"dumpsys activity services {PKG} | grep -iE 'foreground|fgs|timeout'").split())[:600])
         for x in [x for x in log.splitlines() if ours.search(x)][:12]:
