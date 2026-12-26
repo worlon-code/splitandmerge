@@ -30,7 +30,9 @@ object SplitCommand {
         // them, and a source that doesn't start at 0 (.ts, a part made by this app) is cut in
         // the wrong place.
         add("-seek_timestamp"); add("1")
-        add("-ss"); add(seconds(from))
+        // The first part starts where the file does. The first bit of sound in an MP4 can be stored a
+        // little before 0, and looking for 0 would skip it.
+        if (from > 0.0) { add("-ss"); add(seconds(from)) }
         add("-i"); add(source)
         // The last part runs to the end of the file: the reported duration can fall short of it.
         if (!isLastPart) {

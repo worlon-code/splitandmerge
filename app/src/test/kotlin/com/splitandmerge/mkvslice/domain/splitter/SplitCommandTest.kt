@@ -50,6 +50,7 @@ class SplitCommandTest {
     fun `the first part has nothing before it to leave out`() {
         val first = SplitCommand.build("in.mkv", "out.mkv", startSec = 0.0, endSec = 10.0, isLastPart = false)
         assertFalse("-copypriorss" in first)
+        assertFalse("looking for 0 skips sound that is stored before it", "-ss" in first)
         assertTrue("-t" in first)
         assertEquals("noise=drop=gte(pts*tb\\,9.999000)*not(key)", first.after("-bsf:v"))
     }

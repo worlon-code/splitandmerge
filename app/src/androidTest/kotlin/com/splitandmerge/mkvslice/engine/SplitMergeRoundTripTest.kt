@@ -193,9 +193,11 @@ class SplitMergeRoundTripTest {
         assertEquals("parts", PARTS, parts.size)
         (parts + merged).forEach { assertEquals(it.name, before.joinToString("\n"), pictureMarks(it).joinToString("\n")) }
 
-        assertPacketsKept(source, merged)
         // The keyframe at a cut can be there twice
-        assertEquals("shown pictures", shownPictures(source), shownPictures(merged).distinct())
+        val shown = shownPictures(source)
+        val order = shownPictures(merged).map { shown.indexOf(it) }
+        assertEquals("shown pictures, all in all $order", shown.indices.toList(), order.distinct())
+        assertPacketsKept(source, merged)
         // FFmpeg repeats the settings of H.264 at each keyframe when it joins files, so only HEVC is stored the same
         if ("codec_name=hevc" in before) assertEquals("stored pictures", storedPictures(source), storedPictures(merged).distinct())
     }
@@ -212,6 +214,9 @@ class SplitMergeRoundTripTest {
             .dropWhile { !it.startsWith("Side data:") }.drop(1).takeWhile { !it.startsWith("Stream #") }
         return format.sorted() + extra.sorted()
     }
+
+    private fun videoTimes(file: File) =
+        ffprobe("-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", file.path)
 
     /** A checksum of each stored picture, with everything that is stored with it. */
     private fun storedPictures(file: File): List<String> = ffprobe(
@@ -238,7 +243,7 @@ class SplitMergeRoundTripTest {
         val after = packetCounts(merged).take(tracks)
         assertEquals("number of tracks", before.size, after.size)
         assertTrue(
-            "video packets: ${after[0]}, and ${before[0]} in the source",
+            "video packets: ${after[0]}, and ${before[0]} in the source. Times: ${videoTimes(merged)}",
             after[0] in before[0]..before[0] + PARTS - 1
         )
         assertEquals("packets of the other tracks", before.drop(1), after.drop(1))

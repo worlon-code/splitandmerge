@@ -96,9 +96,9 @@ def main(folder):
         ff(*PICTURE, *SOUND, *TRACKS, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "36", "-g", "48",
            "-metadata:s:v", "stereo_mode=left_right", os.path.join(folder, "fixture_3d.mkv"))
 
-        # Red above blue, and a note to turn it by a quarter
-        ff("-f", "lavfi", "-i", f"color=red:s=320x90:r=24:d={SECONDS}", *SOUND, "-map", "0", "-map", "1", "-vf", "pad=320:180:0:0:blue",
-           "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "30", "-g", "48", "-c:a", "aac", "-b:a", "32k", f"{tmp}/lying.mp4")
+        # Red above blue, something that moves on the left, and a note to turn it by a quarter
+        ff("-f", "lavfi", "-i", f"color=red:s=320x90:r=24:d={SECONDS}", *SOUND, "-f", "lavfi", "-i", f"testsrc2=s=96x64:r=24:d={SECONDS}",
+           "-filter_complex", "[0]pad=320:180:0:0:blue[p];[p][2]overlay=0:58[v]", "-map", "[v]", "-map", "1", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "30", "-g", "48", "-c:a", "aac", "-b:a", "32k", f"{tmp}/lying.mp4")
         ff("-display_rotation", "90", "-i", f"{tmp}/lying.mp4", "-map", "0", "-c", "copy", os.path.join(folder, "fixture_upright.mp4"))
 
 
