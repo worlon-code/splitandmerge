@@ -25,7 +25,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -158,14 +157,23 @@ class SmoothEncoderTest {
 
     @Test
     fun theChipAloneKeepsEveryPictureAndItsTime() = runBlocking {
-        assumeTrue("no AV1 decoder", decoderOfAnyKind("video/av01") != null)
         smoothEncoder.chipEncoder.decoderFor = { mimeType, _ -> decoderOfAnyKind(mimeType) }
-        val film = asset("fixture_av1.mp4")
+        val av1 = asset("fixture_av1.mp4")
         val trial = SmoothTrial(context, probeEngine) {}
+        // An older emulator has nothing for AV1
+        val h264 = File(context.cacheDir, "film.ts")
+        trial.ffmpeg(
+            "-y", "-c:v", "libdav1d", "-i", av1.path, "-map", "0:v", "-c:v", "h264_mediacodec", "-b:v", "1M", "-g", "250",
+            "-bf", "0", "-pix_fmt", "nv12", h264.path
+        )
+        val films = listOf(h264) + listOfNotNull(av1.takeIf { decoderOfAnyKind("video/av01") != null })
         // The picture starts after the sound in one of them, and the whole file starts late in the other
-        for ((name, options) in listOf(
-            "late picture.mp4" to listOf("-itsoffset", "0.5"), "late file.mkv" to listOf("-itsoffset", "0.7")
-        )) {
+        for ((film, name, options) in films.flatMap {
+            listOf(
+                Triple(it, "late picture ${it.extension}.mp4", listOf("-itsoffset", "0.5")),
+                Triple(it, "late file ${it.extension}.mkv", listOf("-itsoffset", "0.7"))
+            )
+        }) {
             val source = File(context.cacheDir, name)
             val sound = if (name.endsWith(".mkv")) listOf("-itsoffset", "0.7") else emptyList()
             trial.ffmpeg(
@@ -195,7 +203,7 @@ class SmoothEncoderTest {
             source.delete()
             made.delete()
         }
-        film.delete()
+        films.forEach { it.delete() }
         Unit
     }
 
