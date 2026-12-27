@@ -37,7 +37,8 @@ today. On the S21 FE: the times in front and behind another app, and a 30 minute
 
 ## What this costs and cannot do
 
-- The chip's file was up to 20% larger than FFmpeg's at the same setting (14.0 against 11.7 MB). The cause is open.
+- The chip's file was up to 20% larger than FFmpeg's at the same setting (14.0 against 11.7 MB). Asking the encoder for a steady bit rate
+  fixed it (22.3 MB where the usual way gives about 23, with the same picture quality).
 - 10 bit, HDR and rotated videos stay on the way of today, or are refused as before.
 
 ## Migration notes

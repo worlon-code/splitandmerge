@@ -511,7 +511,13 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
   Behind another app, Android takes two of eight cores away (`/moderate`), which slows only what the processor does.
   A test app on a Galaxy S21 FE (`tools/speedtest` on `test/video-chip-speed`), behind Settings: 30 s of 1080p AV1
   took 6.4 s against 13.3 s with FFmpeg, 60 s of 1080p H.264 14.9 s against 24.4 s, 18 s of 4K 8.5 s against 15.2 s.
-  `KEY_OPERATING_RATE` halved the time for H.264, in front.
+  `KEY_OPERATING_RATE` halved the time for H.264, in front. More than 240 gave no more. The encoder is asked for a
+  steady bit rate (CBR) where it can, because its files were 20% larger than asked for without it.
+- **Long jobs behind another app** still slow down. After about 2 to 5 minutes of much processor work, Samsung moves
+  a hidden app to `/abnormal`, the four slow cores. On that phone the chip way then fell from 7.1 to about 2.4 times
+  playing speed, and FFmpeg's from 2.5 to 0.54. A foreground service, a wake lock or a priority don't prevent such a
+  move (termux/termux-app#5086). In Android's own code, an app in a window of its own on a split screen keeps the
+  best group, so a visible window is what to try (not done yet).
 - **AV1 sources that go through FFmpeg** (`Av1Decoder`, `DecoderTrial`): FFmpeg's own `av1` decoder gives no picture without a graphics
   chip. So a decoder goes before the input, with the track's own number: `libdav1d`, which is part of the app's
   FFmpeg, or `av1_mediacodec`, the phone's chip. Where the phone has a chip for AV1 and the video is 2 minutes or
