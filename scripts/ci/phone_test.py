@@ -262,13 +262,14 @@ def the_percent_of_every_kind_of_job():
     new = [p for p in set(w.files_on_device(w.OUT)) - before if p.endswith(".mkv") and "part" not in os.path.basename(p)]
     if check("long merge: there is one new video", len(new) == 1, str([os.path.basename(p) for p in new])):
         dst = f"{w.WORK}/busy_merged.mkv"
-        adb("pull", new[0], dst, timeout=600)
+        w.pull(new[0], dst)
         s, m = probe(f"{w.WORK}/busy.mkv"), probe(dst)
         check("long merge: every track is there, and every picture but for a few at the cuts", s[0] == m[0] and abs(s[2] - m[2]) <= 9, f"{s} {m}")
     with TitlesSeen() as seen:
         w.set_default_tracks("busy.mkv", f"{w.WORK}/busy.mkv", "93_long_defaults")
     seen.check("Setting default tracks")
     adb("push", f"{w.WORK}/busy.mkv", f"{w.DEV}/busy.mkv", timeout=600)
+    shell(f"rm -rf {w.OUT}/busy*")  # the next steps look at every part in this folder
     w.crashed("long_jobs")
 
 

@@ -20,6 +20,7 @@ import sys
 import time
 import traceback
 import xml.etree.ElementTree as ET
+from shlex import quote
 
 PKG = os.environ.get("APP_ID", "com.splitandmerge.mkvslice.debug")
 ACT = "com.splitandmerge.mkvslice.MainActivity"
@@ -49,6 +50,22 @@ def adb(*a, timeout=120):
 
 def shell(cmd, timeout=120):
     return adb("shell", cmd, timeout=timeout)
+
+
+def pull(path, dst, timeout=600):
+    """Copies a file from the phone. On Android 16 "adb pull" at times leaves one out, so that one is read another way."""
+    if os.path.exists(dst):
+        os.remove(dst)
+    said = adb("pull", path, dst, timeout=timeout)
+    size = shell(f"stat -c %s {quote(path)}").strip()
+    if os.path.exists(dst) and str(os.path.getsize(dst)) == size:
+        return
+    print("  adb pull:", said.strip()[-300:], flush=True)
+    with open(dst, "wb") as f:
+        subprocess.run(["adb", "exec-out", "cat " + quote(path)], stdout=f, timeout=timeout)
+    got = os.path.getsize(dst)
+    if str(got) != size:
+        print(f"  the copy has {got} bytes, and the file {size}")
 
 
 def check(name, ok, detail=""):
@@ -612,7 +629,7 @@ def pull_all(sub):
     got = []
     for p in files_on_device(OUT):
         dst = os.path.join(d, p[len(OUT) + 1:].replace("/", "__"))
-        adb("pull", p, dst)
+        pull(p, dst)
         got.append((p, dst))
     for p, dst in got:
         print("  file", p, os.path.getsize(dst) if os.path.exists(dst) else "missing")
@@ -723,7 +740,7 @@ def merge_structural():
     check("split: the list of parts is in the parts' folder",
           bool(lists) and all(os.path.dirname(p) in {os.path.dirname(x) for x in parts} for p in lists), str(lists))
     parts.sort()
-    if len(parts) < 2:
+    if len(parts) < 2 and not PHONE:
         print("  the app made no parts here, so the merge uses parts cut on the computer")
         shell(f"mkdir -p {OUT}/made")
         ff("-i", f"{WORK}/src.mkv", "-map", "0", "-c", "copy", "-f", "segment", "-segment_time", "15",
@@ -749,7 +766,7 @@ def merge_structural():
     if not check("merge: output file exists", bool(new), str(new)):
         return
     dst = f"{WORK}/merged.mkv"
-    adb("pull", new[0], dst)
+    pull(new[0], dst)
     s, m = probe(f"{WORK}/src.mkv"), probe(dst)
     print("  source", s, "merged", m)
     check("merge: every track is kept", s[0] == m[0], f"source {s[0]} merged {m[0]}")
@@ -771,7 +788,7 @@ def byte_split_and_merge():
     print("  new files", new)
     if new:
         dst = f"{WORK}/bytemerged.mkv"
-        adb("pull", new[0], dst)
+        pull(new[0], dst)
         check("byte merge: identical to the source", sha(dst) == sha(f"{WORK}/src.mkv"), os.path.basename(new[0]))
     else:
         check("byte merge: output file exists", False, "")
@@ -829,7 +846,7 @@ def set_default_tracks(name, src, tag):
         wait("Done", 40)
     screen(f"{tag}_6_result", scrolls=1)
     dst = f"{WORK}/after_{name}"
-    adb("pull", f"{DEV}/{name}", dst)
+    pull(f"{DEV}/{name}", dst)
     s, m = probe(src), probe(dst)
     changed = sha(dst) != sha(src)
     print(sh("mkvmerge", "-i", dst))
@@ -1055,7 +1072,7 @@ def cancel_jobs():
     frames = 0
     for p in parts_of("follows"):
         dst = os.path.join(WORK, os.path.basename(p))
-        adb("pull", p, dst)
+        pull(p, dst)
         frames += probe(dst)[2]
     want = probe(f"{WORK}/src.mkv")[2]
     check("cancel: that job has all of its video", 0 <= frames - want <= 9, f"{frames} frames, source {want}")
@@ -1134,6 +1151,11 @@ def several_jobs_at_once():
     tap("Cancel jobs")
     got = [wait_status(name, ("CANCELLED", "DONE", "FAILED"), 20) for name in names]
     screen("86_several_cancelled")
+    if "FAILED" in got:  # tells why, for example that the phone's encoder stopped answering
+        tap(names[got.index("FAILED")], contains=True)
+        screen("86_why_it_failed")
+        got.append(str(texts())[:300])
+        tap("Close") if find("Close") else back()
     check("several jobs: all three are cancelled, and none of them ran in between",
           got == ["CANCELLED"] * 3 and not parts_of("batch1") and not parts_of("batch2"), str(got))
 
@@ -1240,7 +1262,7 @@ def resume_after_the_app_is_killed():
     frames = 0
     for path, _, _ in lines:
         dst = os.path.join(WORK, "resumed_" + os.path.basename(path))
-        adb("pull", path, dst, timeout=300)
+        pull(path, dst)
         frames += probe(dst)[2]
     want = probe(f"{WORK}/long.mkv")[2]
     check("resume: together the parts have the whole video", 0 <= frames - want <= 9, f"{frames} pictures, source {want}")
@@ -1347,7 +1369,7 @@ def split_without_subtitles():
     for p in sorted(set(files_on_device(OUT)) - before):
         if p.endswith(".mkv"):
             dst = os.path.join(WORK, "tracks_" + os.path.basename(p))
-            adb("pull", p, dst)
+            pull(p, dst)
             got = probe(dst)
             check("tracks: only the subtitle that was left out is missing",
                   sorted(got[0] + ["subtitle"]) == sorted(src[0]), f"{got[0]}, source {src[0]}")
@@ -1458,7 +1480,7 @@ def smooth_seeking():
         if not check(f"{tag}: '{name}' has a new copy", len(mine) == 1, str([os.path.basename(p) for p in new])):
             return
         dst = f"{WORK}/smooth_{base}.mkv"
-        adb("pull", mine[0], dst)
+        pull(mine[0], dst)
         old, got, gap = probe(made[name]), probe(dst), longest_gap(dst)
         check(f"{tag}: '{name}' has a jump point every second", gap <= 1.1, f"{longest_gap(made[name]):.1f}s before, {gap:.2f}s now")
         check(f"{tag}: '{name}' has every track and picture", got[0] == old[0] and got[2] == old[2] and abs(got[1] - old[1]) < 0.3,
@@ -1468,7 +1490,7 @@ def smooth_seeking():
         check(f"{tag}: '{name}' keeps the languages and names", [x for x in old if x[0] != "video"] == [x for x in got if x[0] != "video"]
               and (old[0][1] in (None, "und") or old[0] == got[0]), f"before {old}, now {got}")
         back = f"{WORK}/original_{name}"
-        adb("pull", f"{folder}/{name}", back)
+        pull(f"{folder}/{name}", back)
         check(f"{tag}: the original '{name}' is unchanged", sha(back) == sha(made[name]), "")
 
     # One video
@@ -1602,7 +1624,7 @@ def the_blocks_design():
             new = [p for p in files_on_device(OUT) if p not in before]
             dst = f"{WORK}/blocks_merged.mkv"
             if new:
-                adb("pull", new[0], dst)
+                pull(new[0], dst)
             check(b + "the parts give back the same file, byte for byte", bool(new) and sha(dst) == sha(f"{WORK}/src.mkv"), str(new)[:200])
         adb("push", f"{WORK}/src.mkv", f"{DEV}/blocks_tracks.mkv")
         set_default_tracks("blocks_tracks.mkv", f"{WORK}/src.mkv", "66_blocks_tracks")
