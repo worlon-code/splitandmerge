@@ -1,6 +1,8 @@
 package com.splitandmerge.mkvslice.ui
 
+import android.app.Activity
 import android.content.res.Configuration
+import android.view.WindowManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredSize
@@ -14,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -701,6 +704,40 @@ class EveryButtonTest {
         every { updateState } returns MutableStateFlow(update)
         every { isIgnoringBatteryOptimizations } returns MutableStateFlow(false)
         every { validationResult } returns MutableStateFlow(null)
+    }
+
+    @Test
+    fun theScreenStaysOnOnlyWhileVideosAreRenamed() {
+        val page = MutableStateFlow<RenameVideosUiState>(RenameVideosUiState.ReadyList())
+        val isWanted = MutableStateFlow(true)
+        val viewModel = mockk<RenameVideosViewModel>(relaxed = true) {
+            every { uiState } returns page
+            every { filesList } returns MutableStateFlow(emptyList())
+            every { scanNotice } returns MutableStateFlow(null)
+            every { keepScreenOn } returns isWanted
+            every { perRowAutoSuffix } returns MutableStateFlow(emptySet())
+            every { cleanupPatterns } returns MutableStateFlow(emptyList())
+            every { selectedPatternIds } returns MutableStateFlow(emptySet())
+            every { inlineCreateState } returns MutableStateFlow(InlineCreateState())
+        }
+        lateinit var activity: Activity
+        fun isKeptOn(): Boolean {
+            composeTestRule.waitForIdle()
+            return activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        }
+        inBothLooks({
+            activity = LocalView.current.context as Activity
+            RenameVideosScreen(viewModel, {})
+        }) {
+            assertEquals(false, isKeptOn())
+            page.value = RenameVideosUiState.Processing(0, 3)
+            assertEquals(true, isKeptOn())
+            isWanted.value = false
+            assertEquals(false, isKeptOn())
+            isWanted.value = true
+            page.value = RenameVideosUiState.ReadyList()
+            assertEquals(false, isKeptOn())
+        }
     }
 
     @Test
