@@ -144,10 +144,12 @@ def tap(label, secs=12, contains=False, scrolls=0, last=False):
     return n
 
 
-def why_nothing_opened():
-    """After a tap that changed nothing: what Android and the app said about it."""
-    focus = " ".join(shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'").split())
-    print("  the tap changed nothing:", focus, flush=True)
+def why_nothing_opened(n):
+    """After a tap that changed nothing: which windows are in its place, and what Android and the app said about it."""
+    print("  the tap changed nothing:", n.label, n.b, flush=True)
+    for line in re.findall(r"\d+: name='.*", shell("dumpsys input")):
+        name = re.search(r"name='([^']*)", line)[1]
+        print("    window", name[:70], *re.findall(r"(?:inputConfig|frame|touchableRegion)=\S+", line)[:3], flush=True)
     said = re.compile(r"START u0|Exception|Couldn't open|documentsui|Displayed|dropping event|not responding", re.I)
     for line in [l for l in adb("logcat", "-d", "-v", "brief", "-t", "1500").splitlines() if said.search(l)][-25:]:
         print("   ", line[:260], flush=True)
@@ -156,13 +158,13 @@ def why_nothing_opened():
 def tap_away(label, page, secs=8):
     """Taps a button that has to leave a page. A slow emulator can lose a tap, so it's tapped once more, and the log says so."""
     for again in (False, True):
-        tap(label, 5)
+        n = tap(label, 5)
         end = time.time() + secs
         while time.time() < end:
             if page not in texts():
                 return True
             time.sleep(0.6)
-        why_nothing_opened()
+        why_nothing_opened(n)
     return False
 
 

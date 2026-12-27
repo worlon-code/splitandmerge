@@ -26,7 +26,6 @@ fun openFolder(context: Context, address: String, isFile: Boolean = false) {
         val uri = folderDocument(context, Uri.parse(address), isFile)
         context.startActivity(
             Intent(Intent.ACTION_VIEW).setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         )
         null
     } catch (e: ActivityNotFoundException) {
@@ -38,7 +37,10 @@ fun openFolder(context: Context, address: String, isFile: Boolean = false) {
     if (problem != null) Toast.makeText(context, problem, Toast.LENGTH_LONG).show()
 }
 
-/** The folder itself, without the permission that this app has for it: a files app can't use that one. */
+/**
+ * The folder itself, as a files app knows it. This app only has a permission for the folder that the person picked,
+ * so it can't pass one on: Android refuses to open anything if a permission is added here.
+ */
 private fun folderDocument(context: Context, uri: Uri, isFile: Boolean): Uri {
     val id = if (DocumentsContract.isDocumentUri(context, uri)) DocumentsContract.getDocumentId(uri) else DocumentsContract.getTreeDocumentId(uri)
     return DocumentsContract.buildDocumentUri(uri.authority, if (isFile) folderOfFile(id) else id)
