@@ -1,6 +1,7 @@
 package com.splitandmerge.speedtest
 
 import android.app.Activity
+import android.app.PictureInPictureParams
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -43,9 +44,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         isInFront = true
-        openAnotherApp = {
-            handler.post { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        openAnotherApp = { isWindow ->
+            handler.post {
+                if (isWindow) runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }
+                    .onFailure { Report.line("NOTE no small window: $it") }
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         }
+        comeBack = { handler.post { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         handler.post(refresh)
     }
 
@@ -53,6 +59,11 @@ class MainActivity : Activity() {
         super.onPause()
         isInFront = false
         handler.removeCallbacks(refresh)
+    }
+
+    override fun onPictureInPictureModeChanged(isNow: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isNow, newConfig)
+        isSmallWindow = isNow
     }
 
     private val refresh = object : Runnable {
@@ -65,6 +76,8 @@ class MainActivity : Activity() {
     companion object {
         @Volatile var isInFront = false
         /** Only an app that is in front may open another one. */
-        @Volatile var openAnotherApp: (() -> Unit)? = null
+        @Volatile var openAnotherApp: ((isWindow: Boolean) -> Unit)? = null
+        @Volatile var comeBack: (() -> Unit)? = null
+        @Volatile var isSmallWindow = false
     }
 }

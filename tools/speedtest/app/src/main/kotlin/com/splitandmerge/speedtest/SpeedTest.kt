@@ -68,36 +68,42 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         pass("behind", listOf(Way.TODAY, Way.CHIP_ANDROID))
     }
 
-    /** First which speed to ask for, on short clips. Then a long AV1 video, today's way and the fastest way. */
+    /** A long AV1 video on the chip behind another app: first with nothing of this app in sight, then with its small window. */
     fun longRun(length: Int) {
         val need = 3_000_000_000L
         val free = dir.usableSpace
         Report.line("FREE SPACE %.1f GB".format(Locale.ROOT, free / 1e9))
         check(free > need) { "this test needs 3 GB of free space" }
-        clips.forEach(::prepare)
-        goBehind()
-
-        Report.line("PART 1: short clips behind another app")
-        val rates = listOf(Way.CHIP_ANDROID, Way.CHIP_ANDROID_FASTER, Way.CHIP_480, Way.CHIP_960, Way.CHIP_MOST)
-        val av1 = clips.first { it.name == "1080p AV1" }
-        val times = HashMap<Way, Double>()
-        for (clip in clips) for (way in rates + Way.CHIP_CBR) {
-            if (clip != av1 && way !in listOf(Way.CHIP_ANDROID_FASTER, Way.CHIP_960, Way.CHIP_MOST)) continue
-            one("behind", clip, way, isCompared = clip == av1)?.let { if (clip == av1 && way in rates) times[way] = it }
-            Thread.sleep(4_000)
-        }
-        // A higher number has to earn its place: it may cost heat
-        val quickest = times.values.minOrNull() ?: error("the chip did none of the short clips")
-        val best = rates.first { (times[it] ?: Double.MAX_VALUE) <= quickest * 1.03 }
-
-        val long = Clip("long 1080p AV1", av1.asset, av1.decoder, av1.chipDecoder, av1.encoder, av1.mimeType, av1.bitsPerSecond, av1.rate, length / 10 + 1)
-        clips.forEach { source(it).delete() }
-        prepare(long, length)
-        Report.line("PART 2: the long video behind another app, first ${Way.TODAY.label}, then ${best.label}")
-        for (way in listOf(Way.TODAY, best)) {
+        val long = longClip(length)
+        for (isWindow in listOf(false, true)) {
+            val place = if (isWindow) "behind, small window" else "behind"
+            goBehind(isWindow)
+            Report.line("PART ${if (isWindow) 2 else 1}: the long video $place")
             coolDown(length)
-            one("behind", long, way, isCompared = true, tellEvery = minOf(60, length))
+            one(place, long, Way.CHIP_CBR, isCompared = true, tellEvery = minOf(60, length))
+            comeBack()
         }
+    }
+
+    private fun longClip(length: Int): Clip {
+        val av1 = clips.first { it.name == "1080p AV1" }
+        val long = Clip("long 1080p AV1", av1.asset, av1.decoder, av1.chipDecoder, av1.encoder, av1.mimeType, av1.bitsPerSecond, av1.rate, length / 10 + 1)
+        prepare(long, length)
+        return long
+    }
+
+    /** Does counting go wrong when the processor has too much to do? The video is only copied, so all of it is there. */
+    fun countTwice(length: Int) {
+        val file = source(longClip(length))
+        for (isBusy in listOf(false, true)) {
+            val isOver = java.util.concurrent.atomic.AtomicBoolean()
+            val busy = if (isBusy) List(Runtime.getRuntime().availableProcessors() * 8) {
+                kotlin.concurrent.thread(name = "busy") { var x = 0L; while (!isOver.get()) x++ }
+            } else emptyList()
+            val got = try { packets(file) } finally { isOver.set(true); busy.forEach { it.join() } }
+            Report.line("COUNT ${if (isBusy) "with a busy" else "with a free"} processor: ${got.count} from a file, ${got.oldCount} the old way")
+        }
+        file.delete()
     }
 
     /** Both ways start at the same heat, as far as 10 minutes can do that. */
@@ -116,14 +122,21 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
             "${number(BatteryManager.EXTRA_LEVEL)}%, ${if (number(BatteryManager.EXTRA_PLUGGED) > 0) "charging" else "not charging"}"
     }
 
-    private fun goBehind() {
+    private fun goBehind(isWindow: Boolean = false) {
         val open = MainActivity.openAnotherApp
         if (open == null) Report.line("NOTE this app was never in front")
-        open?.invoke()
+        open?.invoke(isWindow)
         repeat(60) { if (MainActivity.isInFront) Thread.sleep(1_000) }
         // Android moves an app to the slower group a moment after it leaves the screen
         Thread.sleep(10_000)
         if (MainActivity.isInFront) Report.line("NOTE this app is still in front, so the next part is not behind another app")
+        if (isWindow != MainActivity.isSmallWindow) Report.line("NOTE the small window is ${if (isWindow) "not there" else "still there"}")
+    }
+
+    private fun comeBack() {
+        MainActivity.comeBack?.invoke()
+        repeat(20) { if (!MainActivity.isInFront) Thread.sleep(500) }
+        if (!MainActivity.isInFront) Report.line("NOTE this app did not come back to the front")
     }
 
     private fun pass(place: String, ways: List<Way>) {
@@ -196,8 +209,9 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
             val got = packets(output)
             val same = if (isCompared) similarity(output, source(clip)) else "not checked"
             Report.line("$head | ${one(taken)} s | ${two(length / taken)} times playing speed | $around | " +
-                "pictures ${got.count} of ${made.count} | longest keyframe gap ${two(got.longestGap)} s | " +
+                "pictures ${got.count} of ${made.count}, the old count says ${got.oldCount} | longest keyframe gap ${two(got.longestGap)} s | " +
                 "${one(output.length() / 1e6)} MB of ${one(source(clip).length() / 1e6)} | similarity $same | $how")
+            Report.line("THREADS | ${watcher.threads()}")
         }
         output.delete()
         second.delete()
@@ -270,18 +284,23 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
             .take(6).joinToString(" / ").take(700)
     }
 
-    class Packets(val count: Int, val longestGap: Double)
+    /** [oldCount] comes from the session's log, which stops waiting after 5 seconds and then leaves out the rest. */
+    class Packets(val count: Int, val longestGap: Double, val oldCount: Int)
 
     private fun packets(file: File): Packets {
-        val text = FFprobeKit.executeWithArguments(
-            arrayOf("-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", file.path)
-        ).output.orEmpty()
-        val rows = text.lines().map { it.split(",") }.filter { it.size >= 2 && it[0].toDoubleOrNull() != null }
+        val ask = arrayOf("-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0")
+        val old = rows(FFprobeKit.executeWithArguments(ask + file.path).output.orEmpty()).size
+        val list = File(dir, "packets.csv").apply { delete() }
+        FFprobeKit.executeWithArguments(ask + arrayOf("-o", list.path, file.path))
+        val rows = rows(if (list.exists()) list.readText() else "")
+        list.delete()
         val times = rows.map { it[0].toDouble() }
         val keys = rows.filter { it[1].startsWith("K") }.map { it[0].toDouble() }.sorted()
         val ends = keys + listOfNotNull(times.maxOrNull())
-        return Packets(rows.size, ends.zipWithNext { a, b -> b - a }.maxOrNull() ?: 0.0)
+        return Packets(rows.size, ends.zipWithNext { a, b -> b - a }.maxOrNull() ?: 0.0, old)
     }
+
+    private fun rows(text: String) = text.lines().map { it.split(",") }.filter { it.size >= 2 && it[0].toDoubleOrNull() != null }
 
     /** 1 is the same picture. Compares the first two seconds, which also shows pictures in the wrong order. */
     private fun similarity(made: File, source: File): String {
@@ -310,6 +329,8 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         private var looks = 0
         private var inFront = 0
         private var screenOn = 0
+        /** Per thread: its name, what it had used before this run, and what it has used now, in hundredths of a second. */
+        private val used = HashMap<String, Triple<String, Long, Long>>()
 
         override fun run() {
             val began = SystemClock.elapsedRealtime()
@@ -330,6 +351,13 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
                 if (power.isInteractive) screenOn++
                 File("/proc/self/task").list().orEmpty().forEach { task ->
                     runCatching {
+                        val stat = File("/proc/self/task/$task/stat").readText()
+                        val name = stat.substringAfter("(").substringBeforeLast(")")
+                        val numbers = stat.substringAfterLast(") ").split(" ")
+                        val now = numbers[11].toLong() + numbers[12].toLong()
+                        used[task] = Triple(name, used[task]?.second ?: if (looks == 1) now else 0L, now)
+                    }
+                    runCatching {
                         File("/proc/self/task/$task/status").readLines().firstOrNull { it.startsWith("Cpus_allowed_list") }
                             ?.substringAfter(":")?.trim()?.let { cores.merge(it, 1, Int::plus) }
                     }
@@ -340,6 +368,10 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         }
 
         fun finish() { isOver = true; interrupt(); join(3_000) }
+
+        fun threads() = used.values.groupBy { it.first.replace(Regex("[0-9]+"), "#") }
+            .map { (name, all) -> name to all.sumOf { it.third - it.second } / 100.0 }.filter { it.second >= 0.1 }
+            .sortedByDescending { it.second }.take(12).joinToString(", ") { "${it.first} %.1f s".format(Locale.ROOT, it.second) }
 
         fun summary(): String {
             fun shares(of: Map<String, Int>) = of.entries.sortedByDescending { it.value }.take(3)
