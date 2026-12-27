@@ -25,4 +25,4 @@ screenshots from the owner's tablet. Look through them before adding it. `git cl
 
 - A's layout, with B as a look that can be picked. A is the default.
 - For now only the Home screen and a Jobs tab, after release 0.0.17:
-  `plans/2026-12-27-home-and-jobs.md`. The rest is on hold.
+  `plans/2026-12-27-home-and-jobs.md`. The rest is being built on `redesign/build`, see `plans/2026-12-27-redesign/PROGRESS.md`.
