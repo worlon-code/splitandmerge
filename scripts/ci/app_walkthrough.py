@@ -1695,6 +1695,9 @@ def tablet_problems():
         pick_file("AA_In", "lost.mkv")
         review_split()
         shell(f"rm {DEV}/lost.mkv")
+        ns = nodes()
+        left, right = find("Ready to split", ns).b[0], max(n.b[2] for n in ns if n.label == "Start")
+        check("tablet: a sheet is at most 600 dp wide, in the middle", right - left <= 1200 and left > 160, f"from {left} to {right} of {SIZE[0]}")
         # The taskbar of a tablet is over the bottom of the app, where the buttons of a sheet are
         check("tablet: Start in the last look can be tapped", tap_away("Start", "Ready to split"), "")
         time.sleep(3)

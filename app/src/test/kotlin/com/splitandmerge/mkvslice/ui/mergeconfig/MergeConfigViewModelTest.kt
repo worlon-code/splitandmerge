@@ -242,4 +242,25 @@ class MergeConfigViewModelTest {
         viewModel.submitMergeJob {}
         coVerify(exactly = 1) { jobDao.insertJobWithFiles(any(), any(), any()) }
     }
+
+    @Test
+    fun aFolderTooSmallForAllParts_isToldBeforeAJobIsMade() = runTest {
+        for ((part, size) in mapOf("content://part1" to 1_000_000_000L, "content://part2" to 1_500_000_000L)) {
+            val cursor = mockk<Cursor>(relaxed = true)
+            every { cursor.moveToFirst() } returns true
+            every { cursor.getColumnIndex(OpenableColumns.SIZE) } returns 0
+            every { cursor.getLong(0) } returns size
+            every { contentResolver.query(Uri.parse(part), any(), any(), any(), any()) } returns cursor
+        }
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://small"))
+        val tooSmall = OutputFolderValidation.InsufficientSpace(2_500_000_000L, 2_000_000_000L)
+        every { outputFolderValidator.validate("content://small", 2_500_000_000L, any()) } returns tooSmall
+        val viewModel = MergeConfigViewModel(jobDao, context, titleCleaner, settingsRepository, outputFolderValidator)
+        viewModel.initMock("content://part1,content://part2")
+
+        viewModel.submitMergeJob { throw AssertionError("a job was made") }
+
+        assertEquals(tooSmall, viewModel.validationResult.value)
+        coVerify(exactly = 0) { jobDao.insertJobWithFiles(any(), parts = any()) }
+    }
 }

@@ -210,7 +210,7 @@ class MainActivity : ComponentActivity() {
                     FirstRunDialog(onFolderPicked = { uri ->
                         val validation = outputFolderValidator.validate(
                             uriString = uri.toString(),
-                            requiredBytes = 1L * 1024L * 1024L * 1024L,
+                            requiredBytes = FirstRunChecker.ROOM_NEEDED,
                             assumePermissionPersisted = false
                         )
                         if (validation is OutputFolderValidation.Ok) {

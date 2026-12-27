@@ -26,4 +26,9 @@ class FirstRunChecker @Inject constructor(
     /** Suspend helper for one-shot checks outside a compose context. */
     suspend fun isFirstRun(): Boolean =
         settingsRepository.settingsFlow.first().defaultOutputFolderUri.isBlank()
+
+    companion object {
+        /** The room that the first folder needs: 1 GB. */
+        const val ROOM_NEEDED = 1024L * 1024L * 1024L
+    }
 }

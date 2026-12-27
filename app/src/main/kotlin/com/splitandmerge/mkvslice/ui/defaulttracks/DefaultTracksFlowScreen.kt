@@ -106,7 +106,7 @@ fun DefaultTracksFlowScreen(viewModel: DefaultTracksViewModel, onBack: () -> Uni
 }
 
 /** The change is made after the picker is long gone, so the right to write must last. */
-private fun keepAccess(context: Context, uri: Uri): Boolean = try {
+internal fun keepAccess(context: Context, uri: Uri): Boolean = try {
     context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     true
 } catch (e: Exception) {
@@ -115,7 +115,7 @@ private fun keepAccess(context: Context, uri: Uri): Boolean = try {
     false
 }
 
-private fun openPicker(context: Context, open: () -> Unit) {
+internal fun openPicker(context: Context, open: () -> Unit) {
     try {
         open()
     } catch (e: ActivityNotFoundException) {

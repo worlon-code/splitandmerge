@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.StructStatVfs
 import androidx.documentfile.provider.DocumentFile
+import com.splitandmerge.mkvslice.domain.onboarding.FirstRunChecker
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -382,5 +383,55 @@ class OutputFolderValidatorTest {
 
         val result = validator.validate(uriStr, 100L, assumePermissionPersisted = false)
         assertEquals(OutputFolderValidation.NotWritable("Could not create probe file"), result)
+    }
+
+    @Test
+    fun test_firstFolderWithUnderOneGigabyteFree_isNotAccepted() {
+        val uriStr = "content://test"
+        val mockUri = mockk<Uri>()
+        every { Uri.parse(uriStr) } returns mockUri
+        
+        val documentFile = mockk<DocumentFile>()
+        every { DocumentFile.fromTreeUri(context, mockUri) } returns documentFile
+        every { documentFile.exists() } returns true
+        every { documentFile.isDirectory } returns true
+
+        val cursor = mockk<android.database.Cursor>(relaxed = true)
+        every { contentResolver.query(mockUri, null, null, null, null) } returns cursor
+        
+        val permission = mockk<UriPermission>()
+        every { permission.uri } returns mockUri
+        every { permission.isReadPermission } returns true
+        every { permission.isWritePermission } returns true
+        every { contentResolver.persistedUriPermissions } returns listOf(permission)
+
+        val probeFile = mockk<DocumentFile>()
+        every { documentFile.createFile(any(), any()) } returns probeFile
+        every { probeFile.canWrite() } returns true
+        val probeUri = mockk<Uri>()
+        every { probeFile.uri } returns probeUri
+        every { probeFile.delete() } returns true
+
+        val pfd = mockk<ParcelFileDescriptor>()
+        every { contentResolver.openFileDescriptor(probeUri, "w") } returns pfd
+        val fd = FileDescriptor()
+        every { pfd.fileDescriptor } returns fd
+        every { pfd.close() } returns Unit
+
+        val testStats = StructStatVfs(1024L, 0, 0, 0, 1_047_552L, 0, 0, 0, 0, 0, 0)
+        try {
+            StructStatVfs::class.java.getField("f_bsize").apply {
+                isAccessible = true
+                set(testStats, 1024L)
+            }
+            StructStatVfs::class.java.getField("f_bavail").apply {
+                isAccessible = true
+                set(testStats, 1_047_552L)
+            }
+        } catch (e: Exception) {}
+        every { Os.fstatvfs(any()) } returns testStats
+
+        val result = validator.validate(uriStr, FirstRunChecker.ROOM_NEEDED, assumePermissionPersisted = false)
+        assertEquals(OutputFolderValidation.InsufficientSpace(1L shl 30, 1023L shl 20), result)
     }
 }

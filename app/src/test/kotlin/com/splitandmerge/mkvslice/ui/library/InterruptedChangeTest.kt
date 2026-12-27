@@ -11,6 +11,7 @@ import com.splitandmerge.mkvslice.platform.io.FileSystem
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,5 +97,30 @@ class InterruptedChangeTest {
 
         assertTrue(viewModel().orphanJournals.value.isEmpty())
         assertFalse(journal.exists())
+    }
+
+    @Test
+    fun severalChanges_areAskedAboutOneAtATime_andDismissLeavesTheVideoAlone() = runTest {
+        val other = folder.newFile("defaulttracks_j_1.journal")
+        coEvery { resultDao.getResultsForJob("j") } returns listOf("a", "b").map {
+            DefaultTrackFileResultEntity(id = it, jobId = "j", uri = "content://$it", displayName = "$it.mkv", createdAt = 0)
+        }
+        jobs.value = listOf(job(JobStatus.FAILED))
+        val viewModel = viewModel()
+        assertEquals(setOf("a.mkv", "b.mkv"), viewModel.orphanJournals.value.map { it.displayName }.toSet())
+
+        // The dialog is about the first of them
+        val first = viewModel.orphanJournals.value.first()
+        viewModel.dismissOrphanDialog(first)
+        val second = viewModel.orphanJournals.value.single()
+        assertTrue(second.displayName != first.displayName)
+        viewModel.dismissOrphanDialog(second)
+        assertTrue(viewModel.orphanJournals.value.isEmpty())
+
+        // It doesn't ask again when the list changes, and nothing was written or thrown away
+        jobs.value = listOf(job(JobStatus.CANCELLED))
+        assertTrue(viewModel.orphanJournals.value.isEmpty())
+        assertTrue(journal.exists() && other.exists())
+        verify(exactly = 0) { fileSystem.openFileDescriptor(any(), any()) }
     }
 }

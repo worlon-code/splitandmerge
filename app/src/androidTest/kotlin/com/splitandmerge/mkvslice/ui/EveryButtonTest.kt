@@ -47,12 +47,14 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.rename.RenameDecision
 import com.splitandmerge.mkvslice.domain.smooth.SmoothSize
+import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.theme.AppColor
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreen
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsViewModel
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupState
+import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksFlowScreen
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksUiState
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksViewModel
@@ -61,6 +63,7 @@ import com.splitandmerge.mkvslice.ui.library.JobActions
 import com.splitandmerge.mkvslice.ui.library.JobDetails
 import com.splitandmerge.mkvslice.ui.library.JobsScreen
 import com.splitandmerge.mkvslice.ui.library.LibraryIntent
+import com.splitandmerge.mkvslice.ui.library.LibraryScreenTablet
 import com.splitandmerge.mkvslice.ui.library.LibraryState
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
 import com.splitandmerge.mkvslice.ui.logs.LogFile
@@ -109,6 +112,7 @@ import com.splitandmerge.mkvslice.ui.tour.TourScreen
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -125,18 +129,18 @@ class EveryButtonTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    /** Shows [screen] in one look after the other, on a phone, and does [actions] in each. */
-    private fun inBothLooks(screen: @Composable () -> Unit, actions: (AppLook) -> Unit) {
+    /** Shows [screen] in one look after the other, on a phone unless it is given another [width], and does [actions] in each. */
+    private fun inBothLooks(screen: @Composable () -> Unit, width: Int = WIDTH, actions: (AppLook) -> Unit) {
         var look by mutableStateOf(AppLook.CLASSIC)
         composeTestRule.setContent {
             val pixels = LocalConfiguration.current.screenWidthDp * LocalDensity.current.density
             val config = Configuration(LocalConfiguration.current).apply {
-                screenWidthDp = WIDTH
+                screenWidthDp = width
                 screenHeightDp = HEIGHT
             }
-            CompositionLocalProvider(LocalConfiguration provides config, LocalDensity provides Density(pixels / WIDTH, 1f)) {
+            CompositionLocalProvider(LocalConfiguration provides config, LocalDensity provides Density(pixels / width, 1f)) {
                 VideoSplitterTheme(darkTheme = false, look = look) {
-                    Box(Modifier.requiredSize(WIDTH.dp, HEIGHT.dp)) { key(look) { screen() } }
+                    Box(Modifier.requiredSize(width.dp, HEIGHT.dp)) { key(look) { screen() } }
                 }
             }
         }
@@ -223,6 +227,48 @@ class EveryButtonTest {
         }
         verify(exactly = 2) { viewModel.handleIntent(LibraryIntent.RowTapped("Sample One")) }
         verify(exactly = 2) { viewModel.handleIntent(LibraryIntent.ClearFinished) }
+    }
+
+    @Test
+    fun anInterruptedChangeCanBeLeftAsItIs() {
+        val orphans = listOf("Sample One.mkv", "Sample Two.mkv").mapIndexed { i, name -> LibraryViewModel.OrphanJournal(File("$i"), "job", i, name, "content://$i") }
+        val asked = MutableStateFlow(orphans)
+        val viewModel = mockk<LibraryViewModel>(relaxed = true) {
+            every { state } returns MutableStateFlow(LibraryState(emptyList(), isInitialLoad = false))
+            every { orphanJournals } returns asked
+            every { navigationEvents } returns emptyFlow()
+            every { rollbackMessages } returns emptyFlow()
+            every { dismissOrphanDialog(any()) } answers { asked.value = asked.value - firstArg<LibraryViewModel.OrphanJournal>() }
+        }
+        inBothLooks({ JobsScreen(viewModel, isTablet = false, {}, {}, {}, {}) }) {
+            asked.value = orphans
+            sees("Interrupted Change Detected", "Sample One.mkv")
+            doesNotSee("Sample Two.mkv")
+            tap("Dismiss")
+            sees("Sample Two.mkv")
+            doesNotSee("Sample One.mkv")
+            tap("Dismiss")
+            doesNotSee("Interrupted Change Detected")
+        }
+        verify(exactly = 0) { viewModel.performRollback(any()) }
+    }
+
+    @Test
+    fun homeInTheSideBarOfATabletClosesTheChosenJob() {
+        val viewModel = mockk<LibraryViewModel>(relaxed = true) {
+            every { state } returns MutableStateFlow(LibraryState(listOf(failedSplit), isInitialLoad = false))
+            every { orphanJournals } returns MutableStateFlow(emptyList())
+            every { navigationEvents } returns emptyFlow()
+            every { rollbackMessages } returns emptyFlow()
+        }
+        inBothLooks({ LibraryScreenTablet(viewModel, {}, { _, _ -> }, {}, {}, {}, {}, {}) }, width = 1024) {
+            sees("Select a job from the list to view details")
+            tap("Sample Four")
+            sees("Not enough space on this phone")
+            doesNotSee("Select a job from the list")
+            find(hasText("Home") and hasClickAction()).performClick()
+            sees("Select a job from the list to view details")
+        }
     }
 
     @Test
@@ -434,6 +480,18 @@ class EveryButtonTest {
             sees("Sample Movie One", "Splitting part 2 of 3", "45", "118", "You can leave this screen")
             shown.value = running.copy(status = JobStatus.QUEUED, phaseLabel = "Waiting", pct = 0)
             tap("Remove from queue")
+        }
+        verify(exactly = 2) { viewModel.cancelJob() }
+    }
+
+    @Test
+    fun aJobThatWontStopIsToldAfterSomeSeconds() {
+        val running = ProgressState(jobId = "job", fileName = "Sample Movie One", jobType = JobType.SPLIT, status = JobStatus.RUNNING, pct = 45)
+        val viewModel = mockk<JobProgressViewModel>(relaxed = true) { every { state } returns MutableStateFlow(running) }
+        inBothLooks({ JobProgressScreen(viewModel, "job", {}, {}) }) {
+            tap("Cancel job")
+            find(hasText("Cancel job") and hasClickAction()).assertIsNotEnabled()
+            composeTestRule.waitUntil(8_000) { composeTestRule.onAllNodesWithText("Force-stop requested").fetchSemanticsNodes().isNotEmpty() }
         }
         verify(exactly = 2) { viewModel.cancelJob() }
     }
@@ -755,6 +813,30 @@ class EveryButtonTest {
         verify(exactly = 2) { viewModel.updatePattern("own", "crew", "Team name", "") }
         verify(exactly = 2) { viewModel.deletePattern("own") }
         verify(exactly = 2) { viewModel.addPattern("1080p", "Resolution", "") }
+    }
+
+    @Test
+    fun rulesSayWhatWentWrongAndWhenNothingIsLeft() {
+        val shown = MutableStateFlow(CleanupState(emptyList(), "Sample.mkv", ""))
+        val viewModel = mockk<CleanupPatternsViewModel>(relaxed = true) {
+            every { state } returns shown
+            every { clearSnackbarMessage() } answers { shown.value = shown.value.copy(snackbarMessage = null) }
+        }
+        inBothLooks({ CleanupPatternsScreen(viewModel) {} }) {
+            shown.value = shown.value.copy(snackbarMessage = "The rules could not be saved: No space left")
+            sees("Nothing is left of this name", "The rules could not be saved: No space left")
+            composeTestRule.waitUntil(8_000) { composeTestRule.onAllNodesWithText("could not be saved", substring = true).fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
+    @Test
+    fun aFolderWithoutRoomIsRefusedWithTheReason() {
+        var again = 0
+        inBothLooks({ FolderValidationDialog(OutputFolderValidation.InsufficientSpace(1L shl 30, 300L shl 20), { again++ }, {}) }) {
+            sees("Folder unavailable", "Not enough free space here. Need 1.0 GB, have 0.3 GB free.")
+            tap("Pick")
+        }
+        assertEquals(2, again)
     }
 
     @Test

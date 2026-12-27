@@ -268,4 +268,30 @@ class CleanupPatternsViewModelTest {
 
         coVerify(exactly = 1) { mockRepository.resetToDefaults() }
     }
+
+    @Test
+    fun test_backupAndRestoreThatFail_sayWhy() = runTest {
+        val vm = CleanupPatternsViewModel(mockRepository, json, testDispatcher)
+        testDispatcher.scheduler.advanceUntilIdle()
+        fun message(): String? {
+            testDispatcher.scheduler.advanceUntilIdle()
+            return vm.state.value.snackbarMessage.also { vm.clearSnackbarMessage() }
+        }
+        val full = object : java.io.OutputStream() {
+            override fun write(b: Int) = throw java.io.IOException("No space left")
+        }
+        val gone = object : java.io.InputStream() {
+            override fun read(): Int = throw java.io.IOException("The file is gone")
+        }
+
+        vm.exportBackup(full)
+        assertEquals("The rules could not be saved: No space left", message())
+        vm.importRestore(gone)
+        assertEquals("The rules could not be loaded: The file is gone", message())
+        vm.importRestore("holiday photos".byteInputStream())
+        assertEquals("This file holds no rules that the app can read", message())
+        vm.importRestore("""{"version": 2, "patterns": []}""".byteInputStream())
+        assertEquals("This file was made by another version of the app, and can't be read", message())
+        coVerify(exactly = 0) { mockRepository.addAll(any()) }
+    }
 }
