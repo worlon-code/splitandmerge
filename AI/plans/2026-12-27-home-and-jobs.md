@@ -1,6 +1,6 @@
 # Home screen and Jobs tab in design A
 
-Status: **noted by the owner on 27 Dec 2026. Starts after release 0.0.17 is out, not before.**
+Status: **built on 27 Dec 2026 on the branch `feature/home-and-jobs`, after release 0.0.17. Not merged.**
 
 ## Problem
 
