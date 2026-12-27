@@ -117,7 +117,7 @@ def nodes():
 
 
 # The words of Android's own pages, and the names of the test's files. The rest there belongs to the phone's owner
-KNOWN = re.compile(r"(AA_|(endless_smooth|My\.Show|One\.Movie|Two\.Movie|defaults|gone|slow|other|quick|av1|batch\d|busy|twice|closed|deep)\b).*"
+KNOWN = re.compile(r"(AA_|(endless_smooth|My[. ]Show|One\.Movie|Two\.Movie|defaults|gone|slow|other|quick|av1|batch\d|busy|twice|closed|deep)\b).*"
                    r"|rename|smooth|empty|inner|Use this folder|Allow|Don.t allow|Deny|Open|Select|Cancel|Show roots|List view|No items", re.I)
 
 
