@@ -49,11 +49,11 @@ class DefaultTracksUiTest {
             )
         }
 
-        // Assert "Set defaults" action FAB is present
-        composeTestRule.onNodeWithText("Set defaults").assertExists()
+        // Assert the "Default tracks" button is present
+        composeTestRule.onNodeWithText("Default tracks").assertExists()
         
-        // Tap "Set defaults" and assert callback triggered
-        composeTestRule.onNodeWithText("Set defaults").performClick()
+        // Tap "Default tracks" and assert callback triggered
+        composeTestRule.onNodeWithText("Default tracks").performClick()
         assertTrue(tileTapped)
     }
 

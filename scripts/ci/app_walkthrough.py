@@ -478,7 +478,7 @@ def app_log(lines):
 
 def split_job(tag, byte=False, leave_out=None):
     start()
-    tap("Split", last=True)
+    tap("New Split")
     screen(f"{tag}_1_picker")
     pick_file("AA_In", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
     time.sleep(3)
@@ -580,7 +580,7 @@ def split_structural():
 
 def merge_job(tag, names, folder):
     start()
-    tap("Merge", last=True)
+    tap("New Merge")
     time.sleep(1)
     screen(f"{tag}_1_order_empty")
     tap("Add Part")
@@ -708,7 +708,7 @@ def default_tracks_without_room():
 def set_default_tracks(name, src, tag):
     """Makes the English audio the default one."""
     start()
-    tap("Set defaults", contains=True)
+    tap("Default tracks", contains=True)
     time.sleep(1)
     screen(f"{tag}_1_home")
     tap("Select MKV File")
@@ -807,7 +807,7 @@ def failed_job_and_retry():
     f = f"{DEV}/gone.mkv"
     shell(f"cp {DEV}/defaults.mkv {f}")
     start()
-    tap("Split", last=True)
+    tap("New Split")
     pick_file("AA_In", "gone.mkv")
     time.sleep(3)
     tap("Configure Split", scrolls=2)
@@ -858,7 +858,7 @@ def split_a_long_name():
 def queue_split(name):
     """Starts a split from the library and leaves the app on the job's page. The app stays open, so
     the jobs before this one go on."""
-    tap("Split", last=True)
+    tap("New Split")
     pick_file("AA_In", name)
     tap("Configure Split", 25, scrolls=2)
     tap("Continue", scrolls=4)
@@ -1188,7 +1188,7 @@ def split_several():
     """Picks two videos at once. Each one is split by a job of its own."""
     before = set(files_on_device(OUT))
     start()
-    tap("Split", last=True)
+    tap("New Split")
     pick_files("AA_In", ["My.Show.S01E01.1080p.WEB-DL.x264.mkv", "defaults.mkv"])
     time.sleep(3)
     t = screen("65_several_1", scrolls=3)
@@ -1402,7 +1402,7 @@ def tablet():
             seen += screen(name)
             crashed(name)
         start()
-        n = find("Set defaults", contains=True) or find("Set Default Tracks", contains=True)
+        n = find("Default tracks", contains=True) or find("Set Default Tracks", contains=True)
         if n:
             tap_node(n)
             seen += screen("73_tablet_defaults")
