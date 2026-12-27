@@ -68,21 +68,29 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         pass("behind", listOf(Way.TODAY, Way.CHIP_ANDROID))
     }
 
-    /** A long AV1 video on the chip behind another app: first with this app's small window, then with nothing of it in sight. An app can only come
-     * back to the front by itself while something of it is in sight, so the order matters. */
+    /** A long AV1 video in all six cases: today's way and the chip, each in front, behind another app with this app's small window, and behind it
+     * with nothing of this app in sight. An app can only come back to the front by itself while something of it is in sight, so that place is last.
+     * The chip goes first in each place, so that the long runs of today's way can't warm the phone for it. */
     fun longRun(length: Int) {
         val need = 3_000_000_000L
         val free = dir.usableSpace
         Report.line("FREE SPACE %.1f GB".format(Locale.ROOT, free / 1e9))
         check(free > need) { "this test needs 3 GB of free space" }
         val long = longClip(length)
-        for (isWindow in listOf(true, false)) {
-            val place = if (isWindow) "behind, small window" else "behind"
-            goBehind(isWindow)
-            Report.line("PART ${if (isWindow) 1 else 2}: the long video $place")
-            coolDown(length)
-            one(place, long, Way.CHIP_CBR, isCompared = true, tellEvery = minOf(60, length))
-            if (isWindow) comeBack()
+        var part = 0
+        for (place in listOf("front", "behind, small window", "behind")) {
+            when (place) {
+                "front" -> if (!MainActivity.isInFront) Report.line("NOTE this app is not in front")
+                "behind" -> { comeBack(); goBehind() }
+                else -> goBehind(isWindow = true)
+            }
+            for (way in listOf(Way.CHIP_CBR, Way.TODAY)) {
+                Report.line("PART ${++part} of 6: the long video $place, ${way.label}")
+                coolDown(length)
+                one(place, long, way, isCompared = true, tellEvery = minOf(60, length))
+                val isWindow = place == "behind, small window"
+                if (isWindow != MainActivity.isSmallWindow) Report.line("NOTE the small window was ${if (isWindow) "closed" else "opened"} during this part")
+            }
         }
     }
 

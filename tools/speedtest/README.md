@@ -8,5 +8,5 @@ in front, then behind Android's Settings. It uses its own made-up clips and open
 - Start: `adb shell am start -n com.splitandmerge.speedtest/.MainActivity --ez go true`
 - Results: `adb shell cat /sdcard/Android/data/com.splitandmerge.speedtest/files/results.txt`, or logcat tag `SPEEDTEST`.
 - `--ei seconds 3` shortens every clip, `--es only 1080p` picks one, for a quick try.
-- `--ei long 1800` is another test: first which speed to ask the chip for, then 30 minutes of 1080p AV1 behind Settings,
-  today's way and the fastest way, with a line about speed, heat and battery every minute. It needs 3 GB of free space.
+- `--ei long 1800` is another test: 30 minutes of 1080p AV1 six times, on the chip and today's way, each in front, behind Settings
+  with this app's small window, and behind Settings with no window, with a line about speed, heat and battery every minute. It needs 3 GB of free space.
