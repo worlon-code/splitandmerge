@@ -7,6 +7,9 @@
 
 ## [Unreleased]
 
+⚡ IMPROVEMENTS
+- Smooth seeking is much faster on phones whose video chip can do the whole job, AV1 above all, and it hardly slows down when another app is open. Where the chip can't, the app works as before.
+
 ---
 
 ## [0.0.18] — 2026-12-27

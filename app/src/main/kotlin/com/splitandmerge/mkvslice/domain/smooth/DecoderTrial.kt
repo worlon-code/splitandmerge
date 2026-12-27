@@ -16,7 +16,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The decoder that reads the picture, and why it is that one. */
 data class DecoderChoice(
-    /** FFmpeg's name of it, or null when FFmpeg chooses by itself. */
+    /** FFmpeg's name of it, null when FFmpeg chooses by itself, or [CHIP_ALONE] when FFmpeg has no part in it. */
     val decoder: String?,
     /** Null for a video that is not AV1. */
     val reason: Reason? = null,
@@ -25,6 +25,11 @@ data class DecoderChoice(
     val chipMillis: Long? = null
 ) {
     enum class Reason { TRIAL, REMEMBERED, SHORT_VIDEO, NO_CHIP, CHIP_FAILED }
+
+    companion object {
+        /** The way of [ChipEncoder]. */
+        const val CHIP_ALONE = "chip_alone"
+    }
 }
 
 /**
