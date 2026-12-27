@@ -10,7 +10,6 @@ import com.splitandmerge.mkvslice.HiltTestActivity
 import com.splitandmerge.mkvslice.ui.nav.AppNav
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -28,17 +27,10 @@ class AppNavigationTest {
     fun setUp() = hiltRule.inject()
 
     @Test
-    fun testOnboardingToLibraryMergeAndSettings() {
-        var onboardingFinished = false
-        composeTestRule.setContent {
-            AppNav(onOnboardingFinished = { onboardingFinished = true })
-        }
-
-        // 1. The first screen leads to the library
-        composeTestRule.onNodeWithText("Get Started").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Get Started").performClick()
+    fun fromHomeToMergeAndSettings() {
+        // 1. Home comes first
+        composeTestRule.setContent { AppNav() }
         waitForText("Recent")
-        assertTrue(onboardingFinished)
 
         // 2. Merge, and back to the library
         composeTestRule.onNodeWithText("Merge").performClick()

@@ -11,7 +11,10 @@ import org.junit.Test
 class RuleWordsTest {
 
     private fun rule(regex: String, replacement: String = "", label: String = "Mine", isOn: Boolean = true) =
-        CleanupPatternEntity("own$regex", label, regex, replacement, isOn, false, 1, 0L)
+        CleanupPatternEntity(
+            id = "own$regex", label = label, regex = regex, replacement = replacement,
+            enabled = isOn, isBuiltIn = false, orderIndex = 1, createdAt = 0L
+        )
 
     @Test
     fun everyShippedRuleHasPlainWords() = DEFAULT_CLEANUP_PATTERNS.forEach {

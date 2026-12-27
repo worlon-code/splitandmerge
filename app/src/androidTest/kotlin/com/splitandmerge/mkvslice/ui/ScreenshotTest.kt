@@ -1,14 +1,8 @@
 package com.splitandmerge.mkvslice.ui
 
-import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.captureToImage
@@ -31,27 +25,16 @@ import com.splitandmerge.mkvslice.data.update.UpdateState
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreen
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsViewModel
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupState
-import com.splitandmerge.mkvslice.ui.dialogs.CleanupPreviewSheet
-import com.splitandmerge.mkvslice.ui.dialogs.ContainerPromotionSheet
-import com.splitandmerge.mkvslice.ui.dialogs.FolderCollisionSheet
-import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsScreen
 import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsViewModel
 import com.splitandmerge.mkvslice.ui.library.LibraryScreen
-import com.splitandmerge.mkvslice.ui.library.LibraryScreenTablet
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
-import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigScreen
 import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigViewModel
 import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderScreen
 import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderViewModel
 import com.splitandmerge.mkvslice.domain.merger.PartModeDetector
 import com.splitandmerge.mkvslice.domain.merger.PreFlightEvaluator
-import com.splitandmerge.mkvslice.ui.onboarding.OnboardingScreen
-import com.splitandmerge.mkvslice.ui.oss.OssNoticesScreen
-import com.splitandmerge.mkvslice.ui.progress.JobProgressScreen
 import com.splitandmerge.mkvslice.ui.progress.JobProgressViewModel
-import com.splitandmerge.mkvslice.ui.result.MergeResultScreen
 import com.splitandmerge.mkvslice.ui.result.MergeResultViewModel
-import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsLinks
 import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsViewModel
@@ -64,8 +47,6 @@ import com.splitandmerge.mkvslice.ui.defaulttracks.FileRowState
 import com.splitandmerge.mkvslice.ui.defaulttracks.TrackDraft
 import com.splitandmerge.mkvslice.ui.help.HelpScreen
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.TrackInfo
-import com.splitandmerge.mkvslice.domain.defaulttracks.AudioChoice
-import com.splitandmerge.mkvslice.domain.defaulttracks.SubChoice
 import com.splitandmerge.mkvslice.ui.rename.RenameVideosScreen
 import com.splitandmerge.mkvslice.ui.rename.RenameVideosViewModel
 import com.splitandmerge.mkvslice.ui.rename.RenameVideosUiState
@@ -257,16 +238,6 @@ class ScreenshotTest {
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
-    }
-
-    @Test
-    fun captureOnboardingScreen() {
-        composeTestRule.setContent {
-            VideoSplitterTheme(darkTheme = false) {
-                OnboardingScreen(onFinished = {})
-            }
-        }
-        saveScreenshot("S1_onboarding")
     }
 
     @Test

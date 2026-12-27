@@ -1,7 +1,6 @@
 package com.splitandmerge.mkvslice.ui.nav
 
 object Routes {
-    const val ONBOARDING = "onboarding"
     const val LIBRARY = "library"
     const val JOBS = "jobs"
     const val DEFAULT_TRACKS_FLOW = "default_tracks_flow"

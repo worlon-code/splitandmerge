@@ -24,7 +24,6 @@ import com.splitandmerge.mkvslice.ui.library.MainTab
 import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigScreen
 import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderScreen
 import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderViewModel
-import com.splitandmerge.mkvslice.ui.onboarding.OnboardingScreen
 import com.splitandmerge.mkvslice.ui.progress.JobProgressScreen
 import com.splitandmerge.mkvslice.ui.progress.JobProgressViewModel
 import com.splitandmerge.mkvslice.ui.result.MergeResultScreen
@@ -50,8 +49,7 @@ data class OpenedVideo(val uri: String, val name: String)
 
 @Composable
 fun AppNav(
-    startDestination: String = Routes.ONBOARDING,
-    onOnboardingFinished: () -> Unit = {},
+    startDestination: String = Routes.LIBRARY,
     openedVideo: OpenedVideo? = null,
     onOpenedVideoHandled: () -> Unit = {}
 ) {
@@ -73,18 +71,6 @@ fun AppNav(
         navController = navController,
         startDestination = startDestination
     ) {
-        composable(Routes.ONBOARDING) { entry ->
-            val nav = ScreenNav(navController, entry)
-            OnboardingScreen(
-                onFinished = {
-                    onOnboardingFinished()
-                    nav.navigate(Routes.LIBRARY) {
-                        popUpTo(Routes.ONBOARDING) { inclusive = true }
-                    }
-                }
-            )
-        }
-
         composable(Routes.LIBRARY) { entry ->
             val nav = ScreenNav(navController, entry)
             val libraryViewModel: LibraryViewModel = hiltViewModel()

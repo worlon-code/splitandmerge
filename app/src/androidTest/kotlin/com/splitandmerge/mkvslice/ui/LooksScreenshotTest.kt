@@ -131,6 +131,7 @@ import com.splitandmerge.mkvslice.ui.splitmany.VideoToSplit
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Rule
@@ -734,7 +735,10 @@ class LooksScreenshotTest {
     private val sampleName = "www.example.site - Sample Film (2025) 1080p.mkv"
 
     private fun cleanup() = mockk<CleanupPatternsViewModel>(relaxed = true) {
-        val ownRule = CleanupPatternEntity("own", "Team name", "(?i)\\bsample team\\b", "", true, false, 99, 0L)
+        val ownRule = CleanupPatternEntity(
+            id = "own", label = "Team name", regex = "\\bsample team\\b", replacement = "",
+            enabled = true, isBuiltIn = false, orderIndex = 99, createdAt = 0L
+        )
         every { state } returns MutableStateFlow(
             CleanupState(DEFAULT_CLEANUP_PATTERNS + ownRule, sampleName, cleanName(sampleName))
         )
@@ -770,7 +774,7 @@ class LooksScreenshotTest {
             every { state } returns MutableStateFlow(
                 if (isEmpty) LogViewerState() else LogViewerState(files, files[0], lines, truncated = isLong)
             )
-            every { shareEvents } returns emptyFlow()
+            every { shareEvents } returns MutableSharedFlow()
         }
     }
 
