@@ -102,7 +102,7 @@ class LooksScreenshotTest {
         val isTablet get() = width >= 600
     }
 
-    private val phone = Size("phone", 392, 850)
+    private val phone = Size("phone", 392, 760)
     private val tablet = Size("tablet", 1280, 800)
 
     /** Pictures of [screen], one for each look, light and dark. */

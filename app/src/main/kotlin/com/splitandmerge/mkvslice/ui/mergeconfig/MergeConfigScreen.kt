@@ -39,7 +39,7 @@ import com.splitandmerge.mkvslice.ui.mergeorder.MergePart
 import com.splitandmerge.mkvslice.ui.mergeorder.lengthOf
 import com.splitandmerge.mkvslice.ui.mergeorder.tracksText
 import com.splitandmerge.mkvslice.ui.progress.PieceState
-import com.splitandmerge.mkvslice.theme.AppLook
+import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.theme.LocalAppLook
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 

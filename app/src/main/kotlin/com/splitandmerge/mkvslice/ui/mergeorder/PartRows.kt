@@ -51,7 +51,7 @@ import com.splitandmerge.mkvslice.ui.components.AppCard
 import com.splitandmerge.mkvslice.ui.components.RowDivider
 import com.splitandmerge.mkvslice.ui.components.Tag
 import com.splitandmerge.mkvslice.ui.components.Tone
-import com.splitandmerge.mkvslice.theme.AppLook
+import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.theme.LocalAppLook
 
 /**

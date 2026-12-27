@@ -107,7 +107,7 @@ private fun mergeText(state: MergeResultUiState) = when {
 private fun mergeStats(state: MergeResultUiState): List<Pair<String, String>> = listOfNotNull(
     clock(state.durationSeconds) to "length",
     formatFileSize(state.outputSizeBytes) to "size",
-    if (state.isSmooth) state.longestJumpSeconds?.let { "%.1f s".format(it) to "longest jump" } else timeTaken(state.timeTakenMs) to "taken"
+    if (state.isSmooth) state.longestJumpSeconds?.let { "%.1f s".format(it) to "longest jump" } else clock(state.timeTakenMs / 1000.0) to "taken"
 )
 
 /** The rows about the new video. What it was made for comes first, so that no one has to scroll for it. */

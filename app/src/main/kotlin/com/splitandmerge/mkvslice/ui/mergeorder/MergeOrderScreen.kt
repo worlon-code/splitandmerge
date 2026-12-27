@@ -43,7 +43,7 @@ import com.splitandmerge.mkvslice.ui.components.StatsCard
 import com.splitandmerge.mkvslice.ui.components.Tone
 import com.splitandmerge.mkvslice.ui.filedetails.clock
 import com.splitandmerge.mkvslice.ui.progress.PieceState
-import com.splitandmerge.mkvslice.theme.AppLook
+import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.theme.LocalAppLook
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
