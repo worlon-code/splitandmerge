@@ -144,6 +144,28 @@ def tap(label, secs=12, contains=False, scrolls=0, last=False):
     return n
 
 
+def why_nothing_opened():
+    """After a tap that changed nothing: what Android and the app said about it."""
+    focus = " ".join(shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'").split())
+    print("  the tap changed nothing:", focus, flush=True)
+    said = re.compile(r"START u0|Exception|Couldn't open|documentsui|Displayed|dropping event|not responding", re.I)
+    for line in [l for l in adb("logcat", "-d", "-v", "brief", "-t", "1500").splitlines() if said.search(l)][-25:]:
+        print("   ", line[:260], flush=True)
+
+
+def tap_away(label, page, secs=8):
+    """Taps a button that has to leave a page. A slow emulator can lose a tap, so it's tapped once more, and the log says so."""
+    for again in (False, True):
+        tap(label, 5)
+        end = time.time() + secs
+        while time.time() < end:
+            if page not in texts():
+                return True
+            time.sleep(0.6)
+        why_nothing_opened()
+    return False
+
+
 def back():
     shell("input keyevent 4")
     time.sleep(1.0)
@@ -571,12 +593,11 @@ def split_structural():
             check("split result: Share opens something", "Split done" not in t, "")
             if "Split done" not in t:
                 back()
-        n = find("Open folder")
-        if n:
-            tap_node(n)
-            time.sleep(3)
+        if find("Open folder"):
+            left = tap_away("Open folder", "Split done")
+            time.sleep(2)
             t = screen("10_split_5b_open_folder")
-            check("split result: Open folder shows the parts' folder", "Split done" not in t, str(t)[:200])
+            check("split result: Open folder shows the parts' folder", left and any("part001" in x for x in t), str(t)[:300])
             for _ in range(4):
                 if "Split done" in texts():
                     break
@@ -629,7 +650,8 @@ def merge_job(tag, names, folder):
     t = screen(f"{tag}_3_config")
     check(f"{tag}: config hides raw storage links", not any("content://" in x for x in t),
           "; ".join(x for x in t if "content://" in x)[:160])
-    tap("Start merge", scrolls=2)
+    # Classic says "Start merge", and Blocks says how many parts it joins
+    tap(next((x for x in t if re.fullmatch(r"Join \d+ parts", x)), "Start merge"), scrolls=2)
     end = wait_job([MERGE_DONE, "failed", "Error", "couldn't"], 150)
     screen(f"{tag}_4_result", scrolls=1)
     if end != MERGE_DONE:
@@ -1521,7 +1543,7 @@ def tablet_problems():
         pick_file("AA_In", "lost.mkv")
         review_split()
         shell(f"rm {DEV}/lost.mkv")
-        tap("Start")
+        tap_away("Start", "Ready to split")
         wait("Recent", 40)
         got = wait_status("lost", ("FAILED",), 20)
         tap("lost", contains=True)
