@@ -58,3 +58,23 @@ jobs:
             cat results.txt
             adb logcat -d -s SPEEDTEST_FFMPEG AndroidRuntime MediaCodec CCodec > logcat.txt; tail -n 150 logcat.txt
             grep -q "ALL DONE" results.txt
+
+  # Where a PC can fetch the app without signing in. That branch holds nothing else and can be deleted after the test
+  share:
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: speedtest, path: got }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir share && cd share && git init -q -b test/speed-test-app
+          cp ../got/speedtest.apk . && sha256sum speedtest.apk | tee speedtest.apk.sha256
+          printf '# Smooth speed test app\n\nA test build for measuring, not a release of Video Splitter. Its code is in tools/speedtest on the branch test/video-chip-speed, commit %s. This branch can be deleted after the test.\n' "$GITHUB_SHA" > README.md
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "test: the speed test app from $GITHUB_SHA"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" HEAD:refs/heads/test/speed-test-app

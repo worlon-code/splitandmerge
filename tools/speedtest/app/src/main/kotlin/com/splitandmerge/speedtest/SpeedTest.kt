@@ -57,14 +57,14 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         // Android moves an app to the slower group a moment after it leaves the screen
         Thread.sleep(10_000)
         if (MainActivity.isInFront) Report.line("NOTE this app is still in front, so part 2 is not behind another app")
-        pass("behind", listOf(Way.TODAY, Way.CHIP_FFMPEG, Way.CHIP_ANDROID))
+        pass("behind", listOf(Way.TODAY, Way.CHIP_ANDROID))
         dir.deleteRecursively()
     }
 
     private fun pass(place: String, ways: List<Way>) {
         for (clip in clips) for (way in ways) {
             // Enough to try these on one kind of video
-            if (way >= Way.CHIP_ANDROID_FASTER && clip != clips.first()) continue
+            if (way !in listOf(Way.TODAY, Way.CHIP_ANDROID) && clip != clips.first()) continue
             one(place, clip, way)
             Thread.sleep(4_000)
         }
@@ -142,7 +142,10 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         addAll(ending(output))
     }
 
-    /** The pictures stay on the chip: the decoder writes them to a window that the encoder reads. */
+    /**
+     * The pictures stay on the chip: the decoder writes them to a window that the encoder reads. This FFmpeg package
+     * stops at the first picture ("requires hw_frames_ctx to be non-NULL"), so one try per test is enough.
+     */
     private fun chip(clip: Clip, output: File): List<String> = buildList {
         addAll(listOf("-nocopyts", "-hide_banner", "-y"))
         addAll(listOf("-init_hw_device", "mediacodec=mc,create_window=1"))
