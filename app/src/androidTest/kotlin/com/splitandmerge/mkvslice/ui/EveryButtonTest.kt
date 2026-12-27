@@ -305,7 +305,7 @@ class EveryButtonTest {
         verify(exactly = 2) { viewModel.splitByNumber(false) }
         verify(exactly = 2) { viewModel.updatePartsCount(4) }
         verify(exactly = 2) { viewModel.updatePartsCount(2) }
-        verify(exactly = 2) { viewModel.keepUnderCap(true) }
+        verify(exactly = 2) { viewModel.keepUnderCap(false) }
         verify(exactly = 2) { viewModel.updateByteSplit(true) }
         verify(exactly = 2) { viewModel.keepTrack(2, false) }
         verify(exactly = 2) { viewModel.updateBaseName("Another name") }

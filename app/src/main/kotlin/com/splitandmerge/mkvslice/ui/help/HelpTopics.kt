@@ -9,21 +9,27 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.splitandmerge.mkvslice.R
+import com.splitandmerge.mkvslice.data.settings.AppLook
 
-/** One guide. [shortTitle] is for the small buttons of the second look. */
+/** One guide. [shortTitle] is for the small buttons of the Blocks design, and each design has its own picture. */
 internal class HelpTopic(
     val title: String,
     val shortTitle: String,
     val icon: ImageVector,
-    @DrawableRes val picture: Int,
+    @DrawableRes private val classic: Int,
+    @DrawableRes private val blocks: Int,
     val steps: List<String>
-)
+) {
+    @DrawableRes
+    fun picture(look: AppLook): Int = if (look == AppLook.BLOCKS) blocks else classic
+}
 
 internal val helpTopics = listOf(
     HelpTopic(
-        "Split a video", "Split", Icons.Default.CallSplit, R.drawable.help_split,
+        "Split a video", "Split", Icons.Default.CallSplit, R.drawable.help_split, R.drawable.help_split_blocks,
         listOf(
             "On Home, tap Split and pick a video. Pick several to give them the same settings. They are split one after the other.",
             "Choose the largest size of a part, or how many parts you want. The screen shows where the cuts will be.",
@@ -34,7 +40,7 @@ internal val helpTopics = listOf(
         )
     ),
     HelpTopic(
-        "Merge parts", "Merge", Icons.Default.CallMerge, R.drawable.help_merge,
+        "Merge parts", "Merge", Icons.Default.CallMerge, R.drawable.help_merge, R.drawable.help_merge_blocks,
         listOf(
             "On Home, tap Merge and pick the parts of one video.",
             "Check the order. Drag a part to move it, or use its menu to move it up or down.",
@@ -42,7 +48,7 @@ internal val helpTopics = listOf(
         )
     ),
     HelpTopic(
-        "Smooth seeking", "Smooth", Icons.Default.FastForward, R.drawable.help_smooth,
+        "Smooth seeking", "Smooth", Icons.Default.FastForward, R.drawable.help_smooth, R.drawable.help_smooth_blocks,
         listOf(
             "Use this for videos that take long to go on after you jump in them. On Home, tap Smooth seeking.",
             "Pick one or several videos, or a whole folder. Each one is looked at first, and the ones that need it are ticked.",
@@ -52,7 +58,7 @@ internal val helpTopics = listOf(
         )
     ),
     HelpTopic(
-        "Default tracks", "Tracks", Icons.Default.Flag, R.drawable.help_tracks,
+        "Default tracks", "Tracks", Icons.Default.Flag, R.drawable.help_tracks, R.drawable.help_tracks_blocks,
         listOf(
             "On Home, tap Default tracks. Pick MKV files, or a folder with all the folders inside it.",
             "Tap a file and choose which audio and which subtitles start by themselves.",
@@ -60,7 +66,7 @@ internal val helpTopics = listOf(
         )
     ),
     HelpTopic(
-        "Rename videos", "Rename", Icons.Default.Edit, R.drawable.help_rename,
+        "Rename videos", "Rename", Icons.Default.Edit, R.drawable.help_rename, R.drawable.help_rename_blocks,
         listOf(
             "On Home, tap Rename. Pick videos, or a folder with or without the folders inside it.",
             "Look at the new names. Tap one to type your own, or to see how the rules made it.",
@@ -68,19 +74,27 @@ internal val helpTopics = listOf(
         )
     ),
     HelpTopic(
-        "Cleanup rules", "Rules", Icons.Default.CleaningServices, R.drawable.help_rules,
+        "Cleanup rules", "Rules", Icons.Default.CleaningServices, R.drawable.help_rules, R.drawable.help_rules_blocks,
         listOf(
-            "In Settings, open Cleanup rules. They take site names, resolution and other words out of file names.",
+            "In Settings, open the cleanup rules. They take site names, resolution and other words out of file names.",
             "Type a file name under \"Try it\" to see at once what comes out, step by step.",
             "Switch rules off, change them or add your own. You can save them to a file and load them on another phone."
         )
     ),
     HelpTopic(
-        "Home and jobs", "Home", Icons.Default.Home, R.drawable.help_home,
+        "Home and jobs", "Home", Icons.Default.Home, R.drawable.help_home, R.drawable.help_home_blocks,
         listOf(
             "Home starts everything: Split, Merge, Smooth seeking, Default tracks and Rename.",
             "What is running now is on Home too, with its progress. Tap it for more.",
             "Jobs lists everything you did. Tap a finished job to open, share or check its files."
+        )
+    ),
+    HelpTopic(
+        "Design and colour", "Colours", Icons.Default.Palette, R.drawable.help_colours, R.drawable.help_colours_blocks,
+        listOf(
+            "In Settings, choose a design. Classic shows progress as a ring, Blocks shows it as numbered blocks that fill up.",
+            "Tap a colour, or the last dot to mix your own. Every colour works in both designs.",
+            "Choose light, dark, or the same as your phone. Errors and warnings keep their own colours, so they always stand out."
         )
     )
 )

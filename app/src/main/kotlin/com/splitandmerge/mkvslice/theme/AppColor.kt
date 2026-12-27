@@ -30,7 +30,9 @@ fun codeOfColor(color: Int): String = "#%06X".format(color and 0xFFFFFF)
 private val nearRed = listOf(330f..360f, 0f..56f)
 private val nearAmber = 66f..112f
 private const val STRONGEST_CARD = 48f
-private const val SOFT_CARD = 14f
+private const val SOFT_CARD = 5f
+/** Below this a colour is nearly grey. */
+private const val FAINT = 14f
 
 /**
  * Shades of [seed] for one design. How light each shade is stays the same for every colour, and that alone
@@ -46,7 +48,7 @@ internal fun paletteOf(look: AppLook, seed: Int, isDark: Boolean): Palette {
     val chosen = if (isClassic) minOf(card, 18f) else card
     val grey = if (isClassic) 5f else 2f
     // On an amber screen a warning is orange, on any other one it is amber
-    val isAmber = hue in nearAmber && strength > SOFT_CARD
+    val isAmber = hue in nearAmber && strength > FAINT
     val signs = if (isAmber) (if (isDark) AmberDark else AmberLight) else (if (isDark) TealDark else TealLight)
     return if (isDark) {
         signs.copy(

@@ -63,7 +63,7 @@ The redesign (layout A, look B as a second choice) is drawn but not built, apart
 - Status words become plain: "Name taken" instead of "COLLISION", "Stop" instead of "Abort", "Put it back" instead of "Rollback", "Delete from list" instead of "Delete row".
 - Merge suggests a name without "part001".
 - Dark cards get a thin outline, because they are hard to see on black in both looks. Black stays black.
-- In Settings the two looks are called "Teal" (layout and look A, the default) and "Amber" (look B). The drawing's "Timeline look" would promise a layout that is not built. Light or dark stays a separate choice.
+- In Settings the two looks are called "Classic" (layout and look A, the default) and "Blocks" (look B). They were "Teal" and "Amber" until the colour became a choice of its own. The drawing's "Timeline look" would promise a layout that is not built. Light or dark stays a separate choice.
 
 Nothing is removed.
 
@@ -117,7 +117,7 @@ The engine for splitting, merging and Smooth seeking is not touched. Only Smooth
 
 ## Migration notes
 
-No database change. The look is a new setting that starts as "Teal". Jobs, rules, folder and settings are kept.
+No database change. The look is a new setting that starts as "Classic". Jobs, rules, folder and settings are kept.
 
 ## Rollback plan
 

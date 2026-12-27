@@ -5,7 +5,8 @@ Drawn on 27 Dec 2026, and built on branch `redesign/build`.
 | | A: Guided | B: Cutting room |
 |---|---|---|
 | Home | Buttons for the tasks, the running job, recent jobs | A list of jobs with one "New" button |
-| Colours | Teal, light or dark | Amber, dark first |
+| Name in the app | Classic | Blocks |
+| Colours at the start | Teal | Amber |
 | Special | List and details side by side on a tablet | Timelines that show where a video is cut |
 
 ## Where they are
@@ -22,4 +23,5 @@ All in `AI/plans/2026-12-27-redesign/`:
 
 - A's layout, with B as a look that can be picked. A is the default.
 - Progress has a design of its own in each look.
+- Both designs work in light and dark, and in any colour: eight ready ones, blue first, or one the user mixes.
 - How it was built, with what was tested: `plans/2026-12-27-redesign/PROGRESS.md`.

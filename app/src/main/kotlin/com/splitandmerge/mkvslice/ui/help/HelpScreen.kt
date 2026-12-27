@@ -142,7 +142,7 @@ private fun Steps(topic: HelpTopic) {
     }
 }
 
-/** What a split does, as the second look draws it everywhere. */
+/** What a split does, as the Blocks design draws it everywhere. */
 @Composable
 private fun CutsPicture(topic: HelpTopic) {
     if (topic !== helpTopics.first()) return
@@ -155,7 +155,7 @@ private fun CutsPicture(topic: HelpTopic) {
 @Composable
 private fun Picture(topic: HelpTopic) {
     Image(
-        painter = painterResource(topic.picture),
+        painter = painterResource(topic.picture(LocalAppLook.current)),
         contentDescription = "Picture: ${topic.title}",
         contentScale = ContentScale.Fit,
         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(MaterialTheme.shapes.medium)

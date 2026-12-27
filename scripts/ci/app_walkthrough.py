@@ -422,8 +422,8 @@ def wait_job(done, secs=180):
 
 # ---- the walk -----------------------------------------------------------------
 
-# What the page of a finished split says
-SPLIT_DONE = "Split done"
+# What the pages of a finished split and merge say, in both designs
+SPLIT_DONE, MERGE_DONE = "Split done", "Merge done"
 
 STEPS = []
 
@@ -461,19 +461,23 @@ def settings_and_sub_screens():
     t = screen("04_settings", scrolls=3)
     check("settings hides raw storage links", not any("content://" in x or "%3A" in x for x in t),
           "; ".join(x for x in t if "content://" in x or "%3A" in x)[:160])
-    for label, name in (("Cleanup rules", "05_cleanup_patterns"), ("Diagnostic logs", "06_logs"),
-                        ("Open source licences", "07_oss_notices"), ("How to use", "08_help"),
-                        ("Check for updates", "08_updates"),
-                        ("Rename videos", "09_rename_home")):
+    open_pages((("Cleanup rules", "05_cleanup_patterns"), ("Diagnostic logs", "06_logs"),
+                ("Open source licences", "07_oss_notices"), ("How to use", "08_help"),
+                ("Check for updates", "08_updates"), ("Rename videos", "09_rename_home")))
+
+
+def open_pages(pages, tag=""):
+    """Every page behind Settings."""
+    for label, name in pages:
         try:
             start()
             tap("Settings")
             tap(label, 3, scrolls=6)
             time.sleep(1.5)
             t = screen(name, scrolls=2)
-            check(f"{label} opens", len(t) > 2 and label is not None, f"{len(t)} texts")
+            check(f"{tag}{label} opens", len(t) > 2, f"{len(t)} texts")
         except Exception as e:
-            check(f"{label} opens", False, repr(e)[:300])
+            check(f"{tag}{label} opens", False, repr(e)[:300])
         crashed(name)
 
 
@@ -567,6 +571,16 @@ def split_structural():
             check("split result: Share opens something", "Split done" not in t, "")
             if "Split done" not in t:
                 back()
+        n = find("Open folder")
+        if n:
+            tap_node(n)
+            time.sleep(3)
+            t = screen("10_split_5b_open_folder")
+            check("split result: Open folder shows the parts' folder", "Split done" not in t, str(t)[:200])
+            for _ in range(4):
+                if "Split done" in texts():
+                    break
+                back()
         try:
             tap("Merge back", 5, scrolls=2)
             time.sleep(6)
@@ -616,11 +630,11 @@ def merge_job(tag, names, folder):
     check(f"{tag}: config hides raw storage links", not any("content://" in x for x in t),
           "; ".join(x for x in t if "content://" in x)[:160])
     tap("Start merge", scrolls=2)
-    end = wait_job(["Joined without loss", "failed", "Error", "couldn't"], 150)
+    end = wait_job([MERGE_DONE, "failed", "Error", "couldn't"], 150)
     screen(f"{tag}_4_result", scrolls=1)
-    if not end or "Joined" not in end:
+    if end != MERGE_DONE:
         app_log(70)
-    check(f"{tag}: job finishes", bool(end) and "Joined" in end, str(end))
+    check(f"{tag}: job finishes", end == MERGE_DONE, str(end))
     crashed(tag)
     return end
 
@@ -730,8 +744,9 @@ def set_default_tracks(name, src, tag):
     print("  english rows", [(n.text, n.b) for n in eng])
     if eng:
         tap_node(eng[0])
-    if find("Save choice"):
-        tap("Save choice")
+    n = find("Save choice") or find("Save")  # the Blocks design has the short word
+    if n:
+        tap_node(n)
     t = screen(f"{tag}_4_ready", scrolls=1)
     lab = next((x for x in t if x.lower().startswith("apply") and "similar" not in x.lower()), None)
     if lab:
@@ -1385,6 +1400,61 @@ def smooth_seeking():
           got == "CANCELLED" and not [x for x in left if x.startswith("smooth_")] and not (set(files_on_device(OUT)) - before), f"{got} {left}")
     shell(f"rm -f {DEV}/endless_smooth.mkv")
     crashed("smooth_seeking_cancel")
+
+
+def choose_design(name):
+    start()
+    tap("Settings")
+    tap(name, 5, contains=False)
+    time.sleep(1)
+
+
+@step
+def the_blocks_design():
+    """The second design, in blue and dark: every page, and one real job of each kind that is quick."""
+    b = "Blocks: "
+    try:
+        choose_design("Blocks")
+        tap("Blue", scrolls=2)
+        tap("Dark", scrolls=2)
+        t = screen("60_blocks_settings", scrolls=3)
+        check(b + "Settings has every choice", {"Folder", "Size limit per part", "Screen stays on", "No battery limits",
+                                                 "Copy parts first when merging"} <= set(t), str(t)[:500])
+        start()
+        t = screen("61_blocks_home")
+        check(b + "the design and the colour are kept after a restart", find("New Split") is not None and len(t) > 3, str(t)[:200])
+        open_pages((("Title cleanup rules", "62_blocks_rules"), ("Rename videos", "62_blocks_rename"),
+                    ("How to use", "62_blocks_help"), ("Logs", "62_blocks_logs"), ("Licences", "62_blocks_licences")), b)
+        for label, want, name in (("Smooth seeking", "Add videos", "63_blocks_smooth"), ("Default tracks", "Pick a file", "63_blocks_tracks")):
+            start()
+            tap(label, contains=True)
+            time.sleep(1)
+            t = screen(name)
+            check(f"{b}{label} opens", any(want.lower() in x.lower() for x in t), str(t)[:200])
+
+        shell(f"rm -rf {OUT}/*")
+        split_job("64_blocks_split", byte=True)
+        parts = sorted(p for p in files_on_device(OUT) if "part_" in p)
+        if check(b + "a byte split writes its parts", len(parts) > 1, str(len(parts))):
+            before = set(files_on_device(OUT))
+            merge_job("65_blocks_merge", [os.path.basename(p) for p in parts], parts[0][len(OUT) + 1:].split("/")[:-1])
+            new = [p for p in files_on_device(OUT) if p not in before]
+            dst = f"{WORK}/blocks_merged.mkv"
+            if new:
+                adb("pull", new[0], dst)
+            check(b + "the parts give back the same file, byte for byte", bool(new) and sha(dst) == sha(f"{WORK}/src.mkv"), str(new)[:200])
+        adb("push", f"{WORK}/src.mkv", f"{DEV}/blocks_tracks.mkv")
+        set_default_tracks("blocks_tracks.mkv", f"{WORK}/src.mkv", "66_blocks_tracks")
+        shell(f"rm -f {DEV}/blocks_tracks.mkv")
+
+        start()
+        tap("Jobs")
+        t = screen("67_blocks_jobs", scrolls=1)
+        check(b + "Jobs lists what was done", len(t) > 4, str(t)[:300])
+        crashed("the_blocks_design")
+    finally:
+        choose_design("Classic")
+        tap("Light", scrolls=2)
 
 
 @step

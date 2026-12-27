@@ -5,7 +5,10 @@ the app, under **Settings**, **How to use**.
 
 ![Home](screenshots/home.png)
 
-The names below are those of the first design, Teal. In the second one, Amber, some buttons have a shorter name.
+On the first start a short tour shows what the app does and lets you choose how it looks. **Skip** closes it. Then the app
+asks for the folder to save in.
+
+The names below are those of the first design, Classic. In the second one, Blocks, some buttons have a shorter name.
 
 ---
 
@@ -102,6 +105,7 @@ Good to know:
 
 ![Settings](screenshots/settings.png)
 
-**Design** has two looks, Teal and Amber. **Light or dark** is chosen apart from it. **Check for updates** shows what is
+**Design** has two choices, Classic and Blocks. **Colour** has eight ready colours, and the last dot mixes your own. **Light
+or dark** is chosen apart from both. **Check for updates** shows what is
 new in a version, and checks the file before it is installed. **Diagnostic logs** stay on the phone for 7 days. Share one
 when something went wrong.

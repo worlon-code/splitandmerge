@@ -11,7 +11,8 @@ An Android application (applicationId `com.splitandmerge.mkvslice`) for lossless
 - **Set Default Tracks**: Reconfigure default/forced stream flags inside Matroska headers in batch.
 - **Batch Rename Videos (Title-Clean)**: Batch clean media filenames matching custom cleanup patterns.
 - **Multi-Stream & Track Preservation**: Keeps all audio, subtitle (SRT, ASS, PGS, VobSub), chapters, and attachment (font) tracks.
-- **Two Designs**: Teal or Amber, each in light and dark, on phones and tablets.
+- **Two Designs**: Classic or Blocks, on phones and tablets.
+- **Your Colour**: Eight ready colours or one you mix yourself, in both designs, light and dark.
 - **Smart Splitting**: Intelligent time-based planning with custom size limits or part quantities.
 - **Foreground Service Processing**: Reliable processing using low-priority background execution to bypass OS restrictions.
 - **Privacy & Security**: Operates completely offline with zero telemetry (no tracking), and handles all file operations securely through Storage Access Framework (SAF).
@@ -25,11 +26,11 @@ A step-by-step [Usage Guide](docs/USAGE.md) is available. Here are visual previe
 | --- | --- | --- |
 | ![Home](docs/screenshots/home.png) | ![Split](docs/screenshots/split.png) | ![Progress](docs/screenshots/progress.png) |
 
-The second look, Amber, can be picked in Settings:
+The second design, Blocks, can be picked in Settings. Colour, and light or dark, are choices of their own:
 
 | Home | Split | Progress |
 | --- | --- | --- |
-| ![Home](docs/screenshots/home_amber.png) | ![Split](docs/screenshots/split_amber.png) | ![Progress](docs/screenshots/progress_amber.png) |
+| ![Home](docs/screenshots/home_blocks.png) | ![Split](docs/screenshots/split_blocks.png) | ![Progress](docs/screenshots/progress_blocks.png) |
 
 ## Development Setup
 

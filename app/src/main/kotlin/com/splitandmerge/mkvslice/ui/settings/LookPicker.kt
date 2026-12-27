@@ -6,7 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,7 +43,10 @@ private val AppLook.hint get() = if (this == AppLook.CLASSIC) "Progress as a rin
 @Composable
 internal fun LookPicker(selected: AppLook, color: Int?, onSelect: (AppLook) -> Unit) {
     val isDark = LocalIsDark.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()
+    ) {
         AppLook.entries.forEach { look ->
             val isSelected = look == selected
             val colors = MaterialTheme.colorScheme
@@ -50,6 +55,7 @@ internal fun LookPicker(selected: AppLook, color: Int?, onSelect: (AppLook) -> U
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .clip(shape)
                     .border(if (isSelected) 2.dp else 1.dp, if (isSelected) colors.primary else colors.outline, shape)
                     .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(look) }
