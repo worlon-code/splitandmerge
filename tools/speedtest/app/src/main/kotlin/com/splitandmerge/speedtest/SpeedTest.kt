@@ -292,7 +292,8 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         val ask = arrayOf("-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0")
         val old = rows(FFprobeKit.executeWithArguments(ask + file.path).output.orEmpty()).size
         val list = File(dir, "packets.csv").apply { delete() }
-        FFprobeKit.executeWithArguments(ask + arrayOf("-o", list.path, file.path))
+        // FFmpegKit keeps the name after -o for as long as its thread lives
+        kotlin.concurrent.thread(name = "count") { FFprobeKit.executeWithArguments(ask + arrayOf("-o", list.path, file.path)) }.join()
         val rows = rows(if (list.exists()) list.readText() else "")
         list.delete()
         val times = rows.map { it[0].toDouble() }
