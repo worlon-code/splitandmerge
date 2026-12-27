@@ -35,5 +35,13 @@ data class Job(
     /** Parts of an interrupted split that don't have to be made again. */
     val finishedParts: Int = 0,
     /** How a smooth seeking job was done, as SmoothDetails writes it. */
-    val details: String? = null
-)
+    val details: String? = null,
+    val etaSeconds: Int? = null,
+    /** How many files belong to it: the parts of a split or merge, or the videos whose tracks it changes. */
+    val files: Int = 0,
+    /** The size of what a split made. Not known for other jobs. */
+    val bytes: Long? = null
+) {
+    /** Whether it still runs or waits for its turn. */
+    val isActive: Boolean get() = status == JobStatus.RUNNING || status == JobStatus.QUEUED
+}

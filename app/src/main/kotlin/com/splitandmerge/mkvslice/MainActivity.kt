@@ -41,6 +41,7 @@ import com.splitandmerge.mkvslice.ui.nav.OpenedVideo
 import com.splitandmerge.mkvslice.ui.nav.Routes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,6 +72,9 @@ class MainActivity : ComponentActivity() {
     // as the value arrives, picking up the correct `initial` for collectAsState
     // before the splash dismisses and the first frame is shown to the user.
     private var preReadFirstRun by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+
+    // Read before the first frame too, or the app would open in one look and jump to the other
+    private var preReadSettings = com.splitandmerge.mkvslice.data.settings.SettingsState()
 
     // Set when another app asks to open a video here, until its page is shown
     private var openedVideo by mutableStateOf<OpenedVideo?>(null)
@@ -126,6 +130,7 @@ class MainActivity : ComponentActivity() {
         // is cancelled automatically if the activity is destroyed before the
         // read completes (e.g. immediate back-press during splash).
         lifecycleScope.launch {
+            preReadSettings = settingsRepository.settingsFlow.first()
             preReadFirstRun = firstRunChecker.isFirstRun()
         }
 
@@ -137,7 +142,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by settingsRepository.settingsFlow.collectAsState(
-                initial = com.splitandmerge.mkvslice.data.settings.SettingsState()
+                initial = preReadSettings
             )
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -165,7 +170,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            VideoSplitterTheme(darkTheme = darkTheme) {
+            VideoSplitterTheme(darkTheme = darkTheme, look = settings.look) {
                 // Track validation failures from the first-run folder picker.
                 var firstRunValidationError by remember { mutableStateOf<OutputFolderValidation?>(null) }
 

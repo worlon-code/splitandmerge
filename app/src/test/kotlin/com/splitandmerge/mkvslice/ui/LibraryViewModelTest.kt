@@ -12,6 +12,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -166,6 +167,16 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
         viewModel.handleIntent(LibraryIntent.DeleteJob("job-to-delete"))
         coVerify { mockDao.deleteById("job-to-delete") }
+    }
+
+    @Test
+    fun clearFinishedOnlyTakesFinishedJobsOffTheList() = runTest {
+        every { mockDao.observeAll() } returns flowOf(emptyList())
+        val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
+        viewModel.handleIntent(LibraryIntent.ClearFinished)
+        coVerify { mockDao.deleteFinished() }
+        coVerify(exactly = 0) { mockDao.deleteById(any()) }
+        verify(exactly = 0) { mockFileSystem.delete(any()) }
     }
 
     @Test

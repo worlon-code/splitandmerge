@@ -88,8 +88,7 @@ class LibraryScreenTest {
         composeTestRule.onNodeWithText("TestFailedApp").performClick()
 
         // Verify that the JobDetailSheet bottom sheet is shown
-        waitForText("Error Message")
-        composeTestRule.onNodeWithText("Error Message").assertIsDisplayed()
+        waitForText("Show technical details")
         composeTestRule.onNodeWithText("Codec error: subtitle not supported").assertIsDisplayed()
 
         // Three parts are there already, so the job can carry on

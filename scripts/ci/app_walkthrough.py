@@ -825,7 +825,7 @@ def failed_job_and_retry():
         return
     tap_node(row)
     t = screen("62_failed_details")
-    if not check("failed job: tapping it opens the details", "Error Message" in t, ""):
+    if not check("failed job: tapping it opens the details", "Show technical details" in t, ""):
         return
     shell(f"mv {f}.bak {f}")
     before = set(files_on_device(OUT))
@@ -870,9 +870,13 @@ def job_status(name):
     """The status that the library shows for the newest job of this name."""
     ns = nodes()
     row = find(name, ns, contains=True)
-    states = ("QUEUED", "RUNNING", "DONE", "FAILED", "CANCELLED")
-    hit = [n for n in ns if row and n.text in states and row.b[1] - 60 <= n.xy[1] <= row.b[3] + 120]
-    return hit[0].text if hit else None
+    states = {"Waiting": "QUEUED", "Done": "DONE", "Failed": "FAILED", "Cancelled": "CANCELLED"}
+
+    def state(n):
+        return "RUNNING" if re.fullmatch(r"\d+%", n.text or "") else states.get(n.text)
+
+    hit = [n for n in ns if row and state(n) and row.b[1] - 60 <= n.xy[1] <= row.b[3] + 120]
+    return state(hit[0]) if hit else None
 
 
 def to_library():
@@ -932,7 +936,7 @@ def cancel_jobs():
     first_runs = "In Queue…" in t
     check("cancel: the second job waits for the first", first_runs, str(t)[:200])
     tap("Cancel Job")
-    wait("Recent Jobs", 10)
+    wait("Recent", 10)
     got = wait_status("waits", ("CANCELLED",), 15)
     screen("81_waiting_job_cancelled")
     check("cancel: a waiting job can be cancelled", got == "CANCELLED", str(got))
@@ -945,7 +949,7 @@ def cancel_jobs():
     wait("Cancel Job", 10)
     screen("82_running_job")
     tap("Cancel Job")
-    wait("Recent Jobs", 15)
+    wait("Recent", 15)
     got = wait_status("endless", ("CANCELLED",), 20)
     check("cancel: a running job can be cancelled", got == "CANCELLED", str(got))
     got = wait_status("follows", ("DONE", "FAILED", "CANCELLED"), 90)
@@ -978,7 +982,7 @@ def cancel_while_reading():
     check("cancel while reading: the app is reading the video", reading, str(t)[:200])
     t0 = time.time()
     tap_node(n)
-    gone = wait("Recent Jobs", 15)
+    gone = wait("Recent", 15)
     got = wait_status("endless", ("CANCELLED",), 15)
     check("cancel while reading: the job stops within 10 seconds",
           bool(gone) and got == "CANCELLED" and time.time() - t0 < 10, f"{got} after {time.time() - t0:.1f}s")
@@ -1454,7 +1458,7 @@ def tablet_problems():
         time.sleep(1)
         shell(f"rm {DEV}/lost.mkv")
         tap("Start Lossless Split", scrolls=3)
-        wait("Recent Jobs", 40)
+        wait("Recent", 40)
         got = wait_status("lost", ("FAILED",), 20)
         tap("lost", contains=True)
         time.sleep(1)
@@ -1462,7 +1466,7 @@ def tablet_problems():
         tap("Show details")
         time.sleep(1)
         t = screen("78_tablet_failed_details")
-        check("tablet: a failed job opens its details", got == "FAILED" and "Error Message" in t, f"{got} {str(t)[:200]}")
+        check("tablet: a failed job opens its details", got == "FAILED" and "Show technical details" in t and find("Hide technical details") is not None, f"{got} {str(t)[:200]}")
 
         shell(f"mv {OUT} {OUT}_away")
         start()
@@ -1485,7 +1489,11 @@ def tablet_problems():
         start(clear=True)
         # After its data is cleared, the app can stay on its opening logo for a while on a slow emulator
         if not wait("Pick folder", 40):
-            start()
+            # Android's question about notifications can come late and cover the page
+            if find("Allow"):
+                tap("Allow")
+            else:
+                start()
         tap("Pick folder")
         pick_folder("AA_Out")
         t = screen("79_tablet_empty")

@@ -37,7 +37,7 @@ class AppNavigationTest {
         // 1. The first screen leads to the library
         composeTestRule.onNodeWithText("Get Started").assertIsDisplayed()
         composeTestRule.onNodeWithText("Get Started").performClick()
-        waitForText("Recent Jobs")
+        waitForText("Recent")
         assertTrue(onboardingFinished)
 
         // 2. Merge, and back to the library
@@ -45,13 +45,13 @@ class AppNavigationTest {
         waitForText("Merge Order")
         composeTestRule.onNodeWithText("Add Part").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Back").performClick()
-        waitForText("Recent Jobs")
+        waitForText("Recent")
 
         // 3. Settings, with the parts of it that come from the view model
         composeTestRule.onNodeWithText("Settings").performClick()
         waitForText("Title Cleanup Patterns")
         composeTestRule.onNodeWithContentDescription("Back").performClick()
-        waitForText("Recent Jobs")
+        waitForText("Recent")
     }
 
     private fun waitForText(text: String) {

@@ -20,6 +20,7 @@ import javax.inject.Singleton
 interface SettingsRepository {
     val settingsFlow: Flow<SettingsState>
     suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setLook(look: AppLook) = Unit
     suspend fun setDefaultCapGb(capGb: Double)
     suspend fun setImproveReliability(improve: Boolean)
     suspend fun setKeepScreenOn(keep: Boolean)
@@ -39,6 +40,7 @@ class DataStoreSettingsRepository @Inject constructor(
 
     private object PreferencesKeys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val LOOK = stringPreferencesKey("look")
         val DEFAULT_CAP_GB = doublePreferencesKey("default_cap_gb")
         val IMPROVE_RELIABILITY = booleanPreferencesKey("improve_reliability")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
@@ -78,13 +80,20 @@ class DataStoreSettingsRepository @Inject constructor(
                 keepScreenOn = preferences[PreferencesKeys.KEEP_SCREEN_ON] ?: false,
                 defaultOutputFolderUri = preferences[PreferencesKeys.DEFAULT_OUTPUT_FOLDER_URI] ?: "",
                 lastOfferedVersionCode = preferences[PreferencesKeys.LAST_OFFERED_VERSION_CODE] ?: 0,
-                smoothPixelsPerSecond = preferences[PreferencesKeys.SMOOTH_PIXELS_PER_SECOND] ?: 0L
+                smoothPixelsPerSecond = preferences[PreferencesKeys.SMOOTH_PIXELS_PER_SECOND] ?: 0L,
+                look = AppLook.entries.find { it.name == preferences[PreferencesKeys.LOOK] } ?: AppLook.TEAL
             )
         }
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.THEME_MODE] = mode.name
+        }
+    }
+
+    override suspend fun setLook(look: AppLook) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.LOOK] = look.name
         }
     }
 

@@ -21,13 +21,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.splitandmerge.mkvslice.domain.model.Job
-import com.splitandmerge.mkvslice.ui.components.JobDetailSheet
 import timber.log.Timber
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 // What the phone's and the tablet's Library have in common, so that both behave the same
+
+internal fun LibraryViewModel.jobActions() = JobActions(
+    open = { handleIntent(LibraryIntent.RowTapped(it.id)) },
+    retry = { handleIntent(LibraryIntent.RetryJob(it.id)) },
+    resume = { handleIntent(LibraryIntent.ResumeJob(it.id)) },
+    delete = { handleIntent(LibraryIntent.DeleteJob(it.id)) }
+)
 
 /** Opens the page or the sheet that belongs to a tapped job, and asks about interrupted changes. */
 @Composable
@@ -58,13 +64,7 @@ internal fun LibraryNavigation(
     }
 
     detailSheetJob?.let { job ->
-        JobDetailSheet(
-            job = job,
-            onRetry = { viewModel.handleIntent(LibraryIntent.RetryJob(job.id)) },
-            onResume = { viewModel.handleIntent(LibraryIntent.ResumeJob(job.id)) },
-            onDelete = { viewModel.handleIntent(LibraryIntent.DeleteJob(job.id)) },
-            onDismiss = { detailSheetJob = null }
-        )
+        JobDetailSheet(job = job, actions = viewModel.jobActions(), onDismiss = { detailSheetJob = null })
     }
 
     val context = LocalContext.current

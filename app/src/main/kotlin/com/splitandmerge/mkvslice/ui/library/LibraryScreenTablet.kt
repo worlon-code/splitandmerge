@@ -1,15 +1,9 @@
 package com.splitandmerge.mkvslice.ui.library
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,9 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import com.splitandmerge.mkvslice.ui.components.AppTopBar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreenTablet(
     viewModel: LibraryViewModel,
@@ -58,20 +51,10 @@ fun LibraryScreenTablet(
             }
         }
         Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("Video Splitter", fontWeight = FontWeight.Bold) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                )
-            }
+            topBar = { AppTopBar("Video Splitter") }
         ) { padding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(padding)
-            ) {
-                // A tap shows the job beside the list. The button there opens it.
+            Row(modifier = Modifier.fillMaxSize().padding(padding)) {
+                // A tap shows the job beside the list. The buttons there open it or start it again.
                 HomeContent(
                     state = state,
                     tasks = tasks,
@@ -82,7 +65,7 @@ fun LibraryScreenTablet(
                 )
                 JobDetailPane(
                     job = state.jobs.find { it.id == selectedJobId },
-                    onOpen = { viewModel.handleIntent(LibraryIntent.RowTapped(it.id)) },
+                    actions = viewModel.jobActions(),
                     modifier = Modifier.weight(0.5f)
                 )
             }

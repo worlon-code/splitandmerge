@@ -167,6 +167,35 @@ class JobDaoTest {
     }
 
     @Test
+    fun clearingFinishedJobsKeepsTheOnesThatCanStillBeRetried() = runBlocking {
+        JobStatus.entries.forEach { dao.upsert(failedJob(JobType.SPLIT).copy(id = it.name, status = it)) }
+        dao.deleteFinished()
+        assertEquals(
+            setOf("QUEUED", "RUNNING", "FAILED", "CANCELLED"),
+            dao.observeAll().first().map { it.id }.toSet()
+        )
+    }
+
+    @Test
+    fun theFilesOfEachJobAreCounted() = runBlocking {
+        val split = failedJob(JobType.SPLIT).copy(id = "split")
+        val merge = failedJob(JobType.MERGE).copy(id = "merge")
+        val tracks = failedJob(JobType.SET_DEFAULT_TRACKS).copy(id = "tracks")
+        fun part(id: String, jobId: String, size: Long?) =
+            PartEntity(id = id, jobId = jobId, index = 1, name = id, startSec = 0.0, endSec = 1.0, sizeBytes = size, status = PartStatus.DONE)
+        dao.insertJobWithFiles(split, parts = listOf(part("a", "split", 100L), part("b", "split", 50L)))
+        dao.insertJobWithFiles(merge, parts = listOf(part("c", "merge", null), part("d", "merge", null)))
+        dao.insertJobWithFiles(
+            tracks,
+            defaultTrackResults = listOf(DefaultTrackFileResultEntity(id = "t", jobId = "tracks", uri = "content://t", displayName = "t", createdAt = 1L))
+        )
+        assertEquals(
+            setOf(JobFiles("split", 2, 150L), JobFiles("merge", 2, null), JobFiles("tracks", 1, null)),
+            dao.observeJobFiles().first().toSet()
+        )
+    }
+
+    @Test
     fun aJobThatIsNotOverCannotBeRetried() = runBlocking {
         dao.upsert(failedJob(JobType.SPLIT).copy(status = JobStatus.RUNNING))
 

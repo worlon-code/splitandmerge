@@ -1,30 +1,43 @@
 package com.splitandmerge.mkvslice.ui.library
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.splitandmerge.mkvslice.domain.model.Job
+import com.splitandmerge.mkvslice.domain.model.JobStatus
+import com.splitandmerge.mkvslice.ui.components.AppTopBar
+import com.splitandmerge.mkvslice.ui.components.MainButton
+import com.splitandmerge.mkvslice.ui.components.QuietButton
+import com.splitandmerge.mkvslice.ui.components.SectionTitle
 
 /** Every job, newest first. On a tablet the selected one is shown beside the list. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JobsScreen(
     viewModel: LibraryViewModel,
@@ -36,7 +49,7 @@ fun JobsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var selectedJobId by rememberSaveable { mutableStateOf<String?>(null) }
-    val open = { job: Job -> viewModel.handleIntent(LibraryIntent.RowTapped(job.id)) }
+    var filter by rememberSaveable { mutableStateOf(JobFilter.ALL) }
 
     LibraryNavigation(
         viewModel = viewModel,
@@ -50,44 +63,113 @@ fun JobsScreen(
         if (isTablet) MainRail(MainTab.JOBS, onSelectTab)
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = { Text("Jobs", fontWeight = FontWeight.Bold) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                )
+                AppTopBar("Jobs", actions = {
+                    ClearFinishedMenu(
+                        finished = state.jobs.count { it.status == JobStatus.DONE },
+                        onClear = { viewModel.handleIntent(LibraryIntent.ClearFinished) }
+                    )
+                })
             },
             bottomBar = { if (!isTablet) MainBottomBar(MainTab.JOBS, onSelectTab) }
         ) { padding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(padding)
-            ) {
-                LazyColumn(modifier = Modifier.weight(if (isTablet) 0.4f else 1f).padding(horizontal = 16.dp)) {
-                    if (state.isInitialLoad) {
-                        items(3) { ShimmerJobRow() }
-                    } else if (state.jobs.isEmpty()) {
-                        item {
-                            Text(
-                                text = "No jobs yet.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 24.dp)
-                            )
-                        }
-                    } else {
-                        // Without keys, or a long list holds on to the job that was on top, and a new one
-                        // stays hidden above it
-                        items(state.jobs) { job ->
-                            JobItemRow(job, isSelected = job.id == selectedJobId) {
-                                if (isTablet) selectedJobId = job.id else open(job)
-                            }
-                        }
+            Row(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Column(modifier = Modifier.weight(if (isTablet) 0.45f else 1f)) {
+                    // Cancelled jobs are rare, so they only get their own filter when there are some
+                    val filters = JobFilter.entries.filter { option ->
+                        option != JobFilter.CANCELLED || option == filter || state.jobs.any(option::matches)
                     }
+                    FilterRow(filters, filter) { filter = it }
+                    JobList(
+                        state = state,
+                        filter = filter,
+                        selectedJobId = selectedJobId.takeIf { isTablet },
+                        onJobClick = { job ->
+                            if (isTablet) selectedJobId = job.id else viewModel.handleIntent(LibraryIntent.RowTapped(job.id))
+                        }
+                    )
                 }
                 if (isTablet) {
-                    JobDetailPane(state.jobs.find { it.id == selectedJobId }, open, Modifier.weight(0.6f))
+                    JobDetailPane(state.jobs.find { it.id == selectedJobId }, viewModel.jobActions(), Modifier.weight(0.55f))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FilterRow(filters: List<JobFilter>, selected: JobFilter, onSelect: (JobFilter) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+    ) {
+        filters.forEach { option ->
+            FilterChip(selected = option == selected, onClick = { onSelect(option) }, label = { Text(option.label) })
+        }
+    }
+}
+
+@Composable
+private fun JobList(state: LibraryState, filter: JobFilter, selectedJobId: String?, onJobClick: (Job) -> Unit) {
+    val now = System.currentTimeMillis()
+    val jobs = state.jobs.filter(filter::matches)
+    // Without keys, or a long list holds on to the job that was on top, and a new one stays hidden above it
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
+    ) {
+        if (state.isInitialLoad) {
+            items(3) { ShimmerJobRow() }
+        } else if (jobs.isEmpty()) {
+            item {
+                Text(
+                    text = filter.emptyText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 24.dp)
+                )
+            }
+        } else {
+            jobs.groupBy { jobDay(it.createdAt, now) }.forEach { (day, ofDay) ->
+                item { SectionTitle(day) }
+                items(ofDay) { job ->
+                    if (job.isActive) {
+                        ActiveJobCard(job, isSelected = job.id == selectedJobId, now = now) { onJobClick(job) }
+                    } else {
+                        JobItemRow(job, isSelected = job.id == selectedJobId, now = now) { onJobClick(job) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClearFinishedMenu(finished: Int, onClear: () -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    var isAsking by remember { mutableStateOf(false) }
+    IconButton(onClick = { isOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+    DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        DropdownMenuItem(
+            text = { Text("Clear finished") },
+            enabled = finished > 0,
+            onClick = {
+                isOpen = false
+                isAsking = true
+            }
+        )
+    }
+    if (isAsking) {
+        AlertDialog(
+            onDismissRequest = { isAsking = false },
+            title = { Text(if (finished == 1) "Clear 1 finished job?" else "Clear $finished finished jobs?") },
+            text = { Text("They only leave this list. Your videos stay where they are. Failed and cancelled jobs stay in the list too, so that you can retry them.") },
+            confirmButton = {
+                MainButton("Clear", onClick = {
+                    isAsking = false
+                    onClear()
+                })
+            },
+            dismissButton = { QuietButton("Keep", onClick = { isAsking = false }) }
+        )
     }
 }

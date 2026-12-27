@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.Flow
 
 data class FinishedPartCount(val jobId: String, val parts: Int)
 
+/** How many files a job has, and their size where all of it is known. */
+data class JobFiles(val jobId: String, val files: Int, val bytes: Long?)
+
 @Dao
 interface JobDao {
     @Query("SELECT * FROM jobs ORDER BY createdAt DESC")
@@ -71,6 +74,14 @@ interface JobDao {
     @Query("SELECT jobId, COUNT(*) AS parts FROM parts WHERE status = 'DONE' GROUP BY jobId")
     fun observeFinishedParts(): Flow<List<FinishedPartCount>>
 
+    /** The files of each job: the parts of a split or merge, or the videos whose default tracks it changes. */
+    @Query(
+        "SELECT jobId, COUNT(*) AS files, CASE WHEN COUNT(sizeBytes) = COUNT(*) THEN SUM(sizeBytes) END AS bytes " +
+            "FROM parts GROUP BY jobId " +
+            "UNION ALL SELECT jobId, COUNT(*) AS files, NULL AS bytes FROM default_track_file_results GROUP BY jobId"
+    )
+    fun observeJobFiles(): Flow<List<JobFiles>>
+
     @Query("DELETE FROM parts WHERE jobId = :jobId")
     suspend fun deletePartsForJob(jobId: String)
 
@@ -115,6 +126,10 @@ interface JobDao {
 
     @Query("DELETE FROM jobs WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    /** Takes the jobs that ended well off the list. Failed and cancelled ones can still be retried, so they stay. */
+    @Query("DELETE FROM jobs WHERE status = 'DONE'")
+    suspend fun deleteFinished()
 
     /**
      * Startup recovery: any job still RUNNING after a process kill is marked FAILED.

@@ -1,17 +1,18 @@
 package com.splitandmerge.mkvslice.ui.library
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,19 +25,14 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +40,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
+import com.splitandmerge.mkvslice.ui.components.AppCard
+import com.splitandmerge.mkvslice.ui.components.EmptyState
+import com.splitandmerge.mkvslice.ui.components.QuietButton
+import com.splitandmerge.mkvslice.ui.components.SectionTitle
+import com.splitandmerge.mkvslice.ui.components.SidePane
+import com.splitandmerge.mkvslice.ui.components.Tone
+import com.splitandmerge.mkvslice.ui.components.mutedFor
 
 // The pieces of the Home and Jobs screens. They take every colour, type and shape from the theme, so that
 // another look only has to change the theme.
@@ -59,14 +62,13 @@ enum class MainTab(val label: String, val icon: ImageVector) {
 
 @Composable
 fun MainBottomBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
-    NavigationBar {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant, tonalElevation = 0.dp) {
         MainTab.entries.forEach { tab ->
             NavigationBarItem(
                 selected = tab == selected,
                 onClick = { onSelect(tab) },
                 icon = { Icon(tab.icon, contentDescription = tab.label) },
-                label = { Text(tab.label) },
-                colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
+                label = { Text(tab.label) }
             )
         }
     }
@@ -81,8 +83,7 @@ fun MainRail(selected: MainTab, onSelect: (MainTab) -> Unit) {
                 selected = tab == selected,
                 onClick = { onSelect(tab) },
                 icon = { Icon(tab.icon, contentDescription = tab.label) },
-                label = { Text(tab.label) },
-                colors = NavigationRailItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
+                label = { Text(tab.label) }
             )
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -106,10 +107,10 @@ internal fun homeTasks(
     onDefaultTracks: () -> Unit,
     onRename: () -> Unit
 ): List<Task> = listOf(
-    Task("Split", "Cut one or many videos", Icons.Default.CallSplit, "New Split", onSplit),
+    Task("Split", "Cut one or many", Icons.Default.CallSplit, "New Split", onSplit),
     Task("Merge", "Join parts back", Icons.Default.CallMerge, "New Merge", onMerge),
     Task("Smooth seeking", "Fix slow jumping", Icons.Default.FastForward, "Smooth Seeking", onSmooth),
-    Task("Default tracks", "Audio and subtitles", Icons.Default.Flag, "Set Default Tracks", onDefaultTracks),
+    Task("Default tracks", "Audio, subtitles", Icons.Default.Flag, "Set Default Tracks", onDefaultTracks),
     Task("Rename", "Clean up titles", Icons.Default.Edit, "Rename Videos", onRename)
 )
 
@@ -135,33 +136,23 @@ private fun TaskTiles(tasks: List<Task>) {
 @Composable
 private fun TaskTile(task: Task, modifier: Modifier) {
     // The first task is the one that most people come for
-    val isMain = task.title == "Split"
-    Card(
+    val tone = if (task.title == "Split") Tone.MAIN else Tone.PLAIN
+    AppCard(
+        tone = tone,
         onClick = task.start,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isMain) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (isMain) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        padding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        spacing = 2,
+        modifier = modifier.heightIn(min = 104.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Icon(task.icon, contentDescription = task.description)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(task.title, style = MaterialTheme.typography.titleSmall)
-            Text(task.hint, style = MaterialTheme.typography.bodySmall)
-        }
+        Icon(
+            task.icon,
+            contentDescription = task.description,
+            tint = if (tone == Tone.MAIN) LocalContentColor.current else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        Text(task.title, style = MaterialTheme.typography.labelLarge)
+        Text(task.hint, style = MaterialTheme.typography.labelSmall, color = mutedFor(tone))
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(vertical = 8.dp)
-    )
 }
 
 /** The tasks, the jobs at work and the last finished ones. */
@@ -175,21 +166,23 @@ internal fun HomeContent(
     modifier: Modifier = Modifier
 ) {
     // Jobs that wait or run come first, however old they are
-    val active = state.jobs.filter { it.status == JobStatus.RUNNING || it.status == JobStatus.QUEUED }
-        .sortedBy { it.status != JobStatus.RUNNING }
-    val recent = state.jobs.filter { it !in active }.take(RECENT_JOBS)
-    LazyColumn(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        item { SectionTitle("Start") }
+    val active = state.jobs.filter { it.isActive }.sortedBy { it.status != JobStatus.RUNNING }
+    val recent = state.jobs.filterNot { it.isActive }.take(RECENT_JOBS)
+    val now = System.currentTimeMillis()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
+    ) {
         item { TaskTiles(tasks) }
         if (active.isNotEmpty()) {
             item { SectionTitle("Now") }
-            items(active) { job -> JobItemRow(job, isSelected = job.id == selectedJobId) { onJobClick(job) } }
+            items(active) { job -> ActiveJobCard(job, isSelected = job.id == selectedJobId, now = now) { onJobClick(job) } }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Box(modifier = Modifier.weight(1f)) { SectionTitle("Recent Jobs") }
-                if (state.jobs.isNotEmpty()) TextButton(onClick = onSeeAll) { Text("See all") }
-            }
+            SectionTitle(
+                "Recent",
+                action = if (state.jobs.isEmpty()) null else ({ QuietButton("See all", onClick = onSeeAll) })
+            )
         }
         if (state.isInitialLoad) {
             items(3) { ShimmerJobRow() }
@@ -197,64 +190,28 @@ internal fun HomeContent(
             item {
                 Text(
                     text = "No recent jobs. Tap Split or Merge to start.",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp)
+                    modifier = Modifier.padding(vertical = 12.dp)
                 )
             }
         } else {
-            items(recent) { job -> JobItemRow(job, isSelected = job.id == selectedJobId) { onJobClick(job) } }
+            items(recent) { job -> JobItemRow(job, isSelected = job.id == selectedJobId, now = now) { onJobClick(job) } }
         }
     }
 }
 
 /** The selected job beside a list on a tablet. */
 @Composable
-internal fun JobDetailPane(job: Job?, onOpen: (Job) -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+internal fun JobDetailPane(job: Job?, actions: JobActions, modifier: Modifier = Modifier) {
+    SidePane(modifier) {
         if (job == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Select a job from the list to view details", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                EmptyState(Icons.AutoMirrored.Filled.List, "Job details", "Select a job from the list to view details")
             }
-            return@Column
-        }
-        Text(
-            text = "Job Details",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.align(Alignment.Start)
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                Text(job.outputBaseName, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Type: ${job.type.name}")
-                Text("Status: ${job.status.name}")
-                Text("Created At: ${formatDate(job.createdAt)}")
-                if (job.errorDetails != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Error: ${job.errorDetails}", color = MaterialTheme.colorScheme.error)
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-                Button(onClick = { onOpen(job) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        when (job.status) {
-                            JobStatus.CANCELLED, JobStatus.FAILED -> "Show details"
-                            JobStatus.QUEUED, JobStatus.RUNNING -> "Open progress"
-                            JobStatus.DONE -> "Open result"
-                        }
-                    )
-                }
-            }
+        } else {
+            SectionTitle("Job details")
+            JobDetails(job, actions)
         }
     }
 }

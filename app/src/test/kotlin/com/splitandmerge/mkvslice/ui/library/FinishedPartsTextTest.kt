@@ -1,4 +1,4 @@
-package com.splitandmerge.mkvslice.ui.components
+package com.splitandmerge.mkvslice.ui.library
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

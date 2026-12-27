@@ -3,6 +3,7 @@ package com.splitandmerge.mkvslice.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.BuildConfig
+import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.data.settings.ThemeMode
 import com.splitandmerge.mkvslice.data.update.UpdateRepository
@@ -25,6 +26,7 @@ import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 
 data class SettingsState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val look: AppLook = AppLook.TEAL,
     val defaultCapGb: Float = 9.0f,
     val defaultOutputFolder: String = "",
     val improveReliability: Boolean = true,
@@ -58,6 +60,7 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.settingsFlow.collectLatest { repoState ->
                 _state.value = _state.value.copy(
                     themeMode = repoState.themeMode,
+                    look = repoState.look,
                     defaultCapGb = repoState.defaultCapGb.toFloat(),
                     defaultOutputFolder = repoState.defaultOutputFolderUri,
                     improveReliability = repoState.improveReliability,
@@ -105,6 +108,12 @@ class SettingsViewModel @Inject constructor(
     fun updateTheme(mode: ThemeMode) {
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
+        }
+    }
+
+    fun updateLook(look: AppLook) {
+        viewModelScope.launch {
+            settingsRepository.setLook(look)
         }
     }
 
