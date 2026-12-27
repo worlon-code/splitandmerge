@@ -33,7 +33,7 @@ jobs:
   try:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/download-artifact@v4
         with: { name: speedtest }
@@ -53,8 +53,8 @@ jobs:
           script: |
             adb install -r speedtest-emulator.apk
             adb logcat -c
-            adb shell am start -n com.splitandmerge.speedtest/.MainActivity --ez go true --ei seconds 3 --es only 1080p
-            for i in $(seq 1 90); do sleep 10; adb shell cat /sdcard/Android/data/com.splitandmerge.speedtest/files/results.txt > results.txt 2>/dev/null; if grep -qE "ALL DONE|STOPPED" results.txt; then break; fi; done
+            adb shell am start -n com.splitandmerge.speedtest/.MainActivity --ez go true --ei seconds 3 --es only 1080p --ei long 12
+            for i in $(seq 1 150); do sleep 10; adb shell cat /sdcard/Android/data/com.splitandmerge.speedtest/files/results.txt > results.txt 2>/dev/null; if grep -qE "ALL DONE|STOPPED" results.txt; then break; fi; done
             cat results.txt
             adb logcat -d -s SPEEDTEST_FFMPEG AndroidRuntime MediaCodec CCodec > logcat.txt; tail -n 150 logcat.txt
             grep -q "ALL DONE" results.txt
@@ -72,7 +72,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir share && cd share && git init -q -b test/speed-test-app
+          git clone -q --depth 1 -b test/speed-test-app "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" share && cd share
           cp ../got/speedtest.apk . && sha256sum speedtest.apk | tee speedtest.apk.sha256
           printf '# Smooth speed test app\n\nA test build for measuring, not a release of Video Splitter. Its code is in tools/speedtest on the branch test/video-chip-speed, commit %s. This branch can be deleted after the test.\n' "$GITHUB_SHA" > README.md
           git add -A

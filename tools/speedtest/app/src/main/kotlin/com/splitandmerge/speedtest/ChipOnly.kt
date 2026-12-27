@@ -17,7 +17,8 @@ object ChipOnly {
     private const val STUCK_MS = 30_000L
 
     /** Returns the names of the decoder and the encoder that Android picked. */
-    fun run(source: File, output: File, mimeType: String, bitsPerSecond: Int, limitUs: Long, operatingRate: Int?): String {
+    fun run(source: File, output: File, mimeType: String, bitsPerSecond: Int, limitUs: Long, operatingRate: Int?,
+        isSameSizeAlways: Boolean = false): String {
         val extractor = MediaExtractor().apply { setDataSource(source.path) }
         val track = (0 until extractor.trackCount).first {
             extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)!!.startsWith("video/")
@@ -34,11 +35,12 @@ object ChipOnly {
             setInteger(MediaFormat.KEY_FRAME_RATE, rate)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
-            operatingRate?.let { setInteger(MediaFormat.KEY_OPERATING_RATE, it) }
+            operatingRate?.let { setInteger(MediaFormat.KEY_OPERATING_RATE, it); setInteger(MediaFormat.KEY_PRIORITY, 1) }
+            if (isSameSizeAlways) setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
         }
         // Without this, Android may leave out pictures that come faster than they can be shown
         if (Build.VERSION.SDK_INT >= 31) format.setInteger(MediaFormat.KEY_ALLOW_FRAME_DROP, 0)
-        operatingRate?.let { format.setInteger(MediaFormat.KEY_OPERATING_RATE, it) }
+        operatingRate?.let { format.setInteger(MediaFormat.KEY_OPERATING_RATE, it); format.setInteger(MediaFormat.KEY_PRIORITY, 1) }
 
         var encoder: MediaCodec? = null
         var decoder: MediaCodec? = null
@@ -106,7 +108,10 @@ object ChipOnly {
                 }
                 lastMove = SystemClock.elapsedRealtime()
                 val isSettings = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                if (info.size > 0 && !isSettings) mux.writeSampleData(trackOut, enc.getOutputBuffer(index)!!, info)
+                if (info.size > 0 && !isSettings) {
+                    mux.writeSampleData(trackOut, enc.getOutputBuffer(index)!!, info)
+                    Progress.seconds = info.presentationTimeUs / 1e6
+                }
                 enc.releaseOutputBuffer(index, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }

@@ -26,14 +26,15 @@ class TestService : Service() {
 
         val seconds = intent?.getIntExtra("seconds", 0) ?: 0
         val only = intent?.getStringExtra("only")
+        val longSeconds = intent?.getIntExtra("long", 0) ?: 0
         thread(name = "speed-test") {
             val power = getSystemService(PowerManager::class.java)
-            val awake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speedtest:cpu").apply { acquire(3_600_000L) }
+            val awake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speedtest:cpu").apply { acquire(3 * 3_600_000L) }
             // Keeps the screen on behind another app too, where Android still allows that
             @Suppress("DEPRECATION")
-            val screen = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "speedtest:screen").apply { acquire(3_600_000L) }
+            val screen = power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "speedtest:screen").apply { acquire(3 * 3_600_000L) }
             try {
-                SpeedTest(this, seconds, only).run()
+                SpeedTest(this, seconds, only).run { if (longSeconds > 0) longRun(longSeconds) else shortRuns() }
                 Report.line("ALL DONE")
             } catch (e: Throwable) {
                 Report.line("STOPPED: $e")
