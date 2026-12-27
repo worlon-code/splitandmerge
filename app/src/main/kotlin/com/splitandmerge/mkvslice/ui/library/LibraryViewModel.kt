@@ -193,7 +193,8 @@ class LibraryViewModel @Inject constructor(
                         JobStatus.QUEUED, JobStatus.RUNNING -> NavCommand.ToProgress(job.id)
                         JobStatus.DONE -> when (job.type) {
                             JobType.SPLIT -> NavCommand.ToSplitResult(job.id)
-                            JobType.MERGE -> NavCommand.ToMergeResult(job.id)
+                            // Both make one new video, so they share the page
+                            JobType.MERGE, JobType.SMOOTH -> NavCommand.ToMergeResult(job.id)
                             // It changes files in place, so it has no result page
                             JobType.SET_DEFAULT_TRACKS -> NavCommand.ToDetailSheet(job.id, job.status)
                         }

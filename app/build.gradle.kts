@@ -9,20 +9,21 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// The signing details are not in the repo. AGENTS.md, section 3E, lists what the file holds.
+// The key and its password are not in the repo. They are in secrets/, which git ignores. AGENTS.md, section 3E,
+// lists what the file holds.
 val signingDetails = Properties().apply {
-    val file = rootProject.file("keystore.properties")
+    val file = rootProject.file("secrets/keystore.properties").takeIf { it.isFile } ?: rootProject.file("keystore.properties")
     // Files saved on Windows can start with an invisible mark that would become part of the first name
     if (file.isFile) load(file.readText().removePrefix("\uFEFF").reader())
 }
 val releaseKey: File? = listOfNotNull(
-    signingDetails.getProperty("storeFile"), "keystore.jks", "app/keystore.jks"
+    signingDetails.getProperty("storeFile"), "secrets/keystore.jks", "keystore.jks", "app/keystore.jks"
 ).map { rootProject.file(it) }.firstOrNull { it.length() > 0 }
 val releaseKeyPassword: String? = signingDetails.getProperty("storePassword")
 
 val missingForRelease = listOfNotNull(
-    "the key file keystore.jks".takeIf { releaseKey == null },
-    "storePassword in keystore.properties".takeIf { releaseKeyPassword.isNullOrBlank() }
+    "the key file secrets/keystore.jks".takeIf { releaseKey == null },
+    "storePassword in secrets/keystore.properties".takeIf { releaseKeyPassword.isNullOrBlank() }
 )
 val canSignRelease = missingForRelease.isEmpty()
 if (!canSignRelease && project.hasProperty("requireReleaseKey")) {
@@ -38,8 +39,8 @@ android {
         applicationId = "com.splitandmerge.mkvslice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.0.16"
+        versionCode = 18
+        versionName = "0.0.17"
 
         testInstrumentationRunner = "com.splitandmerge.mkvslice.HiltTestRunner"
         vectorDrawables {
@@ -167,7 +168,7 @@ dependencies {
     // Logging
     implementation(libs.timber)
 
-    // FFmpeg Engine — com.antonkarpenko:ffmpeg-kit-min:2.1.0 (LGPL 3.0 only)
+    // FFmpeg Engine — com.antonkarpenko:ffmpeg-kit-video:2.3.0 (LGPL 3.0 only, with dav1d for AV1)
     implementation(libs.ffmpeg.kit)
 
     // Testing

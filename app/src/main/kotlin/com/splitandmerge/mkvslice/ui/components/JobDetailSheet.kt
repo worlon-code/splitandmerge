@@ -118,6 +118,7 @@ fun JobDetailSheet(
                                 JobType.SPLIT -> "Split Job"
                                 JobType.MERGE -> "Merge Job"
                                 JobType.SET_DEFAULT_TRACKS -> "Set Default Tracks Job"
+                                JobType.SMOOTH -> "Smooth Seeking Job"
                             },
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

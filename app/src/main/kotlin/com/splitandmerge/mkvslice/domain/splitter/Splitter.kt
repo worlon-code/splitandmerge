@@ -139,6 +139,9 @@ class Splitter @Inject constructor(
 
             // Ensure part entities exist
             var lastCut = 0.0
+            // The places to cut are those of the first video track. A second one can be stored differently.
+            val hasOneVideo = probeResult.streams.count { it.codecType == "video" && !it.isCover } == 1
+            val keyframeAt = keyframes.associateBy { it.time }
             for ((i, cut) in plan.cuts.withIndex()) {
                 val index = i + 1
                 val partStart = lastCut
@@ -159,7 +162,8 @@ class Splitter @Inject constructor(
                     totalParts = actualTotalParts,
                     streams = probeResult.streams,
                     covers = covers,
-                    leftOut = leftOut
+                    leftOut = leftOut,
+                    keepsNextKeyframe = !hasOneVideo || keyframeAt[cut]?.isNeededBefore != false
                 )
                 lastCut = cut
             }
@@ -254,7 +258,8 @@ class Splitter @Inject constructor(
         totalParts: Int,
         streams: List<StreamInfo>,
         covers: List<AttachedFile>,
-        leftOut: Set<Int>
+        leftOut: Set<Int>,
+        keepsNextKeyframe: Boolean = false
     ) {
         if (finished != null) {
             manifestParts.add(ManifestPart(index, finished.name, startSec, endSec, finished.sizeBytes ?: 0L))
@@ -291,7 +296,8 @@ class Splitter @Inject constructor(
                 isLastPart = index == totalParts,
                 streams = streams,
                 covers = covers,
-                leftOut = leftOut
+                leftOut = leftOut,
+                keepsNextKeyframe = keepsNextKeyframe
             )
 
             ffmpegEngine.execute(cmd).collect { event ->

@@ -36,8 +36,8 @@ Set-Content -Path $releaseNotesFile -Value $releaseNotes -Encoding UTF8
 $changelogArray = $releaseNotes -split "`r?`n" | Where-Object { $_.Trim() -ne "" } | ForEach-Object { $_.Trim() }
 
 # 3. Check APK and compute SHA-256
-if (-not (Test-Path "keystore.properties")) {
-    Write-Error "keystore.properties not found, so the APK is signed with the debug key and must not be released. See AGENTS.md, section 3E."
+if (-not (Test-Path "secrets\keystore.properties")) {
+    Write-Error "secrets\keystore.properties not found, so the APK is signed with the debug key and must not be released. See AGENTS.md, section 3E."
     exit 1
 }
 $apkPath = "app\build\outputs\apk\release\app-release.apk"

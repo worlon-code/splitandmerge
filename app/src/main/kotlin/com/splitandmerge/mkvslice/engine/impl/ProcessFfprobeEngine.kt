@@ -22,10 +22,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
 
+import java.util.Locale
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 
 import android.content.Context
 
@@ -84,7 +86,21 @@ class ProcessFfprobeEngine @Inject constructor(
         }
     }
 
-    override suspend fun keyframes(uri: String): List<Keyframe> =
+    override suspend fun probeForEncoding(uri: String): ProbeResult {
+        val probe = probe(uri)
+        // FFmpegKit's ffprobe leaves these out of its JSON, and only names them when it describes the file
+        val description = run("-v", "info", "-hide_banner", FfmpegInput.pathOf(context, uri)).allLogsAsString.orEmpty()
+        return withPictureNotes(probe, description)
+    }
+
+    override suspend fun keyframes(uri: String): List<Keyframe> = readKeyframes(uri, emptyList())
+
+    override suspend fun keyframesWithin(uri: String, spans: List<ClosedFloatingPointRange<Double>>): List<Keyframe> {
+        val intervals = spans.joinToString(",") { "%.3f%%%.3f".format(Locale.ROOT, it.start, it.endInclusive) }
+        return readKeyframes(uri, listOf("-read_intervals", intervals))
+    }
+
+    private suspend fun readKeyframes(uri: String, which: List<String>): List<Keyframe> =
             withContext(Dispatchers.IO) {
         val resolvedUri = FfmpegInput.pathOf(context, uri)
         // Use -show_packets instead of -show_frames -skip_frame nokey.
@@ -97,7 +113,8 @@ class ProcessFfprobeEngine @Inject constructor(
         val session = FfprobePipe.read(context, reader::accept) { pipe ->
             run(
                 "-v", "error", "-hide_banner",
-                "-select_streams", "v:0",
+                "-select_streams", "V:0", // capital: a cover is a video track too, and it can come first
+                *which.toTypedArray(),
                 "-show_packets", "-show_entries", "packet=pts_time,pos,flags",
                 "-of", "csv=p=0",
                 "-o", pipe,
@@ -191,6 +208,18 @@ private fun parseClock(value: String): Double? {
     return h * 3600 + m * 60 + sec
 }
 
+/** "30000/1001", the way FFmpeg writes a frame rate. "0/0" means that it isn't known. */
+private fun parseRate(value: String?): Double? {
+    val (top, bottom) = value?.split("/")?.map { it.toDoubleOrNull() }?.takeIf { it.size == 2 } ?: return null
+    return if (top == null || bottom == null || top <= 0.0 || bottom <= 0.0) null else top / bottom
+}
+
+/** "16:11", the way FFmpeg writes the shape of a picture. "0:1" means that it isn't known. */
+private fun parseRatio(value: String?): Double? {
+    val (across, down) = value?.split(":")?.map { it.toDoubleOrNull() }?.takeIf { it.size == 2 } ?: return null
+    return if (across == null || down == null || across <= 0.0 || down <= 0.0) null else across / down
+}
+
 private fun parseStream(s: JsonObject): StreamInfo {
     val disposition = s["disposition"]?.jsonObject
             ?.entries
@@ -220,6 +249,53 @@ private fun parseStream(s: JsonObject): StreamInfo {
         startTime  = startTime,
         endTime    = endTime,
         attachmentName     = tag("filename"),
-        attachmentMimeType = tag("mimetype")
+        attachmentMimeType = tag("mimetype"),
+        frameRate  = parseRate(s["avg_frame_rate"]?.jsonPrimitive?.content)
+                ?: parseRate(s["r_frame_rate"]?.jsonPrimitive?.content),
+        measuredFrameRate = parseRate(s["r_frame_rate"]?.jsonPrimitive?.content),
+        pixelFormat = s["pix_fmt"]?.jsonPrimitive?.content,
+        // Matroska has no rate per track, only a tag that some programs write
+        bitRate = (s["bit_rate"]?.jsonPrimitive?.content ?: tag("BPS") ?: tag("BPS-eng"))?.toLongOrNull()?.takeIf { it > 0 },
+        colorTransfer = s["color_transfer"]?.jsonPrimitive?.content,
+        fieldOrder = s["field_order"]?.jsonPrimitive?.content,
+        displayAspect = s["display_aspect_ratio"]?.jsonPrimitive?.content
+                ?.takeIf { s["sample_aspect_ratio"]?.jsonPrimitive?.content.let { ratio -> parseRatio(ratio) != null && ratio != "1:1" } }
+                ?.takeIf { parseRatio(it) != null },
+        isStereo3d = tag("stereo_mode").let { it != null && it != "mono" }
     )
 }
+
+/**
+ * Adds what FFmpeg's description of the file says below each track, for example:
+ * ```
+ *   Stream #0:0[0x1](und): Video: h264 ...
+ *     Side data:
+ *       Display Matrix: rotation of -90.00 degrees
+ * ```
+ */
+internal fun withPictureNotes(probe: ProbeResult, description: String): ProbeResult {
+    val notes = mutableMapOf<Int, MutableList<String>>()
+    var track: Int? = null
+    var isInNotes = false
+    description.lines().map { it.trim() }.forEach { line ->
+        val start = TRACK_LINE.find(line)
+        when {
+            start != null -> { track = start.groupValues[1].toInt(); isInNotes = false }
+            line.startsWith("Side data:") -> isInNotes = true
+            isInNotes -> track?.let { notes.getOrPut(it) { mutableListOf() }.add(line) }
+        }
+    }
+    return probe.copy(streams = probe.streams.map { stream ->
+        val own = notes[stream.index] ?: return@map stream
+        stream.copy(
+            rotation = own.firstNotNullOfOrNull { TURNED.find(it) }?.groupValues?.get(1)?.toDoubleOrNull()?.roundToInt() ?: 0,
+            isDolbyVision = own.any { it.startsWith("DOVI configuration record") },
+            isStereo3d = stream.isStereo3d || own.any { THREE_D.containsMatchIn(it) }
+        )
+    })
+}
+
+private val TRACK_LINE = Regex("""^Stream #\d+:(\d+)""")
+// FFmpeg 8.1 writes "Display Matrix" and "Stereo 3D", where 8.0 wrote "displaymatrix" and "stereo3d"
+private val TURNED = Regex("""^display ?matrix: rotation of (-?[\d.]+) degrees""", RegexOption.IGNORE_CASE)
+private val THREE_D = Regex("""^stereo ?3d: (?!2D)""", RegexOption.IGNORE_CASE)

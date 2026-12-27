@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.Card
@@ -59,7 +61,8 @@ fun LibraryScreen(
     onNavigateToJobDetail: (String) -> Unit,
     onNavigateToSplitResult: (String) -> Unit,
     onNavigateToMergeResult: (String) -> Unit,
-    onStartSplitManyFlow: (uris: List<String>) -> Unit = {}
+    onStartSplitManyFlow: (uris: List<String>) -> Unit = {},
+    onStartSmoothFlow: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
     val jobs = state.jobs
@@ -89,6 +92,17 @@ fun LibraryScreen(
         },
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End) {
+                FloatingActionButton(
+                    onClick = onStartSmoothFlow,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                ) {
+                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.FastForward, contentDescription = "Smooth Seeking")
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Smooth seeking")
+                    }
+                }
                 FloatingActionButton(
                     onClick = onStartDefaultTracksFlow,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -161,6 +175,8 @@ fun LibraryScreen(
                 }
             } else {
                 LazyColumn(
+                    // The last job can be scrolled up from under the buttons
+                    contentPadding = PaddingValues(bottom = 280.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(16.dp)
@@ -207,6 +223,7 @@ fun JobItemRow(job: Job, isSelected: Boolean = false, onClick: () -> Unit) {
                         JobType.SPLIT -> Icons.Default.CallSplit
                         JobType.MERGE -> Icons.Default.CallMerge
                         JobType.SET_DEFAULT_TRACKS -> Icons.Default.Flag
+                        JobType.SMOOTH -> Icons.Default.FastForward
                     },
                     contentDescription = job.type.name,
                     tint = MaterialTheme.colorScheme.primary

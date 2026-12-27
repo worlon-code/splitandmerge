@@ -36,20 +36,26 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
         Timber.tag("ENGINE").d("start token=%s args=%s", token, args)
 
         val isOver = AtomicBoolean(false)
+        val couldNotDecode = AtomicBoolean(false)
+        val lines = RepeatedLines()
         val session = FFmpegKit.executeWithArgumentsAsync(
-            args.toTypedArray(),
+            withoutLeftOvers(args).toTypedArray(),
             /* completeCallback */ { session ->
                 val exit = session.returnCode?.value ?: -1
+                lines.leftOut().forEach { Timber.tag("ENGINE").v("stderr %s", it) }
                 Timber.tag("ENGINE").d("done token=%s exit=%d", token, exit)
                 isOver.set(true)
                 activeSessions.remove(token)
                 // Waits for a place in the queue. If this one got lost, a failed run would pass for a good one
-                trySendBlocking(EngineEvent.Completed(exit))
+                trySendBlocking(EngineEvent.Completed(exit, couldNotDecode.get()))
                 close()
             },
             /* logCallback */ { log ->
                 val line = log.message?.trimEnd() ?: return@executeWithArgumentsAsync
-                Timber.tag("ENGINE").v("stderr %s", line)
+                if (lines.isWorthNoting(line)) Timber.tag("ENGINE").v("stderr %s", line)
+                if (line.startsWith("Error while decoding stream") || line.startsWith("Error while opening decoder")) {
+                    couldNotDecode.set(true)
+                }
                 ProgressParser.parseLine(line)?.let { progress ->
                     trySend(progress)
                 }
@@ -84,5 +90,14 @@ class ProcessFfmpegEngine @Inject constructor() : FfmpegEngine {
                 FFmpegKit.cancel(sessionId)
             }
         }
+    }
+
+    companion object {
+        /**
+         * FFmpegKit runs FFmpeg inside the app and never sets `-copyts` back, so it stays on for
+         * whatever runs next on the same thread. A split then gets parts with nothing in them.
+         * Every command therefore starts by switching it off; a later `-copyts` still counts.
+         */
+        internal fun withoutLeftOvers(args: List<String>): List<String> = listOf("-nocopyts") + args
     }
 }

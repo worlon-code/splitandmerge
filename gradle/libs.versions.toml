@@ -14,7 +14,7 @@ timber = "5.0.1"
 datastore = "1.1.1"
 retrofit = "2.11.0"
 okhttp = "4.12.0"
-ffmpegKit = "2.1.0"
+ffmpegKit = "2.3.0"
 junit = "4.13.2"
 mockk = "1.13.11"
 turbine = "1.1.0"
@@ -48,7 +48,7 @@ room-testing = { group = "androidx.room", name = "room-testing", version.ref = "
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 androidx-documentfile = { group = "androidx.documentfile", name = "documentfile", version.ref = "documentfile" }
 timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
-ffmpeg-kit = { group = "com.antonkarpenko", name = "ffmpeg-kit-min", version.ref = "ffmpegKit" }
+ffmpeg-kit = { group = "com.antonkarpenko", name = "ffmpeg-kit-video", version.ref = "ffmpegKit" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-converter-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }

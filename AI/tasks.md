@@ -152,9 +152,10 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | T-135 | DONE, not released | Full check of the app and its report | agent |
 | T-136 | DONE, not released | One-file fixes F1 to F18 | agent |
 | T-137 | DONE, not released | Larger fixes, groups A to D, and O9 | agent |
-| T-141 | DONE, not released | Problems found on a Galaxy S25+ (K-026, K-074 to K-077). A second session on a phone has to confirm them ([#48](https://github.com/worlon-code/splitandmerge/issues/48)). | agent |
+| T-141 | DONE, not released | Problems found on a Galaxy S25+ (K-026, K-074 to K-077). A Galaxy S21 FE confirmed them, except a 4K video with a wrong frame rate in its header ([#107](https://github.com/worlon-code/splitandmerge/issues/107)). | agent |
 | T-134 | DONE, not released | Split and merge round trip on the emulator (`SplitMergeRoundTripTest`) | agent |
-| T-138 | PLAN | A separate section that re-encodes one video or a batch for smooth seeking ([#43](https://github.com/worlon-code/splitandmerge/issues/43)). Waits for the owner's OK on [the plan](plans/2026-12-26-smooth-seeking.md). | agent |
+| T-138 | IN REVIEW | A separate section that re-encodes one video or a batch for smooth seeking ([#43](https://github.com/worlon-code/splitandmerge/issues/43)). [The plan](plans/2026-12-26-smooth-seeking.md): the trial worked on two phones, and the section is built on `feature/smooth-seeking`. Next: a try on the owner's phone and tablet. | agent |
+| T-142 | IN PROGRESS | AV1 videos in Smooth seeking (K-083), with dav1d. Tested on emulators and the tablet. Still to do: a real film in AV1, and a phone whose chip decodes AV1 | |
 | T-139 | LATER | Support more formats than MKV across the app ([#44](https://github.com/worlon-code/splitandmerge/issues/44)) | |
 | T-140 | DONE, not released | Split several videos with the same settings ([#47](https://github.com/worlon-code/splitandmerge/issues/47), [plan](plans/2026-12-26-split-several.md)) | agent |
 

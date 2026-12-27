@@ -46,3 +46,6 @@ scripts/release-*.ps1
 .kotlin/
 
 __pycache__/
+
+# Signing key and passwords. Never commit them
+/secrets/

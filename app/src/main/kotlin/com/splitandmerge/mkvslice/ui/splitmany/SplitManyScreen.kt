@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -47,9 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
+import com.splitandmerge.mkvslice.ui.components.OutputFolderCard
 import com.splitandmerge.mkvslice.ui.components.PartsSlider
 import com.splitandmerge.mkvslice.ui.components.SizeField
-import com.splitandmerge.mkvslice.ui.components.rememberFolderName
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 /** Split several videos with the same settings. */
@@ -98,7 +97,7 @@ fun SplitManyScreen(
                     )
                 }
                 item { SplitSettings(state, viewModel) }
-                item { OutputFolder(state.outputFolder) { folderPicker.launch(null) } }
+                item { OutputFolderCard(state.outputFolder) { folderPicker.launch(null) } }
                 item { Text("Videos", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                 items(state.videos, key = { it.uri }) { video ->
                     VideoCard(
@@ -169,27 +168,6 @@ private fun SplitSettings(state: SplitManyState, viewModel: SplitManyViewModel) 
                 label = "Size Cap per Part (GB)",
                 modifier = Modifier.fillMaxWidth()
             )
-        }
-    }
-}
-
-@Composable
-private fun OutputFolder(folder: String, onChange: () -> Unit) {
-    Card(
-        onClick = onChange,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Icon(Icons.Default.Folder, contentDescription = "Change folder")
-            Column {
-                Text("Output Folder", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text(rememberFolderName(folder).ifEmpty { "Select Output Folder" }, fontSize = 14.sp)
-            }
         }
     }
 }

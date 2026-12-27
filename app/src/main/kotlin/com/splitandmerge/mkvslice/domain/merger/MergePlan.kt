@@ -115,6 +115,7 @@ class MergePlan(private val parts: List<ProbeResult>, namedLikeOurs: Boolean = f
         add("-map_metadata"); add("1")
         add("-map_chapters"); add("1")
         add("-c"); add("copy")
+        if (splitByThisApp && parts.size > 1) { add("-bsf:v"); add("noise=drop=$SECOND_COPY") }
         addAll(SubtitleTracks.conversionArguments(tracks))
         // Without these, FFmpeg picks the default tracks itself and drops "forced"
         tracks.forEachIndexed { i, track ->
@@ -147,6 +148,16 @@ class MergePlan(private val parts: List<ProbeResult>, namedLikeOurs: Boolean = f
     companion object {
         /** Written into every part but the last: the exact time from its start to the next part's. */
         const val PART_SECONDS_TAG = "MKVSLICE_PART_SECONDS"
+
+        /**
+         * True for a keyframe at the same time as the keyframe before it, with nothing later in between.
+         * That is the picture at a cut that the parts on both sides have. Variable 0 is the time of the
+         * last keyframe, in thousandths of a second and moved so that it is never 0, and -1 once a later
+         * picture has come. FFmpeg keeps the variable from one picture to the next.
+         */
+        private const val SECOND_COPY =
+            "if(key\\,lt(abs(ld(0)-pts-1000000)\\,3.5)+0*st(0\\,pts+1000000)\\," +
+                "0*if(gt(pts+1000000\\,ld(0))\\,st(0\\,-1)\\,0))"
 
         private const val CUT_TOLERANCE_SEC = 0.5
         private const val EXTRA_PICTURES_SEC = 0.25

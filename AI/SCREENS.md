@@ -20,6 +20,7 @@ The app uses 17 screens + 3 modal dialogs. Most reuse the same Stitch
 | S5 | Split Configuration (phone) | `SplitConfigScreen` | `SplitConfigViewModel` | `split_configuration_light`, `split_configuration_dark` |
 | S5 | Split Configuration tablet | `SplitConfigScreenTablet` | same | `split_configuration_tablet_light`, `split_configuration_tablet_dark` |
 | S5m | Split Several Videos | `SplitManyScreen` | `SplitManyViewModel` | none (same parts as S5) |
+| S17 | Smooth Seeking | `SmoothScreen` | `SmoothViewModel` | none (same parts as S5m) |
 | S6 | Split Confirmation | `SplitConfirmScreen` | (derived state) | `split_confirmation_light`, `split_confirmation_dark` |
 | S7 | Split Progress | `JobProgressScreen` | `JobProgressViewModel` | `split_progress_light`, `split_progress_dark` |
 | S8 | Split Complete | `SplitResultScreen` | `SplitResultViewModel` | `split_complete_light`, `split_complete_dark` |
@@ -121,6 +122,19 @@ Notes / edge cases
 - **Notes:** Each video has its own name and can be taken off the list. A file that can't be read is marked
   and skipped. Every track is kept. When the folder is too small for all of them, the app asks first.
   Used on phones and tablets.
+
+### S17 — Smooth Seeking
+
+- **Purpose:** Make a new copy of one or more videos in which a player can jump anywhere at once. The only
+  section that re-encodes, and only the picture.
+- **Inputs:** Opened from S2 ("Smooth seeking"). Videos of any format from the picker, or a folder with the
+  folders in it.
+- **Outputs:** One `SMOOTH` job per chosen video. Returns to S2, where the queue is. S7 shows the step it is
+  at, and S13 the finished video with its longest jump.
+- **Notes:** Each video is looked at first and marked *Needs it* (ticked), *Already smooth* (can be ticked) or
+  *Left out*, with the reason (`SmoothCheck`). One choice of size for all: Smaller, Same size, Better. The time
+  is a guess from the number of pixels, and from the speed of this phone once it has done one. The app asks
+  first when space is short or the battery is low and not charging. Used on phones and tablets.
 
 ### S6 — Split Confirmation
 

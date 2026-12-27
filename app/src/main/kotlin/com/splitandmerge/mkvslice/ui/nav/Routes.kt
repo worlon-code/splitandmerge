@@ -7,6 +7,7 @@ object Routes {
     const val FILE_DETAILS = "file_details?uri={uri}&filename={filename}"
     const val SPLIT_CONFIG = "split_config?uri={uri}&filename={filename}&sizeBytes={sizeBytes}&durationSec={durationSec}"
     const val SPLIT_MANY = "split_many?uris={uris}"
+    const val SMOOTH = "smooth_seeking"
     const val SPLIT_CONFIRM = "split_confirm"
     const val JOB_PROGRESS = "job_progress/{jobId}"
     const val SPLIT_RESULT = "split_result/{jobId}"

@@ -12,6 +12,8 @@ import java.util.Locale
 
 class FileLoggingTree(
     private val logsDir: File,
+    /** The app and the phone, in one line. A shared log is only of use with them. */
+    private val about: String? = null,
     private val timeProvider: () -> ZonedDateTime = { ZonedDateTime.now() }
 ) : Timber.Tree() {
 
@@ -22,6 +24,7 @@ class FileLoggingTree(
     private var currentFile: File? = null
     private var currentDateStr: String = ""
     private var currentSize: Long = 0L
+    private var hasIntroducedItself = false
 
     init {
         try {
@@ -101,6 +104,16 @@ class FileLoggingTree(
             android.util.Log.e("FileLoggingTree", "FileLoggingTree failed to open file writer", e)
             throw e
         }
+        introduce()
+    }
+
+    /** Every file starts with it, and it comes again when the app was started anew: it can be a newer version. */
+    private fun introduce() {
+        if (about == null || (hasIntroducedItself && currentSize > 0)) return
+        val line = "${timeProvider().format(timeFormatter)}  I  ABOUT  $about\n"
+        currentWriter?.write(line)
+        currentSize += line.toByteArray(Charsets.UTF_8).size
+        hasIntroducedItself = true
     }
 
     private fun resolveNextFile(dateStr: String, nextWriteSize: Long): File {

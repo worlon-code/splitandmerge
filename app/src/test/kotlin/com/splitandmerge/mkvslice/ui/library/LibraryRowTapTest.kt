@@ -67,6 +67,7 @@ class LibraryRowTapTest {
     fun finishedJobsOpenWhatBelongsToTheirType() = runTest {
         assertEquals(LibraryViewModel.NavCommand.ToSplitResult("j"), commandFor(JobStatus.DONE, JobType.SPLIT))
         assertEquals(LibraryViewModel.NavCommand.ToMergeResult("j"), commandFor(JobStatus.DONE, JobType.MERGE))
+        assertEquals(LibraryViewModel.NavCommand.ToMergeResult("j"), commandFor(JobStatus.DONE, JobType.SMOOTH))
         // This one writes no parts, so it must not open the page of a split
         assertEquals(
             LibraryViewModel.NavCommand.ToDetailSheet("j", JobStatus.DONE),

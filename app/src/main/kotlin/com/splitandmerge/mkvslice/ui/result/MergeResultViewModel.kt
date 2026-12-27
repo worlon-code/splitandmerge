@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
+import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.domain.smooth.longestGapOf
 import com.splitandmerge.mkvslice.domain.storage.savedFile
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.util.log.jobErrorMessage
@@ -16,6 +18,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -23,6 +26,10 @@ import javax.inject.Inject
 data class MergeResultUiState(
     val isLoading: Boolean = true,
     val error: String? = null,
+    /** The video was re-encoded for smooth seeking, not merged. */
+    val isSmooth: Boolean = false,
+    /** The longest time between two places that a player can jump to. Only for smooth seeking. */
+    val longestJumpSeconds: Double? = null,
     val cleanedTitle: String = "",          // job.outputBaseName
     val outputFilename: String = "",        // outputBaseName + outputContainer
     val outputUri: String = "",             // for Play and Share
@@ -61,9 +68,12 @@ class MergeResultViewModel @Inject constructor(
                     return@launch
                 }
 
+                val isSmooth = job.type == JobType.SMOOTH
+                _uiState.update { it.copy(isSmooth = isSmooth) }
+
                 val outputFile = if (job.outputUri != null) {
                     savedFile(context, job.outputUri)
-                        ?: throw IllegalStateException("The merged file isn't there any more. It may have been moved, renamed or deleted.")
+                        ?: throw IllegalStateException("The new video isn't there any more. It may have been moved, renamed or deleted.")
                 } else {
                     searchOutputFile(job)
                 }
@@ -78,6 +88,7 @@ class MergeResultViewModel @Inject constructor(
                 _uiState.value = MergeResultUiState(
                     isLoading = false,
                     error = null,
+                    isSmooth = isSmooth,
                     cleanedTitle = job.outputBaseName,
                     outputFilename = outputFileName,
                     outputUri = outputFile.uri.toString(),
@@ -89,9 +100,17 @@ class MergeResultViewModel @Inject constructor(
                     attachmentCount = attachmentCount,
                     timeTakenMs = job.updatedAt - job.createdAt
                 )
+                if (isSmooth) {
+                    // Reading a large file for this takes a while, and the page is complete without it
+                    val gap = longestGapOf(ffprobeEngine, outputFile.uri.toString(), probeResult)
+                    _uiState.update { it.copy(longestJumpSeconds = gap) }
+                }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to load merge result for job $jobId")
-                _uiState.value = MergeResultUiState(isLoading = false, error = jobErrorMessage(e, "Unknown error occurred"))
+                _uiState.update {
+                    // What is on the page already is right
+                    if (it.isLoading) it.copy(isLoading = false, error = jobErrorMessage(e, "Unknown error occurred")) else it
+                }
             }
         }
     }

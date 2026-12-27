@@ -132,6 +132,14 @@ class MergePlanTest {
     }
 
     @Test
+    fun `a picture that two parts of one video both have goes in once`() {
+        fun filter(vararg parts: ProbeResult) =
+            MergePlan(parts.toList()).command("list.txt", "meta.txt", "out.mkv").let { if ("-bsf:v" in it) it.after("-bsf:v") else null }
+        assertTrue(filter(part(10.0, "9.9"), part(10.0))!!.startsWith("noise=drop=if(key\\,"))
+        assertNull("separate videos are joined as they are", filter(part(10.0), part(10.0)))
+    }
+
+    @Test
     fun `parts that could not be examined are joined the plain way`() {
         val cmd = MergePlan(listOf(part(10.0, streams = emptyList()))).command("list.txt", "meta.txt", "out.mkv")
         assertEquals(

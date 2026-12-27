@@ -15,7 +15,7 @@ import com.splitandmerge.mkvslice.data.db.entity.DefaultTrackFileResultEntity
         CleanupPatternEntity::class,
         DefaultTrackFileResultEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

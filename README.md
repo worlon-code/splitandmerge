@@ -6,6 +6,7 @@ An Android application (applicationId `com.splitandmerge.mkvslice`) for lossless
 - **Lossless Cut / Merge**: Links to LGPL FFmpeg, using stream-copy without re-encoding to preserve 4K/HDR quality.
 - **Choose Tracks**: Leave out the audio and subtitle tracks you don't need when you split.
 - **Split Several Videos**: Pick many videos at once. They are split one after the other with the same settings.
+- **Smooth Seeking**: A section of its own that makes a copy with a jump point every second, for videos of any format that are slow to jump in. One video, several or a whole folder. Only the picture is encoded again, with the phone's own encoder.
 - **Resume**: A split that was interrupted carries on from the last finished part.
 - **Set Default Tracks**: Reconfigure default/forced stream flags inside Matroska headers in batch.
 - **Batch Rename Videos (Title-Clean)**: Batch clean media filenames matching custom cleanup patterns.

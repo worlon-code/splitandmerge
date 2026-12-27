@@ -410,6 +410,8 @@ Process:
 | `SizeField.kt` | Number box for a size. Keeps what is typed, so `1.` and an empty box work |
 | `FolderNameState.kt` | The readable name of a picked folder |
 | `VideoIntents.kt` | Play and Share for a finished file |
+| `PartsSlider.kt` | Slider for the number of parts, with every number from 2 to 50 |
+| `ShortScreen.kt` | Layout help for screens with little height, such as a phone held sideways |
 
 ## 7. Anti-patterns
 

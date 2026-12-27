@@ -15,6 +15,7 @@ import com.splitandmerge.mkvslice.R
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.di.ApplicationScope
 import com.splitandmerge.mkvslice.domain.model.JobStatus
+import com.splitandmerge.mkvslice.domain.smooth.SmoothEncoder
 import com.splitandmerge.mkvslice.domain.splitter.Splitter
 import com.splitandmerge.mkvslice.engine.FfmpegEngine
 import dagger.hilt.android.AndroidEntryPoint
@@ -56,6 +57,7 @@ class JobService : Service() {
     @Inject lateinit var jobDao: JobDao
     @Inject lateinit var splitter: Splitter
     @Inject lateinit var merger: com.splitandmerge.mkvslice.domain.merger.Merger
+    @Inject lateinit var smoothEncoder: SmoothEncoder
     @Inject lateinit var ffmpegEngine: FfmpegEngine
     @Inject lateinit var startupReadyDeferred: CompletableDeferred<Unit>
     @Inject lateinit var jobProgressTracker: JobProgressTracker
@@ -148,6 +150,7 @@ class JobService : Service() {
                     com.splitandmerge.mkvslice.domain.model.JobType.SPLIT -> "Processing: ${nextJob.outputBaseName}"
                     com.splitandmerge.mkvslice.domain.model.JobType.MERGE -> "Merging: ${nextJob.outputBaseName}"
                     com.splitandmerge.mkvslice.domain.model.JobType.SET_DEFAULT_TRACKS -> "Setting defaults: ${nextJob.outputBaseName}"
+                    com.splitandmerge.mkvslice.domain.model.JobType.SMOOTH -> "Re-encoding: ${nextJob.outputBaseName}"
                 }
                 updateNotification(processingText, 0)
 
@@ -161,6 +164,8 @@ class JobService : Service() {
                             merger.runMerge(nextJob.id)
                         } else if (nextJob.type == com.splitandmerge.mkvslice.domain.model.JobType.SET_DEFAULT_TRACKS) {
                             runDefaultTracksJob(nextJob.id)
+                        } else if (nextJob.type == com.splitandmerge.mkvslice.domain.model.JobType.SMOOTH) {
+                            smoothEncoder.run(nextJob.id)
                         }
                     } catch (e: Exception) {
                         Timber.e(e, "Job failed")
@@ -360,7 +365,7 @@ class JobService : Service() {
             "Background Jobs",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Shows progress of splitting and merging"
+            description = "Shows progress of splitting, merging and re-encoding"
             setShowBadge(false)
         }
         val manager = getSystemService(NotificationManager::class.java)
@@ -385,6 +390,7 @@ class JobService : Service() {
             com.splitandmerge.mkvslice.domain.model.JobType.SPLIT -> "Splitting Video"
             com.splitandmerge.mkvslice.domain.model.JobType.MERGE -> "Merging Videos"
             com.splitandmerge.mkvslice.domain.model.JobType.SET_DEFAULT_TRACKS -> "Setting Default Tracks"
+            com.splitandmerge.mkvslice.domain.model.JobType.SMOOTH -> "Smooth Seeking"
             else -> "Video Splitter"
         }
 

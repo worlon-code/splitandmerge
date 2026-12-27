@@ -96,6 +96,37 @@ class SplitMergeRoundTripTest {
     }
 
     @Test
+    fun anHdr10VideoKeepsItsColours() = runTest(timeout = TIMEOUT) {
+        checkPicture("fixture_hdr10.mkv", "yuv420p10le", "bt2020", "smpte2084", "bt2020nc", "MaxCLL=1000", "max_luminance=1000.0", pictureInTwoParts = true)
+    }
+
+    @Test
+    fun aDolbyVisionVideoIsStillOne() = runTest(timeout = TIMEOUT) {
+        checkPicture("fixture_dolby_vision.mp4", "yuv420p10le", "smpte2084", "DOVI configuration record: version: 1.0, profile: 8", "MaxCLL=1000")
+    }
+
+    @Test
+    fun a3dVideoIsStillShownIn3d() = runTest(timeout = TIMEOUT) {
+        checkPicture("fixture_3d.mkv", "Stereo 3D: side by side")
+    }
+
+    @Test
+    fun aVideoOfAPhoneHeldUprightIsStillUpright() = runTest(timeout = TIMEOUT) {
+        checkPicture("fixture_upright.mp4", "Display Matrix: rotation of 90")
+    }
+
+    /** A TS file counts time in another unit than MP4 and MKV, and doesn't start at 0. */
+    @Test
+    fun aTsVideoHasEveryPictureOnceAndInOrder() = runTest(timeout = TIMEOUT) {
+        val source = File(workingDir, "film.ts")
+        ffmpeg("-y", "-i", asset("fixture_upright.mp4").path, "-map", "0", "-c", "copy", "-f", "mpegts", source.path)
+        val merged = splitAndMerge(source)
+        assertPicturesInOrder(source, merged)
+        // FFprobe lists the tracks of a TS file twice, once below its programme
+        assertPacketsKept(source, merged, tracks = 2)
+    }
+
+    @Test
     fun tracksThatWereLeftOutAreNotInTheParts() = runTest(timeout = TIMEOUT) {
         val source = createRichMkv()
         val merged = splitAndMerge(source, leftOutTracks = "1,4")
@@ -163,17 +194,74 @@ class SplitMergeRoundTripTest {
     }
 
     /**
-     * Every packet has to be there. The keyframe at each cut can be in both parts, and is then in the
-     * video twice; that depends on the order the source stores its pictures in.
+     * The parts and the merged video are marked as the source is, and hold the very same pictures.
+     * With [pictureInTwoParts], the last pictures of one part need the keyframe of the next one, so
+     * both parts have it. The merged video has it once.
      */
+    private suspend fun checkPicture(name: String, vararg marks: String, pictureInTwoParts: Boolean = false) {
+        val source = asset(name)
+        val before = pictureMarks(source)
+        marks.forEach { mark -> assertTrue("$mark is in the source: $before", before.any { mark in it }) }
+
+        val merged = splitAndMerge(source)
+        val parts = workingDir.walk().filter { it.name != merged.name && it.path != source.path && it.extension == "mkv" }.toList()
+        assertEquals("parts", PARTS, parts.size)
+        (parts + merged).forEach { assertEquals(it.name, before.joinToString("\n"), pictureMarks(it).joinToString("\n")) }
+
+        assertEquals(
+            "pictures in the parts", packetCounts(source)[0] + (if (pictureInTwoParts) 1 else 0), parts.sumOf { packetCounts(it)[0] }
+        )
+        assertPicturesInOrder(source, merged)
+        assertPacketsKept(source, merged)
+        // FFmpeg repeats the settings of H.264 at each keyframe when it joins files, so only HEVC is stored the same
+        if ("codec_name=hevc" in before) assertEquals("stored pictures", storedPictures(source), storedPictures(merged))
+    }
+
+    /** Every picture once, in the order of the source. */
+    private fun assertPicturesInOrder(source: File, merged: File) {
+        val shown = shownPictures(source)
+        val order = shownPictures(merged).map { shown.indexOf(it) }
+        assertEquals("shown pictures, all in all $order", shown.indices.toList(), order)
+    }
+
+    /** What the file says of its picture: the format, the colours and the extra data. */
+    private fun pictureMarks(file: File): List<String> {
+        val format = ffprobe(
+            "-v", "error", "-select_streams", "v", "-show_entries",
+            "stream=codec_name,profile,pix_fmt,width,height,color_range,color_space,color_transfer,color_primaries",
+            "-of", "default=noprint_wrappers=1", file.path
+        )
+        // The app's FFprobe leaves the extra data out of what it lists, and only has it in its messages
+        val extra = ffprobe("-hide_banner", file.path)
+            .dropWhile { !it.startsWith("Side data:") }.drop(1).takeWhile { !it.startsWith("Stream #") }
+        return format.sorted() + extra.sorted()
+    }
+
+    private fun videoTimes(file: File) =
+        ffprobe("-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", file.path)
+
+    /** A checksum of each stored picture, with everything that is stored with it. */
+    private fun storedPictures(file: File): List<String> = ffprobe(
+        "-v", "error", "-select_streams", "v", "-show_entries", "packet=data_hash", "-show_data_hash", "MD5",
+        "-of", "csv=p=0", file.path
+    )
+
+    /** A checksum of each picture as a player shows it. */
+    private fun shownPictures(file: File): List<String> {
+        val list = File(workingDir, "pictures.txt")
+        ffmpeg("-y", "-i", file.path, "-map", "0:v", "-fps_mode", "passthrough", "-f", "framemd5", list.path)
+        return list.readLines().filter { !it.startsWith("#") }.map { it.substringAfterLast(",").trim() }
+    }
+
+    private fun ffprobe(vararg arguments: String): List<String> =
+        FFprobeKit.executeWithArguments(arguments).output.trim().lines().map { it.trim().trimEnd(',') }.filter { it.isNotEmpty() }
+
+    /** Every packet has to be there, and none twice. */
     private fun assertPacketsKept(source: File, merged: File, tracks: Int = Int.MAX_VALUE) {
         val before = packetCounts(source).take(tracks)
         val after = packetCounts(merged).take(tracks)
         assertEquals("number of tracks", before.size, after.size)
-        assertTrue(
-            "video packets: ${after[0]}, and ${before[0]} in the source",
-            after[0] in before[0]..before[0] + PARTS - 1
-        )
+        assertEquals("video packets. Times: ${videoTimes(merged)}", before[0], after[0])
         assertEquals("packets of the other tracks", before.drop(1), after.drop(1))
     }
 

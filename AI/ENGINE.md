@@ -22,7 +22,7 @@ community fork** of FFmpegKit. The agent must:
    forks.
 2. Confirm 16 KB page-size support (Android 15 mandate).
 3. Confirm `arm64-v8a` artefact is available.
-4. Confirm LGPL build (no `-gpl` flag, no x264, no libfdk_aac).
+4. Confirm LGPL build (no `-gpl` flag, no x264, no libfdk_aac). Checked for `ffmpeg-kit-video:2.3.0` on 27 Dec 2026: its libraries say "LGPL version 3 or later".
 5. Pin the version in `gradle/libs.versions.toml`.
 6. Smoke-test on emulator + real device with `-version` and a 5-second
    `-c copy` against `app/src/androidTest/assets/fixture.mkv`.
@@ -85,7 +85,7 @@ Built by `SplitCommand.build`. One run per part:
 ```bash
 ffmpeg -hide_banner -y \
   -seek_timestamp 1                  \   # -ss is a time as stored in the file
-  -ss <keyframe where the part starts> \
+  -ss <keyframe where the part starts> \ # left out for the first part
   -i <inputUri or path>              \
   -t <length of the part>            \   # left out for the last part
   -map 0 -map -0:d?                  \   # every track but data tracks
@@ -110,12 +110,21 @@ Notes:
 - The time window is a length (`-t`), not an end time, and starts exactly where the last part ended.
 - A video is stored in decoding order, so pictures near a keyframe can belong to the other side of the
   cut. The `noise=drop` filter removes whole packets there and changes nothing in the ones it keeps.
-- The next part's keyframe is kept in both parts, because the last pictures of an HEVC part can need
-  it. A merge puts both copies at the same time.
+  It works in thousandths of a second, the unit of Matroska. The filter's own `tb` is the unit of the
+  source in this FFmpeg build, and is wrong for MP4 and TS (K-081).
+- The first part has no `-ss`: sound in an MP4 can start a little before 0, and `-ss 0` skips it (K-080).
+- The next part's keyframe is in both parts only where the last pictures of a part can need it, which is
+  common in HEVC films. Reading the keyframes shows where: a picture is stored after the keyframe and
+  shown before it (`Keyframe.isNeededBefore`). A merge leaves the second copy out with a `noise=drop`
+  filter that remembers the time of the last keyframe (`MergePlan`, K-082).
 - `MKVSLICE_PART_SECONDS` lets a merge start the next part at its exact place (O3 in the
   [app check](APP_CHECK_2026-12-26.md)).
 - Subtitles that MKV can't hold and that aren't text stop the job with an explanation.
   See [SUBTITLES.md](SUBTITLES.md).
+
+**Settings that stay on:** FFmpegKit runs FFmpeg inside the app and never sets `-copyts` back, so the next
+command on the same thread runs with it too, and a split then gets empty parts (#104). `ProcessFfmpegEngine`
+puts `-nocopyts` in front of every command. `LeftOverSettingTest` checks it.
 
 ## 4. Merge — exact FFmpeg command & Disk Optimization
 
@@ -363,13 +372,12 @@ ecosystem evolves. Plan for:
 
 - v1.1: migrate from chosen fork to in-house FFmpeg build (Gradle task).
 - v1.2: add hardware-decoder path for thumbnails (MediaCodec, NOT for split).
-- v1.3: re-encode mode for files with too-few keyframes (graceful
-  degradation). Out of scope for v1.
+- Files with too few keyframes: done as a section of its own, Smooth seeking (section 19).
 
 ## 17. What an agent must NOT do here
 
 - ❌ Add a new flag to the split / merge command without updating this file.
-- ❌ Replace `-c copy` with anything that re-encodes.
+- ❌ Replace `-c copy` with anything that re-encodes. Only Smooth seeking encodes (section 19).
 - ❌ Use the `concat` filter (re-encodes). Demuxer only.
 - ❌ Use the `concat:` protocol (broken for MKV).
 - ❌ Skip pre-merge validation.
@@ -484,3 +492,33 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
 - ❌ Delete the output file when the merge completes but verification fails.
 - ❌ Accept missing parts — fail closed.
 - ❌ Mix MB (binary) and MB (decimal) — stick to binary (1024-based) throughout.
+
+---
+
+## 19. Smooth seeking (the only place that re-encodes)
+
+`domain/smooth/`. Everything but the picture is copied. One `SMOOTH` job is one video:
+
+1. **Look** (`SmoothCheck`, `SeekCheck`): HDR, 10 bit, Dolby Vision, 3D, interlaced and odd sizes are refused with
+   the reason. A second of the other tracks is copied to an MKV file first, so that a track that MKV can't hold
+   stops the job at once and not after hours.
+- **AV1 sources** (`Av1Decoder`): FFmpeg's own `av1` decoder gives no picture without a graphics chip. So a decoder
+  goes before the input, with the track's own number: `av1_mediacodec` where the phone's chip decodes AV1 at that
+  size, else `libdav1d`, which is part of the app's FFmpeg. A chip decoder that fails while it works is not replaced.
+  It must be `ffmpeg-kit-video` 2.3.0 or later: in 2.1.0, dav1d was more than 3 times slower. On a Xiaomi Pad 6,
+  60 s of 1080p took 15 s to re-encode with `libdav1d` 2.3.0, 23 s with Android's decoder and 40 s with 2.1.0.
+- **Speed** (same tablet, 60 s of 1080p): H.264 sources take 14 s, and the encoder is the limit. Two jobs side by
+  side took 18 s together, three took 28 s. Passing pictures from decoder to encoder on the video chip
+  (`-hwaccel_output_format mediacodec`) fails in this FFmpeg package.
+2. **Encode the picture** (`SmoothCommand.encodePicture`) with `h264_mediacodec` or `hevc_mediacodec` into
+   `cache/smooth_picture.ts`. Straight into an MKV file, Android's encoder can hang. When an encoder refuses the
+   video at the start, the next one of `EncoderChoice.ways` is tried. No progress for 2 minutes counts as stuck.
+3. **Join** (`SmoothCommand.join`) the picture and the copied tracks into `cache/smooth_result.mkv`.
+4. **Check** (`SmoothResult`): every track is there, the picture goes on to the end, and jumps are quicker than
+   before. Only then it is moved to the output folder as `Name (smooth).mkv`. The original is never touched.
+
+- **Keyframes:** `-g` counts pictures, and FFmpeg turns it into seconds with the rate it tells the encoder. That
+  is the rate it measured, never the one in the file's header, which can be wrong (#107).
+- **Size:** the picture's own bits per second times the user's choice (0.7, 1 or 1.5), and 1.5 times as many
+  from HEVC to H.264. The encoder's own limit is kept.
+- **Not allowed:** encoders under the GPL such as x264, encoding sound, or using this from another feature.

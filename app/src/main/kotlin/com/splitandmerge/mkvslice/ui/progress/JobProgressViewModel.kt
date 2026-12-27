@@ -72,7 +72,8 @@ class JobProgressViewModel @Inject constructor(
                     val totalParts = jobEntity.totalParts ?: (jobEntity.requestedParts ?: 1)
                     val isMerge = jobEntity.type == JobType.MERGE
 
-                    val resolvedHint = if (jobEntity.type == JobType.SPLIT) hint else null
+                    val isSmooth = jobEntity.type == JobType.SMOOTH
+                    val resolvedHint = if (jobEntity.type == JobType.SPLIT || isSmooth) hint else null
 
                     val statusMessage = when (resolvedHint) {
                         JobPhaseHint.Analyzing -> "Analyzing video structure"
@@ -81,7 +82,9 @@ class JobProgressViewModel @Inject constructor(
                     }
 
                     // Compute phase label
-                    val phaseLabel = if (statusMessage != null && jobEntity.type == JobType.SPLIT) {
+                    val phaseLabel = if (isSmooth && jobEntity.status == JobStatus.RUNNING) {
+                        smoothLabel(hint)
+                    } else if (statusMessage != null && jobEntity.type == JobType.SPLIT) {
                         statusMessage
                     } else if (isMerge && jobEntity.status == JobStatus.RUNNING) {
                         val isExact = isExactMerge ?: isMergeOfExactParts().also { isExactMerge = it }
@@ -99,9 +102,11 @@ class JobProgressViewModel @Inject constructor(
                         }
                     }
 
-                    // Speed: DB stores MB/s; convert to bytes/sec for the formatter.
+                    // Speed: DB stores MB/s; convert to bytes/sec for the formatter. Re-encoding goes by playing time.
                     val speedBytesPerSec = ((jobEntity.speedMbs ?: 0.0) * 1024.0 * 1024.0).toLong()
-                    val speedFormatted = if (speedBytesPerSec > 0 && jobEntity.status == JobStatus.RUNNING)
+                    val speedFormatted = if (isSmooth && jobEntity.status == JobStatus.RUNNING) {
+                        jobEntity.speedMbs?.takeIf { it > 0 }?.let { "%.1fx".format(it) } ?: "—"
+                    } else if (speedBytesPerSec > 0 && jobEntity.status == JobStatus.RUNNING)
                         MergeFormatters.formatSpeed(speedBytesPerSec)
                     else "—"
 
@@ -148,6 +153,13 @@ class JobProgressViewModel @Inject constructor(
 internal fun currentPart(parts: List<PartEntity>, totalParts: Int): Int {
     val running = parts.firstOrNull { it.status == PartStatus.RUNNING }?.index
     return (running ?: (parts.count { it.status == PartStatus.DONE } + 1)).coerceIn(1, totalParts.coerceAtLeast(1))
+}
+
+/** What a smooth seeking job is doing. */
+internal fun smoothLabel(hint: JobPhaseHint?): String = when (hint) {
+    JobPhaseHint.Analyzing -> "Looking at the video"
+    JobPhaseHint.Finalizing -> "Putting the tracks together"
+    null -> "Re-encoding the picture"
 }
 
 /** Goes by the same percentages as the merger itself: a third for each of its three steps. */

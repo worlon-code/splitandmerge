@@ -98,6 +98,8 @@ interface JobDao {
             JobType.SPLIT -> if (!resume) deletePartsForJob(id)
             JobType.MERGE -> resetPartsForJob(id)
             JobType.SET_DEFAULT_TRACKS -> resetDefaultTrackResultsForJob(id)
+            // It has no parts, and it starts from the beginning
+            JobType.SMOOTH -> Unit
         }
         upsert(job.queuedAgain(now, resume = resume && job.type == JobType.SPLIT))
     }

@@ -19,6 +19,12 @@ If a future feature requires a new external endpoint, the agent must:
 
 ## 2. Endpoints
 
+**As built:** the manifest is read from
+`https://raw.githubusercontent.com/worlon-code/splitandmerge/main/videosplitter-version.json` (`UPDATE_CHECK_URL`
+in `app/build.gradle.kts`), with the fields `versionName`, `versionCode`, `sha256`, `apkUrl`, `sizeBytes` and
+`changelog` (a list of lines). The APK is the asset of a GitHub release in the same repo. The host names and JSON
+example below are from the first plan.
+
 | # | Direction | Host (placeholder) | Path | Method | Purpose | Frequency |
 |---|---|---|---|---|---|---|
 | E1 | Outbound | `raw.githubusercontent.com` | `/<owner>/<release-repo>/main/videosplitter-version.json` | GET | Update check (latest version, URL, SHA-256, changelog) | On user tap of "Check for updates" + (later) once-per-day if user enabled auto |

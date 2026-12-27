@@ -6,6 +6,84 @@
     "licenseTextOrUrl": "https://www.gnu.org/licenses/lgpl-3.0.html"
   },
   {
+    "name": "dav1d",
+    "publisher": "VideoLAN",
+    "license": "BSD-2-Clause",
+    "licenseTextOrUrl": "https://spdx.org/licenses/BSD-2-Clause.html"
+  },
+  {
+    "name": "libass",
+    "publisher": "libass contributors",
+    "license": "ISC",
+    "licenseTextOrUrl": "https://spdx.org/licenses/ISC.html"
+  },
+  {
+    "name": "FreeType",
+    "publisher": "The FreeType Project",
+    "license": "FTL",
+    "licenseTextOrUrl": "https://spdx.org/licenses/FTL.html"
+  },
+  {
+    "name": "FriBidi",
+    "publisher": "FriBidi contributors",
+    "license": "LGPL-2.1-or-later",
+    "licenseTextOrUrl": "https://spdx.org/licenses/LGPL-2.1-or-later.html"
+  },
+  {
+    "name": "HarfBuzz",
+    "publisher": "HarfBuzz contributors",
+    "license": "MIT",
+    "licenseTextOrUrl": "https://spdx.org/licenses/MIT.html"
+  },
+  {
+    "name": "Fontconfig",
+    "publisher": "freedesktop.org",
+    "license": "MIT",
+    "licenseTextOrUrl": "https://spdx.org/licenses/MIT.html"
+  },
+  {
+    "name": "libvpx",
+    "publisher": "The WebM Project",
+    "license": "BSD-3-Clause",
+    "licenseTextOrUrl": "https://spdx.org/licenses/BSD-3-Clause.html"
+  },
+  {
+    "name": "libwebp",
+    "publisher": "The WebM Project",
+    "license": "BSD-3-Clause",
+    "licenseTextOrUrl": "https://spdx.org/licenses/BSD-3-Clause.html"
+  },
+  {
+    "name": "libtheora",
+    "publisher": "Xiph.Org Foundation",
+    "license": "BSD-3-Clause",
+    "licenseTextOrUrl": "https://spdx.org/licenses/BSD-3-Clause.html"
+  },
+  {
+    "name": "libvorbis",
+    "publisher": "Xiph.Org Foundation",
+    "license": "BSD-3-Clause",
+    "licenseTextOrUrl": "https://spdx.org/licenses/BSD-3-Clause.html"
+  },
+  {
+    "name": "Kvazaar",
+    "publisher": "Tampere University",
+    "license": "BSD-3-Clause",
+    "licenseTextOrUrl": "https://spdx.org/licenses/BSD-3-Clause.html"
+  },
+  {
+    "name": "Snappy",
+    "publisher": "Google LLC",
+    "license": "BSD-3-Clause",
+    "licenseTextOrUrl": "https://spdx.org/licenses/BSD-3-Clause.html"
+  },
+  {
+    "name": "zimg",
+    "publisher": "zimg contributors",
+    "license": "WTFPL",
+    "licenseTextOrUrl": "https://spdx.org/licenses/WTFPL.html"
+  },
+  {
     "name": "Jetpack Compose",
     "publisher": "The Android Open Source Project",
     "license": "Apache-2.0",

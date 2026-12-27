@@ -62,7 +62,7 @@ fun MergeResultScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Merge Result", fontWeight = FontWeight.Bold) },
+                title = { Text(if (uiState.isSmooth) "Smooth Seeking Result" else "Merge Result", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onNavigateHome) {
                         Icon(Icons.Default.Home, contentDescription = "Home")
@@ -149,13 +149,17 @@ fun MergeResultScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
-                                        text = "Merging Completed!",
+                                        text = if (uiState.isSmooth) "Re-encoding Completed!" else "Merging Completed!",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Text(
-                                        text = "All selected parts merged losslessly.",
+                                        text = if (uiState.isSmooth) {
+                                            "Only the picture is new. Your original video is unchanged."
+                                        } else {
+                                            "All selected parts merged losslessly."
+                                        },
                                         fontSize = 13.sp,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                     )
@@ -175,7 +179,7 @@ fun MergeResultScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = "Merge Complete",
+                            text = if (uiState.isSmooth) "New Video Ready" else "Merge Complete",
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
@@ -198,6 +202,10 @@ fun MergeResultScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
 
                                 DetailRow(label = "Filename", value = uiState.outputFilename)
+                                // What the video was made for, so it is not left to the end of a list that scrolls
+                                uiState.longestJumpSeconds?.let {
+                                    DetailRow(label = "Jump Points", value = "At most %.1f seconds apart".format(it))
+                                }
                                 DetailRow(label = "Total Size", value = formatFileSize(uiState.outputSizeBytes))
                                 DetailRow(label = "Duration", value = MergeFormatters.formatDuration(uiState.durationSeconds))
                                 DetailRow(label = "Container", value = if (uiState.outputFilename.endsWith(".mp4", ignoreCase = true)) "MPEG-4 (MP4)" else "Matroska (MKV)")
@@ -213,7 +221,8 @@ fun MergeResultScreen(
                                 val elapsedMin = elapsedSec / 60
                                 val elapsedSecRem = elapsedSec % 60
                                 val elapsedStr = if (elapsedMin > 0) "${elapsedMin}m ${elapsedSecRem}s" else "${elapsedSecRem}s"
-                                DetailRow(label = "Time Taken", value = elapsedStr)
+                                // Several videos wait for each other, and this counts that too
+                                if (!uiState.isSmooth) DetailRow(label = "Time Taken", value = elapsedStr)
                             }
                         }
 

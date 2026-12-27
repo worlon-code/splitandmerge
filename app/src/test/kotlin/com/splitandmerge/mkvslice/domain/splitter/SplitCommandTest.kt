@@ -25,7 +25,7 @@ class SplitCommandTest {
                 "-map", "0", "-map", "-0:d?",
                 "-c", "copy",
                 "-copypriorss", "0",
-                "-bsf:v", "noise=drop=lt(pts*tb\\,-0.001)+gte(pts*tb\\,15.499000)*not(key)",
+                "-bsf:v", "noise=drop=lt(pts*0.001\\,-0.001)+gte(pts*0.001\\,15.499000)*not(key)",
                 "-avoid_negative_ts", "make_zero",
                 "-map_metadata", "0",
                 "-map_chapters", "0",
@@ -50,8 +50,18 @@ class SplitCommandTest {
     fun `the first part has nothing before it to leave out`() {
         val first = SplitCommand.build("in.mkv", "out.mkv", startSec = 0.0, endSec = 10.0, isLastPart = false)
         assertFalse("-copypriorss" in first)
+        assertFalse("looking for 0 skips sound that is stored before it", "-ss" in first)
         assertTrue("-t" in first)
-        assertEquals("noise=drop=gte(pts*tb\\,9.999000)*not(key)", first.after("-bsf:v"))
+        assertEquals("noise=drop=gte(pts*0.001\\,9.999000)*not(key)", first.after("-bsf:v"))
+    }
+
+    @Test
+    fun `the next part's keyframe is only kept when a picture before it can need it`() {
+        fun part(keeps: Boolean) = SplitCommand.build(
+            "in.mp4", "out.mkv", startSec = 0.0, endSec = 10.0, isLastPart = false, keepsNextKeyframe = keeps
+        ).after("-bsf:v")
+        assertEquals("noise=drop=gte(pts*0.001\\,9.999000)", part(keeps = false))
+        assertEquals("noise=drop=gte(pts*0.001\\,9.999000)*not(key)", part(keeps = true))
     }
 
     @Test
@@ -59,7 +69,7 @@ class SplitCommandTest {
         val last = SplitCommand.build("in.mkv", "out.mkv", startSec = 25.5, endSec = 40.0, isLastPart = true)
         assertTrue("-copypriorss" in last)
         assertFalse("-t" in last)
-        assertEquals("noise=drop=lt(pts*tb\\,-0.001)", last.after("-bsf:v"))
+        assertEquals("noise=drop=lt(pts*0.001\\,-0.001)", last.after("-bsf:v"))
         assertEquals("MKVSLICE_PART_SECONDS=", last.after("-metadata"))
     }
 
@@ -112,7 +122,7 @@ class SplitCommandTest {
             StreamInfo(2, "subtitle", "mov_text")
         )
         val next = SplitCommand.build("in.mp4", "out.mkv", 10.0, 20.0, isLastPart = false, streams = streams)
-        assertEquals("noise=drop=lt(pts*tb\\,-0.001)", next.after("-bsf:s:1"))
+        assertEquals("noise=drop=lt(pts\\,-1)", next.after("-bsf:s:1"))
         assertFalse("-bsf:s:0" in next)
         val first = SplitCommand.build("in.mp4", "out.mkv", 0.0, 10.0, isLastPart = false, streams = streams)
         assertFalse(first.any { it.startsWith("-bsf:s") })
