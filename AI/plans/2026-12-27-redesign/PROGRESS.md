@@ -56,6 +56,7 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52165019520 | Unit tests again, commit b22ea72 | 618 passed, 0 failed |
 | 52164426445 | Device tests, commit 63d7135 | 215 passed, 0 failed |
 | 52164445720 | Jobs, cancelling, several jobs at once, Blocks and tablet problems, commit 63d7135 | 60 passed, 0 failed; Android 15 20 passed, 0 failed |
+| 52168624132 | Restart after the app is killed, and Android's time limit, commit a850d17 | 11 passed, 0 failed; Android 15 20 passed, 0 failed |
 
 The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
 does not have. That says nothing about 0.0.18.
