@@ -154,9 +154,8 @@ private fun CutsPicture(topic: HelpTopic) {
 
 @Composable
 private fun Picture(topic: HelpTopic) {
-    val picture = topic.picture ?: return
     Image(
-        painter = painterResource(picture),
+        painter = painterResource(topic.picture),
         contentDescription = "Picture: ${topic.title}",
         contentScale = ContentScale.Fit,
         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(MaterialTheme.shapes.medium)

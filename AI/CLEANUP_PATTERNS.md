@@ -2,7 +2,7 @@
 
 > The regex engine that turns release filenames into folder + part names.
 > Spec source: [`ANSWERS.md`](../ANSWERS.md) "Filename / folder cleanup
-> rules". UI: S15a screen.
+> rules". UI: the Cleanup rules page, see [SCREENS.md](SCREENS.md).
 
 ## 1. Why this exists
 
@@ -120,7 +120,7 @@ All regex flags: `(?i)` case-insensitive applied at construction time
 ## 4. Custom rules (user-added)
 
 Persisted in `cleanup_patterns` table (see [DATA_MODELS.md §2.3](DATA_MODELS.md)).
-The user adds them via S15a → "+ Add custom pattern". A custom rule has:
+The user adds them on the Cleanup rules page with "Add rule". A custom rule has:
 
 - `label` — free text shown in the UI.
 - `regex` — Java/Kotlin regex string. Validated at save time
@@ -186,23 +186,26 @@ class CleanupRepository @Inject constructor(
 Default seed runs in `AppDatabase.Callback.onCreate`, reading
 `cleanup-builtins.json` from assets.
 
-## 8. UI surface (S15a)
+## 8. UI surface (the Cleanup rules page)
 
-- Sticky preview block at top (sample filename + cleaned result).
-- Built-in patterns list (drag handle disabled, switch to enable/disable
-  only).
-- Custom patterns list (drag to reorder, edit, delete).
-- "+ Add custom pattern" outlined button.
-- Sticky bottom bar Discard / Save (Save disabled until any change).
+- "Try it" part at the top: a sample file name and the cleaned result. It
+  is worked out again on every change.
+- The list of rules, built-in and own, each with a switch and an edit
+  button. Only own rules can be deleted.
+- "Add rule" opens a form. A pattern that can't be read shows an error at
+  once and the form stays open.
+- Menu: back up, restore, reset the built-in rules.
+- On a tablet the rules are on the left; the sample with every step that
+  changed it is on the right, and the form opens in place.
 
-The preview re-evaluates on every change. The `tracedRules` list lets the
-tablet variant render an "execution trace" panel showing which rule
-matched.
+Code: `ui/cleanup/` (`CleanupPatternsScreen`, `TryItPart`,
+`RulesPart`, `RuleWords`).
 
 ## 9. Settings hook
 
-Settings → Title cleanup → "Show preview before splitting" toggles whether
-D1 dialog is shown between S5 → S6. Default: ON.
+Settings → Cleanup rules opens the page. There is no preview dialog before
+a split: the split screen shows the cleaned name in a field that can be
+edited.
 
 ## 10. Test coverage (mandatory)
 

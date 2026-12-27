@@ -1,136 +1,107 @@
-# Video Splitter & Merger - Usage Guide
+# Video Splitter: how to use it
 
-This guide provides detailed instructions on how to use all the major features of the **Video Splitter & Merger** application.
+Home starts everything. Jobs lists what is running, waiting and done. Settings holds the rest. The same guides are in
+the app, under **Settings**, **How to use**.
 
----
+![Home](screenshots/home.png)
 
-## 1. Library / Home Screen
-
-The Library screen displays your execution history. Tap on the floating action buttons to start a new flow, or select any job card to view its status.
-
-![Library Screen Home](screenshots/S2_library_phone.png)
-
-### Key Actions
-1. **Split Video**: Split files by size cap or part quantity.
-2. **Merge Video Parts**: Rejoin parts without re-encoding.
-3. **Set Default Tracks**: Reconfigure default/forced streams on MKVs.
-4. **Rename Videos (Batch)**: Clean video titles in batch.
-5. **Smooth Seeking**: Make a copy in which a player can jump anywhere at once.
+The names below are those of the first design, Teal. In the second one, Amber, some buttons have a shorter name.
 
 ---
 
-## 2. Splitting Video Files
+## 1. Split a video
 
-Configure size caps in GB or specify part quantities. Segment positions are pre-calculated to ensure they align to Keyframe boundaries, maintaining compatibility and preventing visual corruption.
+![Split](screenshots/split.png)
 
-![Split Config Screen](screenshots/S5_split_config_phone.png)
+1. On Home, tap **Split** and pick a video.
+2. Choose the largest size of a part, or how many parts you want. The page shows where the cuts will be. A cut always
+   lands on a point where the picture can start, so nothing is encoded again.
+3. Check the name and the folder, then tap the button at the bottom. A short list shows everything once more.
 
-### Steps
-1. Select a video from the system file picker.
-2. Check the file details and tap **Configure Split**.
-3. Choose **Parts**, **Size Cap** or **Both**, an output name and an output folder.
-4. Tap **Continue** to see the split settings once more.
-5. Tap **Start Lossless Split**. The parts are written to the output folder, and your original video stays as it is.
+**Leave out audio or subtitles.** All tracks are kept. Tap the tracks to untick the ones you don't need. Keep at least
+one. Your original video stays as it is.
 
-### Leave out audio or subtitles
-In step 3, tap **Choose** under **Audio and Subtitles** and untick the tracks you don't need. They are left out of the parts, and your original video stays as it is. Keep at least one track.
+**Several videos.** Pick more than one. They get the same settings and are split one after the other. If one fails, the
+others still finish.
 
-### Split several videos
-Pick more than one video in step 1. The same settings are used for all of them, and they are split one after the other. If one fails, the others still finish.
+**Exact copy.** Cuts the file at a size you type, in MB or GB. The parts can't be played on their own, but merged again
+they give the same file, byte for byte.
 
-### Carry on after a stop
-If the app is closed or the phone restarts in the middle of a split, open the split in the library and tap **Resume**. The parts that were finished are kept, and only the rest is made.
-
----
-
-## 3. Merging Video Parts
-
-Merge multiple video parts in order. Use the arrows on a row to move it up or down before joining.
-
-![Merge Order Screen](screenshots/S10_merge_order.png)
-
-### Steps
-1. Tap the **Merge** action on the Home Screen.
-2. Pick video files from the picker.
-3. Tap the up and down arrows on a row to change the order.
-4. Tap **Continue** to set the output filename and directory.
-5. Tap **Start Merge** to join the parts.
+**After a stop.** If the app was closed or the phone restarted, open the split in **Jobs** and tap **Resume**. The
+finished parts are kept.
 
 ---
 
-## 4. Set Default Tracks
+## 2. Merge parts
 
-Configure default and forced audio/subtitle flags inside Matroska files in batch without re-encoding.
+![Merge](screenshots/merge.png)
 
-![Set Default Tracks List](screenshots/S12_set_default_tracks_list.png)
-![Track Editor Screen](screenshots/S12_set_default_tracks_editor.png)
-
-### Steps
-1. Tap the **Set Default Tracks** flow on the Home Screen.
-2. Pick a single MKV file or scan an entire folder recursively.
-3. Tap on a file row to open the **Track Editor**.
-4. Select your preferred default audio stream, subtitle stream, and forced flag.
-5. Tap **Confirm** to save your preferences.
-6. Use **Apply to all similar files** to match similar files (by language or position) to the seed preferences automatically.
-7. Click **Apply Changes** to write to files.
+1. On Home, tap **Merge** and pick the parts of one video.
+2. Check the order. Drag a part, or use its menu to move it up or down. **Sort by name** puts them in order.
+3. Tap **Next**, choose a name and a folder, and start. A part that doesn't fit the others is marked before you start.
 
 ---
 
-## 5. Batch Rename Videos
+## 3. Default tracks
 
-Scan folders and clean video titles in batch in place.
+![Default tracks](screenshots/default_tracks.png)
 
-![Rename Videos Preview](screenshots/S14_rename_preview.png)
-![Rename Videos Results](screenshots/S14_rename_results.png)
+Chooses which audio and which subtitles start by themselves in MKV files, without making new files.
 
-### Steps
-1. Tap **Rename Videos** from settings or the library screen.
-2. Pick video files or scan a folder.
-3. Review the preview list showing the "Before" (crossed out) and "After" (green highlights) names.
-4. Add new regex patterns or toggle active patterns to refine cleaning.
-5. Tap **Rename** to apply names on disk.
+1. On Home, tap **Default tracks**. Pick files, or a folder with all the folders inside it.
+2. Tap a file and choose its audio and subtitles.
+3. To give similar files the same choice, tap **Use for similar files**. Then apply the changes.
 
 ---
 
-## 6. Title Cleanup Patterns
+## 4. Rename videos
 
-Define and configure regex rules to strip out garbage tags, links, and text from video titles.
+![Rename](screenshots/rename.png)
 
-![Title Cleanup Patterns](screenshots/S15a_cleanup_patterns_phone.png)
-
-### Steps
-1. Navigate to **Settings** -> **Title Cleanup Patterns**.
-2. Toggle checkboxes to enable/disable specific rules.
-3. Test your rules instantly using the sample input text field at the bottom.
-4. Use the backup/restore actions to export or import your patterns to/from a JSON file.
+1. On Home, tap **Rename**. Pick videos or a folder.
+2. Look at the new names. The old one stands crossed out below. Tap the pencil to type your own.
+3. Untick what should stay, then tap **Rename**.
 
 ---
 
-## 7. App Update Check
+## 5. Cleanup rules
 
-Get notified when a new release is available, with support for automatic SHA-256 integrity verification before installation.
+![Cleanup rules](screenshots/cleanup_rules.png)
 
-![Update Available Screen](screenshots/S17_update_available.png)
+Rules take site names, resolution and other words out of file names.
 
-### Steps
-1. Open **Settings**.
-2. Tap **Check for updates**.
-3. If an update is available, review the changelog and tap **Download & Install**.
+1. In **Settings**, open **Cleanup rules**.
+2. Type a name under **Try it** to see what comes out, and which rule did what.
+3. Switch rules off, change them, or add your own. Patterns are regular expressions. The menu saves the rules to a file
+   and loads them on another phone.
 
 ---
 
-## 8. Smooth Seeking
+## 6. Smooth seeking
 
-Some videos have a jump point only every 10 or 20 seconds, so a player is slow when you jump in them. This section makes a new copy with a jump point every second. The picture is encoded again by your phone, which takes time and loses a little quality. The sound and the subtitles are copied, and your original video stays as it is.
+![Smooth seeking](screenshots/smooth.png)
 
-### Steps
-1. Tap **Smooth seeking** on the Home Screen.
-2. Tap **Pick videos** for one or more videos of any format, or **Pick a folder** for all videos in it.
-3. The app looks at each video. The ones that need it are ticked. You can tick the ones that are smooth already, and the ones that can't be done say why.
-4. Choose how big the new picture may be: **Smaller**, **Same size** or **Better**.
-5. Choose the output folder and tap **Start**. The videos are done one after the other, and the library shows the time that is left.
+Some videos have a jump point only every 10 or 20 seconds, so a player is slow when you jump in them. This makes a new
+copy with a jump point every second. The picture is encoded again by your phone, which takes time and loses a little
+quality. Sound and subtitles are copied, and your original video stays as it is.
 
-### Good to know
+1. On Home, tap **Smooth seeking**, then **Add videos** or **Add folder**.
+2. The app looks at each video. The ones that need it are ticked. The ones that can't be done say why.
+3. Choose how big the new picture may be, check the folder, and start.
+
+Good to know:
+
 - The new video is an MKV file and has "(smooth)" in its name.
-- A long video takes long: on a Galaxy S21 FE a 2-hour film needs a little over an hour in 1080p and about 3.5 hours in 4K. Keep the phone on its charger.
+- A long video takes long: on a Galaxy S21 FE a 2-hour film needs a little over an hour in 1080p and about 3.5 hours in
+  4K. Keep the phone on its charger.
 - HDR, 10-bit, Dolby Vision, 3D and interlaced videos can't be done yet.
+
+---
+
+## 7. Settings and updates
+
+![Settings](screenshots/settings.png)
+
+**Design** has two looks, Teal and Amber. **Light or dark** is chosen apart from it. **Check for updates** shows what is
+new in a version, and checks the file before it is installed. **Diagnostic logs** stay on the phone for 7 days. Share one
+when something went wrong.

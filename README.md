@@ -11,6 +11,7 @@ An Android application (applicationId `com.splitandmerge.mkvslice`) for lossless
 - **Set Default Tracks**: Reconfigure default/forced stream flags inside Matroska headers in batch.
 - **Batch Rename Videos (Title-Clean)**: Batch clean media filenames matching custom cleanup patterns.
 - **Multi-Stream & Track Preservation**: Keeps all audio, subtitle (SRT, ASS, PGS, VobSub), chapters, and attachment (font) tracks.
+- **Two Designs**: Teal or Amber, each in light and dark, on phones and tablets.
 - **Smart Splitting**: Intelligent time-based planning with custom size limits or part quantities.
 - **Foreground Service Processing**: Reliable processing using low-priority background execution to bypass OS restrictions.
 - **Privacy & Security**: Operates completely offline with zero telemetry (no tracking), and handles all file operations securely through Storage Access Framework (SAF).
@@ -20,14 +21,15 @@ An Android application (applicationId `com.splitandmerge.mkvslice`) for lossless
 
 A step-by-step [Usage Guide](docs/USAGE.md) is available. Here are visual previews of the key screens in the application:
 
-| Library Home | Set Default Tracks | Batch Rename Videos |
+| Home | Split | Progress |
 | --- | --- | --- |
-| ![Library](docs/screenshots/S2_library_phone.png) | ![Default Tracks](docs/screenshots/S12_set_default_tracks_list.png) | ![Rename Videos](docs/screenshots/S14_rename_preview.png) |
+| ![Home](docs/screenshots/home.png) | ![Split](docs/screenshots/split.png) | ![Progress](docs/screenshots/progress.png) |
 
-| Track Editor | Title Cleanup Patterns | Settings & Theme |
+The second look, Amber, can be picked in Settings:
+
+| Home | Split | Progress |
 | --- | --- | --- |
-| ![Track Editor](docs/screenshots/S12_set_default_tracks_editor.png) | ![Cleanup Patterns](docs/screenshots/S15a_cleanup_patterns_phone.png) | ![Settings](docs/screenshots/S15_settings.png) |
-
+| ![Home](docs/screenshots/home_amber.png) | ![Split](docs/screenshots/split_amber.png) | ![Progress](docs/screenshots/progress_amber.png) |
 
 ## Development Setup
 

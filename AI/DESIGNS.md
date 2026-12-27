@@ -1,6 +1,6 @@
 # Designs A and B
 
-Made on 27 Dec 2026. Pictures only: nothing in the app has changed.
+Drawn on 27 Dec 2026, and built on branch `redesign/build`.
 
 | | A: Guided | B: Cutting room |
 |---|---|---|
@@ -18,11 +18,8 @@ All in `AI/plans/2026-12-27-redesign/`:
   tracks, 53–63 rename, 64–71 settings and updates, 72–78 cleanup patterns, 79–85 logs, licences and help).
 - `PLAN.md`: the problems found and the proposed changes.
 
-**This folder is only on the owner's PC.** It is not in git: the repository is public, and the pictures hold
-screenshots from the owner's tablet. Look through them before adding it. `git clean` would delete it.
-
 ## What the owner decided
 
 - A's layout, with B as a look that can be picked. A is the default.
-- For now only the Home screen and a Jobs tab, after release 0.0.17:
-  `plans/2026-12-27-home-and-jobs.md`. The rest is being built on `redesign/build`, see `plans/2026-12-27-redesign/PROGRESS.md`.
+- Progress has a design of its own in each look.
+- How it was built, with what was tested: `plans/2026-12-27-redesign/PROGRESS.md`.

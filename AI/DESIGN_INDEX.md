@@ -1,5 +1,8 @@
 # Design Index
 
+> **History.** The screens were redesigned on 2026-12-27. [`SCREENS.md`](./SCREENS.md) says what is built now, and
+> [`plans/2026-12-27-redesign/`](./plans/2026-12-27-redesign/) holds the drawings. Below is the first design.
+
 > Canonical Phase 2 mapping for the imported Stitch exports. This file is the
 > approved replacement for `Design/INDEX.md` because `Design/` is read-only in
 > this repository. Use this document together with

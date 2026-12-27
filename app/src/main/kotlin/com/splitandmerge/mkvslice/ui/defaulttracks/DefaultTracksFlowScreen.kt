@@ -59,7 +59,6 @@ fun DefaultTracksFlowScreen(viewModel: DefaultTracksViewModel, onBack: () -> Uni
     val drafts by viewModel.drafts.collectAsState()
     val context = LocalContext.current
     val isTablet = LocalConfiguration.current.screenWidthDp >= 600
-    val isAmber = LocalAppLook.current == AppLook.AMBER
     val backPresses = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -78,7 +77,7 @@ fun DefaultTracksFlowScreen(viewModel: DefaultTracksViewModel, onBack: () -> Uni
             val title = when (state) {
                 is DefaultTracksUiState.Applying -> "Applying changes"
                 is DefaultTracksUiState.Results -> "Finished"
-                else -> if (isEditorPage) (if (isAmber) editedFile?.displayName.orEmpty() else "Choose tracks") else "Default tracks"
+                else -> if (isEditorPage) "Choose tracks" else "Default tracks"
             }
             AppTopBar(
                 title = title,

@@ -57,7 +57,8 @@ class SmoothScreenTest {
     fun everythingIsWithinReachOnAPhoneHeldSideways() {
         show()
         for (text in listOf("Add videos", "Slow.mkv", "Already smooth", "It is in HDR", "Same size")) scrollTo(text)
-        composeTestRule.onNodeWithText("Start 1 video").assertIsDisplayed().assertIsEnabled().performClick()
+        // On a screen this short the button is at the end of the page
+        composeTestRule.onNodeWithText("Start 1 video").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
         verify(exactly = 1) { viewModel.start(false) }
     }
 

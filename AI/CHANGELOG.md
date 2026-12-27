@@ -7,9 +7,23 @@
 
 ## [Unreleased]
 
+🚀 NEW FEATURES
+- A new design for every screen, on phones and tablets.
+- A second look, Amber, that you can pick in Settings. It works in light and in dark.
+- Progress has its own design in each look: a ring in Teal, and numbered blocks that fill up in Amber.
+- A Jobs tab with every job, with filters, and "Clear finished". Home, Jobs and Settings are in a bar at the bottom, or at the side on a tablet.
+- "Open folder" on a finished split or merge.
+- Cleanup rules can be tried on a name, step by step, on a phone too.
+
 ⚡ IMPROVEMENTS
-- A new home screen with a large button for each task, and no more floating buttons over the list.
-- A Jobs tab with every job. Home, Jobs and Settings are in a bar at the bottom, or at the side on a tablet.
+- A video you pick opens straight in Split. What stood on the page before it is one tap away.
+- Cleanup rules, results and messages are in plain words.
+- Logs show the time only, and are named by day. The file you share is unchanged.
+- The guides are rewritten for the new screens, with one for Smooth seeking.
+
+🔧 BUG FIXES
+- Adding a cleanup rule with a pattern that is not valid no longer closes the form.
+- The steps shown for a cleaned name now treat capitals as the real rules do.
 
 ---
 

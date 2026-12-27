@@ -74,26 +74,27 @@ Custom user patterns are exercised by `CleanupEngineCustomRulesTest`.
 
 ## 5. UI test inventory
 
-| Screen | Test class | Mode |
-|---|---|---|
-| S1 Onboarding | `OnboardingScreenTest` | Compose |
-| S2 Library (phone) | `LibraryScreenTest` | Compose |
-| S2 Library (tablet) | `LibraryScreenTabletTest` | Compose |
-| S4 File Details | `FileDetailsScreenTest` | Compose |
-| S5 Split Config | `SplitConfigScreenTest` | Compose |
-| S6 Confirm | `SplitConfirmScreenTest` | Compose |
-| S7 Progress | `SplitProgressScreenTest` | Compose |
-| S8 Split Complete | `SplitResultScreenTest` | Compose |
-| S10 Merge Order | `MergeOrderScreenTest` | Compose |
-| S11 Merge Config | `MergeConfigScreenTest` | Compose |
-| S13 Merge Complete | `MergeResultScreenTest` | Compose |
-| S14 Jobs | `JobsScreenTest` | Compose |
-| S15 Settings | `SettingsScreenTest` | Compose |
-| S15a Cleanup Patterns | `CleanupPatternsScreenTest` | Compose |
-| S16 OSS Notices | `OssNoticesScreenTest` | Compose |
-| Dialogs (D1/D2/D3) | `ModalSheetsTest` | Compose |
-| **SAF picker flow** | `SafPickerFlowTest` | UI Automator |
-| **Install-update flow** | `UpdateInstallTest` | UI Automator (Android 12+ `PackageInstaller`) |
+| What | Test class |
+|---|---|
+| Home, jobs, the job sheet | `LibraryScreenTest` |
+| Going from Home to the other screens | `AppNavigationTest`, `nav/ScreenNavTest` |
+| Default tracks | `defaulttracks/DefaultTracksUiTest` |
+| Smooth seeking | `SmoothScreenTest` |
+| A phone held sideways | `SidewaysPhoneTest` |
+| Loading shapes and moving dots | `components/*Test` |
+| Pictures of the screens as they open | `ScreenshotTest` |
+| Pictures of every screen in both looks, phone and tablet, light and dark | `LooksScreenshotTest` |
+| Every button, switch and field of every screen, in both looks | `EveryButtonTest` |
+
+What each feature is tested by is in [FEATURE_CHECKLIST.md](FEATURE_CHECKLIST.md).
+The walk through the real app is `scripts/ci/app_walkthrough.py`.
+
+### Pictures
+
+After the device tests the workflow puts the pictures on the branch
+`test-pictures`, one commit for each run. The repository is
+public, so the tests use made-up names only. Never draw a real file name, an
+account or anything about a device.
 
 ## 6. Test fixture inventory
 
