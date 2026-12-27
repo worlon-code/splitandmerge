@@ -473,7 +473,7 @@ jobs:
           name: phone-test
           path: made
 
-      - run: python3 scripts/ci/publish_phone_test.py made
+      - run: bash scripts/ci/publish_phone_test.sh made
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
