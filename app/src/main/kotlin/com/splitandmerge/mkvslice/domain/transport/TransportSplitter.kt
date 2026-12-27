@@ -60,12 +60,12 @@ class TransportSplitter @Inject constructor(
         } catch (e: Exception) {
             Timber.e(e, "Can't open the video")
             val error = EngineError.InputUnreadable(job.sourceUri, "not found")
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(error, "Split failed")))
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = jobErrorMessage(error, "Split failed")))
             return@withContext
         }
 
         if (originalTotalSize < 0) {
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Could not determine source size"))
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "Could not determine source size"))
             return@withContext
         }
 
@@ -77,15 +77,15 @@ class TransportSplitter @Inject constructor(
         if (isByParts) {
             val N = job.requestedParts ?: 0
             if (N <= 0) {
-                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "number of parts must be >= 1"))
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "number of parts must be >= 1"))
                 return@withContext
             }
             if (N > originalTotalSize) {
-                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "more parts than bytes"))
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "more parts than bytes"))
                 return@withContext
             }
             if (N > MAX_PARTS) {
-                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Total parts exceed the limit of 65535"))
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "Total parts exceed the limit of 65535"))
                 return@withContext
             }
             totalParts = N
@@ -99,13 +99,13 @@ class TransportSplitter @Inject constructor(
             // By size
             val capBytes = job.targetCapBytes
             if (capBytes == null || capBytes <= 0) {
-                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Byte split requires a target cap size"))
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "Byte split requires a target cap size"))
                 return@withContext
             }
             val payloadSize = payloadCap(capBytes, originalFilename)
             val count = partCount(originalTotalSize, capBytes, originalFilename)
             if (count > MAX_PARTS) {
-                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Total parts exceed the limit of 65535"))
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "Total parts exceed the limit of 65535"))
                 return@withContext
             }
             totalParts = count.toInt()
@@ -145,7 +145,7 @@ class TransportSplitter @Inject constructor(
                         "and only ${formatFileSize(v.have)} is free in the output folder."
                 }
             }
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = msg))
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = msg))
             Timber.e("Storage pre-flight failed: $msg")
             return@withContext
         }
@@ -155,7 +155,7 @@ class TransportSplitter @Inject constructor(
         } else {
             DocumentFile.fromTreeUri(context, outDirUri)
         } ?: run {
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Output folder not reachable"))
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "Output folder not reachable"))
             return@withContext
         }
 
@@ -363,7 +363,7 @@ class TransportSplitter @Inject constructor(
             if (subfolder !== outDir && subfolder.listFiles().isEmpty()) subfolder.delete()
             // A job the user cancelled stays cancelled instead of turning into a failure
             if (jobDao.getById(jobId)?.status != JobStatus.CANCELLED) {
-                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(e, "Split failed")))
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = jobErrorMessage(e, "Split failed")))
             }
         }
     }

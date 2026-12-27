@@ -649,7 +649,10 @@ def split_structural():
                 back()
         if find("Open folder"):
             left = tap_away("Open folder", "Split done")
-            time.sleep(2)
+            for _ in range(20):  # the files app can take a while to list the files
+                if any("part001" in x for x in texts()):
+                    break
+                time.sleep(1)
             t = screen("10_split_5b_open_folder")
             check("split result: Open folder shows the parts' folder", left and any("part001" in x for x in t), str(t)[:300])
             for _ in range(4):
@@ -993,6 +996,14 @@ def job_status(name):
     return state(hit[0]) if hit else None
 
 
+def percent_of(name):
+    """The percent that the list shows next to a running job."""
+    ns = nodes()
+    row = find(name, ns, contains=True)
+    hit = [n for n in ns if row and re.fullmatch(r"\d+%", n.text or "") and row.b[1] - 60 <= n.xy[1] <= row.b[3] + 120]
+    return int(hit[0].text[:-1]) if hit else None
+
+
 def to_library():
     """From a job's page, or from the result that it turns into when the job is done."""
     for _ in range(5):
@@ -1137,6 +1148,14 @@ def several_jobs_at_once():
         wait("Cancel job" if name == "batch0" else "Remove from queue", 10)
         tap("Close")
     tap("Jobs")
+    if PHONE:
+        first = last = percent_of("batch0")
+        end = time.time() + 90
+        while first is not None and last == first and time.time() < end:
+            time.sleep(3)
+            last = percent_of("batch0")
+        check("several jobs: the percent goes on after two more videos were picked",
+              first is not None and last is not None and last > first, f"{first}% then {last}%")
     hold("batch2")
     for name in ("batch1", "batch0"):
         tap(name, contains=True)

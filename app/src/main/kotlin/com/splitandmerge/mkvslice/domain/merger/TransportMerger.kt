@@ -51,7 +51,7 @@ class TransportMerger @Inject constructor(
         // 1. Pre-flight check (headers only, no output stream opened yet)
         val preFlight = preFlightEvaluator.evaluate(partUris)
         if (preFlight is PreFlightResult.Block) {
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = preFlight.reason))
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = preFlight.reason))
             return@withContext
         }
 
@@ -74,7 +74,7 @@ class TransportMerger @Inject constructor(
                         "and only ${formatFileSize(v.have)} is free in the output folder."
                 }
             }
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = msg))
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = msg))
             Timber.e("Storage pre-flight failed for merge: $msg")
             return@withContext
         }
@@ -87,7 +87,7 @@ class TransportMerger @Inject constructor(
                 FrameCodec.readHeader(inp)
             } ?: throw IOException("Failed to read header of last part")
         } catch (e: Exception) {
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "cannot reconstruct — last part missing"))
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "cannot reconstruct — last part missing"))
             return@withContext
         }
 
@@ -129,7 +129,7 @@ class TransportMerger @Inject constructor(
             }
             frameTrailer ?: throw IOException("Failed to read trailer of last part")
         } catch (e: Exception) {
-            jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "cannot reconstruct — last part missing"))
+            jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "cannot reconstruct — last part missing"))
             return@withContext
         }
 
@@ -152,7 +152,7 @@ class TransportMerger @Inject constructor(
 
         val outputDocFile = baseOutDir.createFile(mimeTypeFor(outputName), outputName)
             ?: run {
-                jobDao.upsert(job.copy(status = JobStatus.FAILED, errorMessage = "Could not create output file"))
+                jobDao.upsert(job.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = "Could not create output file"))
                 return@withContext
             }
 
@@ -244,7 +244,7 @@ class TransportMerger @Inject constructor(
                 // Size mismatch
                 jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
                 jobDao.upsert(job.copy(
-                    status = JobStatus.FAILED,
+                    status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(),
                     errorMessage = "size mismatch: expected ${formatFileSize(originalTotalSize)}, wrote ${formatFileSize(bytesWritten)}. " +
                         "The file was kept as \"${keptName}\"."
                 ))
@@ -252,7 +252,7 @@ class TransportMerger @Inject constructor(
                 // Row 12: Whole-file SHA-256 mismatch
                 jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
                 jobDao.upsert(job.copy(
-                    status = JobStatus.FAILED,
+                    status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(),
                     errorMessage = "hash mismatch: the merged file is not the same as the original, so a part may be damaged. " +
                         "The file was kept as \"${keptName}\"."
                 ))
@@ -275,7 +275,7 @@ class TransportMerger @Inject constructor(
             if (currentJob?.status != JobStatus.CANCELLED) {
                 val errorMsg = jobErrorMessage(e, "Merge failed")
                 jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
-                jobDao.upsert(currentJob!!.copy(status = JobStatus.FAILED, errorMessage = errorMsg))
+                jobDao.upsert(currentJob!!.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = errorMsg))
             }
         }
     }

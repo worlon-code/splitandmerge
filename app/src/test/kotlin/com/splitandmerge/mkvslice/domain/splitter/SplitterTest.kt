@@ -197,6 +197,7 @@ class SplitterTest {
 
         val saved = slot<JobEntity>()
         coVerify { jobDao.upsert(capture(saved)) }
+        assertTrue("ended at ${saved.captured.updatedAt}, the time of the last progress", saved.captured.updatedAt > 1000L)
         assertEquals(JobStatus.FAILED, saved.captured.status)
         assertTrue(saved.captured.errorMessage!!.startsWith("Cannot read"))
         assertFalse(saved.captured.errorMessage!!.contains("secret-name"))

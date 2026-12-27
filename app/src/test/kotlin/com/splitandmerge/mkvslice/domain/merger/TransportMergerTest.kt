@@ -352,6 +352,7 @@ class TransportMergerTest {
 
         val slotJob = slot<JobEntity>()
         coVerify { jobDao.upsert(capture(slotJob)) }
+        assertTrue("ended at ${slotJob.captured.updatedAt}", slotJob.captured.updatedAt > 1000L)
         assertEquals(JobStatus.FAILED, slotJob.captured.status)
         assertEquals("corrupted part", slotJob.captured.errorMessage)
     }

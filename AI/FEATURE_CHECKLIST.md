@@ -71,16 +71,16 @@ What the "after" column says, per screen:
 | APP-01 | Open the app for the first time | A dialog asks for a save folder; the app can't be used until one is picked | walkthrough: "first run asks for a folder"<br>walkthrough: "library opens after the folder is chosen"<br>unit: FirstRunCheckerTest "isFirstRun returns true when defaultOutputFolderUri is blank" | both | passed | passed |
 | APP-02 | Pick an unusable folder in the first-run dialog | A folder problem message; the first-run dialog stays | _logic only_ · unit: OutputFolderValidatorTest "test_insufficientSpace_returnsInsufficientSpaceWithCorrectBytes" | both | logic tests passed | logic tests passed |
 | APP-03 | Open the app later | Goes straight to Home, no dialog | _logic only_ · unit: FirstRunCheckerTest "isFirstRun returns false when defaultOutputFolderUri is set" | both | logic tests passed | logic tests passed |
-| APP-04 | Start the app on Android 13+ without the notification permission | Android asks whether to allow notifications | no automated test | both | read in code, not run | read in code, not run |
+| APP-04 | Start the app on Android 13+ without the notification permission | Android asks whether to allow notifications | walkthrough: "first start: Android asks about notifications" | both | read in code, not run | passed |
 | APP-05 | Open a video from a file manager or another app, app closed | The video's details open, with Home behind | walkthrough: "open from another app: its video shows, with this app closed" | both | passed | passed |
 | APP-06 | Open a video from another app while the app is open | The video's details open | walkthrough: "open from another app: its video shows, with this app open" | both | passed | passed |
 | APP-07 | Upgrade from an older version | Jobs, settings, cleanup rules and the saved folder are kept | _logic only_ · device: Migration_3_4Test "migrate_3_to_4_succeeds_andSeedsBuiltins"<br>device: Migration_6_7Test "migrate_6_to_7_keeps_jobs_and_adds_an_empty_output_address"<br>device: Migration_7_8Test "migrate_7_to_8_keeps_every_track_of_older_jobs"<br>device: Migration_8_9Test "migrate_8_to_9_keeps_older_jobs"<br>unit: FolderUriMigrationTest "migrates legacy folder URI to DataStore when DataStore is blank" | both | logic tests passed | logic tests passed |
 | APP-08 | Press Back or a button twice quickly | Only one screen opens or closes | screen test: ScreenNavTest "aSecondPressOnBack_leavesTheScreenBehindIt"<br>screen test: ScreenNavTest "aSecondPressOnAButton_opensTheScreenOnce" | both | passed | passed |
-| APP-09 | Start the app after it was closed during jobs | Start picture stays until the clean-up is done; waiting jobs go on | no automated test | both | read in code, not run | read in code, not run |
-| APP-10 | First folder with under 1 GB free | Not accepted, with the reason | no automated test | both | read in code, not run | read in code, not run |
-| APP-11 | Turn the device, or come back from recent apps, after opening a video from another app | The video does not open a second time | no automated test | both | read in code, not run | read in code, not run |
-| APP-12 | Switch light and dark | Status bar icons stay readable | no automated test | both | read in code, not run | read in code, not run |
-| APP-13 | Everything the app says for a moment (play, share, put back, back up, stop) | Same messages, or clearer ones | no automated test | both | read in code, not run | read in code, not run |
+| APP-09 | Start the app after it was closed during jobs | Start picture stays until the clean-up is done; waiting jobs go on | walkthrough: "closed during jobs: the waiting job goes on at the next start"<br>walkthrough: "closed during jobs: the job that was stopped says so" | both | read in code, not run | passed |
+| APP-10 | First folder with under 1 GB free | Not accepted, with the reason | screen test: EveryButtonTest "aFolderWithoutRoomIsRefusedWithTheReason"<br>unit: OutputFolderValidatorTest "test_firstFolderWithUnderOneGigabyteFree_isNotAccepted" | both | read in code, not run | passed |
+| APP-11 | Turn the device, or come back from recent apps, after opening a video from another app | The video does not open a second time | walkthrough: "opened from another app: the page stays when the phone is turned"<br>walkthrough: "opened from another app: one step back is Home, so it opened once"<br>walkthrough: "opened from another app: it doesn't come back when the phone is turned" | both | read in code, not run | passed |
+| APP-12 | Switch light and dark | Status bar icons stay readable | walkthrough: "Light: the icons of the status bar fit"<br>walkthrough: "Dark: the icons of the status bar fit" | both | read in code, not run | passed |
+| APP-13 | Everything the app says for a moment (play, share, put back, back up, stop) | Same messages, or clearer ones | unit: MomentMessagesTest "playing and sharing say when no app can do it"<br>unit: MomentMessagesTest "playing says when the video is gone or can't be opened"<br>unit: MomentMessagesTest "opening a folder says when it can't be done"<br>screen test: EveryButtonTest "rulesSayWhatWentWrongAndWhenNothingIsLeft"<br>screen test: EveryButtonTest "aJobThatWontStopIsToldAfterSomeSeconds" | both | read in code, not run | passed |
 | APP-14 | Open the app for the first time | A tour of three pages, with Next, Back and Skip; the last page has design, colour, and light or dark; then the question for a folder (APP-01) | screen test: EveryButtonTest "theTourCanBeReadOrSkipped"<br>walkthrough: "tour: opens on the first start, and can be skipped"<br>walkthrough: "tour: asks for design, colour, and light or dark"<br>pictures: LooksScreenshotTest "tourOnATablet" | both | new, asked for on 2026-12-27 | passed |
 
 ### Home / Library
@@ -106,14 +106,14 @@ What the "after" column says, per screen:
 | HOME-17 | Click a row on a tablet | The right pane shows type, status, created time, error, and a button to open it | walkthrough: "tablet: a failed job opens its details" | tablet | passed | passed |
 | HOME-18 | Open the app after a change to a video was cut off | "Interrupted Change Detected" asks Rollback or Dismiss | _logic only_ · unit: InterruptedChangeTest "aJobAtWork_isNotTakenForAnInterruptedOne"<br>unit: InterruptedChangeTest "theJournalOfADeletedJob_isRemoved" | both | logic tests passed | logic tests passed |
 | HOME-19 | Choose Rollback | The file is put back; a message says so or says why not | _logic only_ · unit: InterruptedChangeTest "aRollbackThatFails_isTold"<br>unit: DefaultTracksEngineTest "testFlagJournalRollbackByteIdentical" | both | logic tests passed | logic tests passed |
-| HOME-20 | Choose Dismiss | The question closes and the file is left as it is | no automated test | both | read in code, not run | read in code, not run |
-| HOME-21 | Side bar's Home on a tablet | Clears the chosen job | no automated test | both | read in code, not run | read in code, not run |
+| HOME-20 | Choose Dismiss | The question closes and the file is left as it is | screen test: EveryButtonTest "anInterruptedChangeCanBeLeftAsItIs"<br>unit: InterruptedChangeTest "severalChanges_areAskedAboutOneAtATime_andDismissLeavesTheVideoAlone" | both | read in code, not run | passed |
+| HOME-21 | Side bar's Home on a tablet | Clears the chosen job | screen test: EveryButtonTest "homeInTheSideBarOfATabletClosesTheChosenJob" | both | read in code, not run | passed |
 | HOME-22 | Nothing chosen on a tablet | "Select a job from the list to view details" | pictures: LooksScreenshotTest "homeOnATablet" | both | read in code, not run | seen in pictures |
-| HOME-23 | Several cut-off changes | Asked one at a time, only while no job runs | no automated test | both | read in code, not run | read in code, not run |
+| HOME-23 | Several cut-off changes | Asked one at a time, only while no job runs | screen test: EveryButtonTest "anInterruptedChangeCanBeLeftAsItIs"<br>unit: InterruptedChangeTest "severalChanges_areAskedAboutOneAtATime_andDismissLeavesTheVideoAlone"<br>unit: InterruptedChangeTest "aJobAtWork_isNotTakenForAnInterruptedOne" | both | read in code, not run | passed |
 | HOME-24 | Jobs tab: All, Running, Done, Failed, Cancelled | Only those jobs show | screen test: EveryButtonTest "jobsAreFilteredAndCleared"<br>unit: JobTextTest "everyJobIsFoundUnderOneFilterBesidesAll" | both | new, approved on 2026-12-27 | passed |
 | HOME-25 | Jobs tab: "Clear finished" | Asks first, then takes finished jobs off the list; the videos stay | screen test: EveryButtonTest "jobsAreFilteredAndCleared"<br>unit: LibraryViewModelTest "clearFinishedOnlyTakesFinishedJobsOffTheList" | both | new, approved on 2026-12-27 | passed |
 | HOME-26 | Jobs tab: press and hold a job, or menu, "Select jobs" | Jobs get a tick box; a tap ticks or unticks; the title counts them; "Select all", "Select none" and Close; only shown jobs count | screen test: EveryButtonTest "severalJobsAreCancelledOrDeletedTogether"<br>pictures: LooksScreenshotTest "selectedJobsOnAPhone", "selectedJobsOnATablet" | both | new, asked for by the owner on 2026-12-28 | passed |
-| HOME-27 | Jobs tab: "Cancel" for several jobs | Asks first; the ones that run or wait stop, with none of them starting in between, and stay in the list as Cancelled | screen test: EveryButtonTest "severalJobsAreCancelledOrDeletedTogether"<br>unit: LibraryViewModelTest "severalJobsAreCancelledWithOneRequest"<br>walkthrough: "several jobs: all three are cancelled, and none of them ran in between" | both | new, asked for by the owner on 2026-12-28 | passed |
+| HOME-27 | Jobs tab: "Cancel" for several jobs | Asks first; the ones that run or wait stop, with none of them starting in between, and stay in the list as Cancelled | screen test: EveryButtonTest "severalJobsAreCancelledOrDeletedTogether"<br>unit: LibraryViewModelTest "severalJobsAreCancelledWithOneRequest"<br>walkthrough: "several jobs: all three are cancelled, and none of them ran in between" | both | new, asked for by the owner on 2026-12-28 | FAILED: several jobs: all three are cancelled, and none of them ran in between |
 | HOME-28 | Jobs tab: "Delete" for several jobs | Asks first; the ones that ended leave the list, videos and finished parts stay; a job that runs or waits stays until it is cancelled | screen test: EveryButtonTest "severalJobsAreCancelledOrDeletedTogether"<br>device: JobDaoTest "deletingSeveralJobsLeavesTheOnesAtWorkAndTheRest"<br>unit: LibraryViewModelTest "severalJobsAreDeletedInOneGoAndNoFileIsTouched"<br>walkthrough: "several jobs: every video and finished part is still there" | both | new, asked for by the owner on 2026-12-28 | passed |
 
 ### Job details sheet
@@ -127,7 +127,7 @@ What the "after" column says, per screen:
 | JOB-05 | Tap Resume | Only the missing parts are made | walkthrough: "resume: the finished parts are not made again"<br>device: SplitMergeRoundTripTest "anInterruptedSplitMakesOnlyTheMissingPart" | both | passed | passed |
 | JOB-06 | Tap Start over | All parts are made again | _logic only_ · device: JobDaoTest "retryingASplitDropsThePartsOfTheLastRun" | both | logic tests passed | logic tests passed |
 | JOB-07 | Tap Delete row | The job leaves the list; files stay | _logic only_ · unit: LibraryViewModelTest "testDeleteJobIntentDeletesRow" | both | logic tests passed | logic tests passed |
-| JOB-08 | Open the sheet on a wide tablet | The sheet is at most 600 dp wide | no automated test | tablet | read in code, not run | read in code, not run |
+| JOB-08 | Open the sheet on a wide tablet | The sheet is at most 600 dp wide | walkthrough: "tablet: a sheet is at most 600 dp wide, in the middle" | tablet | read in code, not run | passed |
 | JOB-09 | Time line on the sheet | "Finished at", "Failed at" or "Cancelled at" | screen test: EveryButtonTest "aFailedSplitCanBeResumedStartedOverAndDeleted"<br>pictures: LooksScreenshotTest "jobDetailsOnAPhone" | both | read in code, not run | passed |
 | JOB-10 | Sheet of a finished job | Only the delete button; the sheet opens at full height | screen test: EveryButtonTest "otherJobsHaveTheirOwnButtons" | both | read in code, not run | passed |
 
@@ -192,9 +192,9 @@ What the "after" column says, per screen:
 | CONF-01 | Tap Continue | Name, mode, parts or size, left-out track counts, estimated size and number of files, destination | walkthrough: "10_split: job finishes" | both | passed | passed |
 | CONF-02 | Read the note | Normal split: cuts at keyframes. Byte split: parts don't play until merged | screen test: EveryButtonTest "everyChoiceOfAnExactByteCopy"<br>pictures: LooksScreenshotTest "splitReviewOnAPhone" | both | read in code, not run | passed |
 | CONF-03 | Tap Start Lossless Split | One job is queued and its progress shows | walkthrough: "10_split: job finishes"<br>unit: SplitConfigViewModelTest "aSplitStartsAlsoWhenItsScreenIsGoneBeforeTheJobIsStored" | both | passed | passed |
-| CONF-04 | Go back | Setup with the same choices | no automated test | both | read in code, not run | read in code, not run |
+| CONF-04 | Go back | Setup with the same choices | walkthrough: "split: going back from the last look keeps the choices" | both | read in code, not run | passed |
 | CONF-05 | Estimates before starting | Size per part and "About N files" | unit: SplitSummaryTest "with a size limit the number is a guess, and is called one"<br>pictures: LooksScreenshotTest "splitReviewOnAPhone" | both | read in code, not run | logic tests passed, seen in pictures |
-| CONF-06 | Start twice quickly | One job | no automated test | both | read in code, not run | read in code, not run |
+| CONF-06 | Start twice quickly | One job | walkthrough: "split: Start tapped twice makes one job" | both | read in code, not run | passed |
 
 ### Split several videos
 
@@ -210,7 +210,7 @@ What the "after" column says, per screen:
 | MANY-08 | Empty name | An error under that name | unit: SplitManyViewModelTest "it can't start without a name, a size, a folder, or while files are being read"<br>pictures: LooksScreenshotTest "splitSeveralOnAPhone" | both | read in code, not run | logic tests passed, seen in pictures |
 | MANY-09 | While reading | "Reading the video..." per row and on the button | unit: SplitManyViewModelTest "the texts say what will happen" | both | read in code, not run | logic tests passed |
 | MANY-10 | Video that fits in one part | "stays in 1 part" | unit: SplitSummaryTest "a video that fits in one part is not said to be split" | both | read in code, not run | logic tests passed |
-| MANY-11 | Mode at the start | "Both", as for one video | no automated test | both | read in code, not run | read in code, not run |
+| MANY-11 | Mode at the start | "Both", as for one video | walkthrough: "several videos: they start by number and under a size" | both | read in code, not run | passed |
 
 ### Progress and job running
 
@@ -227,12 +227,12 @@ What the "after" column says, per screen:
 | PROG-09 | Turn the screen off during a long job | The job finishes | walkthrough: "screen off: a long split finishes" | both | passed | passed |
 | PROG-10 | Kill the app during a job, open it again | The job is Failed with "The app was closed before this job was done"; a split can resume | walkthrough: "resume: the split finishes" | both | passed | passed |
 | PROG-11 | Let Android's 6-hour background limit end the work (Android 15) | The job stops and says why; waiting jobs run when the app is opened | walkthrough: "time limit: the job says why it stopped"<br>walkthrough: "time limit: the waiting job runs once the app is open again" | both | passed | passed |
-| PROG-12 | Look at the notification | Title by job type with the percent done, file or step, progress bar, Cancel action; tapping opens the app | no automated test | both | read in code, not run | read in code, not run |
-| PROG-13 | Tap Cancel in the notification | The current job is cancelled | no automated test | both | read in code, not run | read in code, not run |
+| PROG-12 | Look at the notification | Title by job type with the percent done, file or step, progress bar, Cancel action; tapping opens the app | walkthrough: "notification: Smooth seeking shows its percent"<br>walkthrough: "notification: the bar has the same percent"<br>walkthrough: "notification: it says which video, and has Cancel"<br>walkthrough: "notification: the percent goes up while the app is in the background"<br>walkthrough: "notification: a tap opens the app"<br>unit: PiecesTest "the notification says how much is done, for every kind of job" | both | read in code, not run | passed |
+| PROG-13 | Tap Cancel in the notification | The current job is cancelled | walkthrough: "notification: Cancel stops the job"<br>walkthrough: "notification: it goes away with the job" | both | read in code, not run | passed |
 | PROG-14 | A job fails or is cancelled while on this screen | "Execution Failed" or "Job Cancelled" and Go Back | screen test: EveryButtonTest "aStoppedJobSaysWhyAndGoesBack" | both | read in code, not run | passed |
 | PROG-15 | Speed | MB/s, or "1.5x" for Smooth seeking | screen test: EveryButtonTest "aRunningAndAWaitingJobCanBeStopped"<br>unit: SplitterTest "the speed of a split is given in MB per second" | both | read in code, not run | passed |
 | PROG-16 | Every step text | Waiting, analyzing, splitting part x of y, finalizing; merge steps 1 to 3 (staging, merging, copying) and "part x of y" for exact parts; four Smooth seeking steps | unit: JobProgressViewModelTest "the label names the part that is being made"<br>unit: JobProgressViewModelTest "the label of a merge goes with its percentage"<br>unit: JobProgressViewModelTest "a smooth seeking job says which of its steps it is at" | both | read in code, not run | logic tests passed |
-| PROG-17 | Job that won't stop within 5 seconds | A message that it is being forced to stop | no automated test | both | read in code, not run | read in code, not run |
+| PROG-17 | Job that won't stop within 5 seconds | A message that it is being forced to stop | screen test: EveryButtonTest "aJobThatWontStopIsToldAfterSomeSeconds" | both | read in code, not run | passed |
 | PROG-18 | Job finishes while open | The result opens by itself | walkthrough: "10_split: job finishes" | both | read in code, not run | passed |
 | PROG-19 | Phone held sideways | Everything can be reached | screen test: SidewaysPhoneTest "aRunningJobCanBeCancelled" | both | read in code, not run | passed |
 | PROG-20 | Progress while a job runs, in each look | The first look shows a ring, the second a row of numbered part blocks that fill up. Both show the same facts | pictures: LooksScreenshotTest "progressOnAPhone"<br>pictures: LooksScreenshotTest "progressOnATablet"<br>screen test: EveryButtonTest "aRunningAndAWaitingJobCanBeStopped" | both | new, asked for on 2026-12-27 | passed |
@@ -242,15 +242,15 @@ What the "after" column says, per screen:
 | ID | What the user does | Expected result | Automated test | Phone/tablet | Before redesign | After redesign |
 |---|---|---|---|---|---|---|
 | SRES-01 | Open a finished split | Number of parts and each part's name and size | walkthrough: "10_split: job finishes"<br>unit: SplitResultViewModelTest "test_loadResult_jobExistsWithParts_emitsOutputsList" | both | passed | passed |
-| SRES-02 | Play the parts / check them | Parts hold every frame once and keep every track | walkthrough: "split: parts hold every frame once"<br>walkthrough: "split: parts keep every track" | both | passed | passed |
+| SRES-02 | Play the parts / check them | Parts hold every frame once and keep every track | walkthrough: "split: parts hold every frame once"<br>walkthrough: "split: parts keep every track" | both | passed | FAILED: split: parts hold every frame once, split: parts keep every track |
 | SRES-03 | Tap Share on a part | Android's share list; a message if the file is gone | walkthrough: "split result: Share opens something" | both | passed | passed |
 | SRES-04 | Tap Merge these parts back | The merge list with these parts | walkthrough: "split result: Merge back lists the parts"<br>unit: MergeOrderViewModelTest "test_openedFromASplit_startsWithItsParts" | both | passed | passed |
 | SRES-05 | Do the same for a split made by an old version | A message says how to add the parts by hand | _logic only_ · unit: MergeOrderViewModelTest "test_openedFromAnOldSplit_saysHowToAddThem" | both | logic tests passed | logic tests passed |
-| SRES-06 | Tap Home or Back to Library | Home | no automated test | both | read in code, not run | read in code, not run |
+| SRES-06 | Tap Home or Back to Library | Home | walkthrough: "split result: its way back leads to Home" | both | read in code, not run | passed |
 | SRES-07 | Open a result whose job is gone | "Error Loading Result" | _logic only_ · unit: SplitResultViewModelTest "test_loadResult_jobNotFound_emitsError" | both | logic tests passed | logic tests passed |
 | SRES-08 | Open on a phone held sideways | Parts and buttons are reachable | screen test: SidewaysPhoneTest "aSplitResultShowsItsPartsAndButtons" | phone | passed | passed |
 | SRES-09 | Part without a known size or address | "Size: —", no share button | unit: SplitResultViewModelTest "test_loadResult_partsWithNullSize_fallsBackToZero" | both | read in code, not run | logic tests passed |
-| SRES-10 | Tap Open folder on a finished split | Android opens the folder of the parts | walkthrough: "split result: Open folder shows the parts' folder" | both | new, approved on 2026-12-27 | passed |
+| SRES-10 | Tap Open folder on a finished split | Android opens the folder of the parts | walkthrough: "split result: Open folder shows the parts' folder" | both | new, approved on 2026-12-27 | FAILED: split result: Open folder shows the parts' folder |
 
 ### Merge: order parts
 
@@ -278,7 +278,7 @@ What the "after" column says, per screen:
 | MCFG-03 | Pick a folder | Checked, shown by name, remembered | _logic only_ · unit: MergeConfigViewModelTest "onFolderPicked_validUri_callsValidator_persistsToDataStore_andClearsDialog" | both | logic tests passed | logic tests passed |
 | MCFG-04 | Start with a folder that is gone | Told before a job is made | _logic only_ · unit: MergeConfigViewModelTest "aFolderThatIsGone_isSaidBeforeAJobIsMade" | both | logic tests passed | logic tests passed |
 | MCFG-05 | Tap Start Merge (also twice) | One job | walkthrough: "20_merge: job finishes"<br>unit: MergeConfigViewModelTest "startPressedTwice_makesOneJob" | both | passed | passed |
-| MCFG-06 | Merge folder too small for all parts | Told before the job is made | no automated test | both | read in code, not run | read in code, not run |
+| MCFG-06 | Merge folder too small for all parts | Told before the job is made | unit: MergeConfigViewModelTest "aFolderTooSmallForAllParts_isToldBeforeAJobIsMade" | both | read in code, not run | logic tests passed |
 
 ### Merge: outcome and result screen
 
@@ -291,7 +291,7 @@ What the "after" column says, per screen:
 | MRES-05 | Open the result | Name, size, length, container, audio and subtitle track counts, chapters, attachments, time taken | walkthrough: "20_merge: job finishes"<br>unit: MergeResultViewModelTest "the saved address is used first, without searching the folder" | both | passed | passed |
 | MRES-06 | Tap Play Video | The usual player opens; a message if none or the file is gone | walkthrough: "merge result: Play Video opens something" | both | passed | passed |
 | MRES-07 | Tap Share File | Android's share list | screen test: SidewaysPhoneTest "aMergeResultShowsItsDetailsAndButtons" | both | read in code, not run | passed |
-| MRES-08 | Tap Home or Back to Library | Home | no automated test | both | read in code, not run | read in code, not run |
+| MRES-08 | Tap Home or Back to Library | Home | walkthrough: "merge result: its way back leads to Home" | both | read in code, not run | passed |
 | MRES-09 | Open after the file was moved | An explanation, not a crash | _logic only_ · unit: MergeResultViewModelTest "a merged file that was moved is explained" | both | logic tests passed | logic tests passed |
 | MRES-10 | Open on a short screen or sideways | Details and buttons are reachable | walkthrough: "merge result: a short screen shows the details and the buttons"<br>screen test: SidewaysPhoneTest "aMergeResultShowsItsDetailsAndButtons" | phone | passed | passed |
 | MRES-11 | Merged several | "Chapters" and "Attachments" rows when there are any | pictures: LooksScreenshotTest "mergeResultOnAPhone" | both | read in code, not run | seen in pictures |
@@ -308,7 +308,7 @@ What the "after" column says, per screen:
 | SMO-05 | Tick, untick or remove a video | The button counts the chosen ones | screen test: SmoothScreenTest "videosAndTheSizeAreChosenWithATap" | both | passed | passed |
 | SMO-06 | Choose Smaller, Same size or Better | The note and estimate change; the output follows | screen test: SmoothScreenTest "videosAndTheSizeAreChosenWithATap"<br>unit: EncoderChoiceTest "theUsersChoiceChangesTheSize" | both | passed | passed |
 | SMO-07 | Read the time estimate | A guess, better after this device has done one | _logic only_ · unit: SmoothResultTest "theTimeGoesWithTheNumberOfPixels" | both | logic tests passed | logic tests passed |
-| SMO-08 | Pick an output folder | Shown by name, checked and remembered | no automated test | both | read in code, not run | read in code, not run |
+| SMO-08 | Pick an output folder | Shown by name, checked and remembered | walkthrough: "smooth seeking: the folder 'other' is shown by its name"<br>walkthrough: "smooth seeking: the folder 'other' is remembered" | both | read in code, not run | passed |
 | SMO-09 | Start with low battery or little space | "Before you start" with Start anyway or Cancel | screen test: SmoothScreenTest "aWarningCanBeOverruledAndTheScreenClosesAfterTheStart"<br>unit: SmoothViewModelTest "too little space asks first" | both | passed | passed |
 | SMO-10 | Start with a folder that is gone | Told, no job | _logic only_ · unit: SmoothViewModelTest "a folder that is gone stops the start" | both | logic tests passed | logic tests passed |
 | SMO-11 | Tap Start | One job per chosen video, in order; back to Home | walkthrough: "smooth seeking, a folder: three new videos"<br>unit: SmoothViewModelTest "each chosen video becomes a job, in the order of the list" | both | passed | passed |
@@ -322,7 +322,7 @@ What the "after" column says, per screen:
 | SMO-19 | Start of a Smooth seeking job | "Checking the fastest way on this phone" | pictures: LooksScreenshotTest "progressSmoothOnAPhone" | both | read in code, not run | seen in pictures |
 | SMO-20 | Longest jump on the result | "At most x seconds apart", may arrive a little later | pictures: LooksScreenshotTest "smoothResultOnAPhone" | both | read in code, not run | seen in pictures |
 | SMO-21 | Tick a video that is already smooth | Allowed; one that can't be done has no tick | unit: SmoothViewModelTest "a video that can't be done says why and can't be chosen"<br>screen test: EveryButtonTest "smoothSeekingHasEveryChoice" | both | read in code, not run | passed |
-| SMO-22 | Folder without videos | "There are no videos in this folder." | no automated test | both | read in code, not run | read in code, not run |
+| SMO-22 | Folder without videos | "There are no videos in this folder." | walkthrough: "smooth seeking: a folder without videos says so" | both | read in code, not run | passed |
 | SMO-23 | Each row | Seconds between jump points, and size | screen test: EveryButtonTest "smoothSeekingHasEveryChoice"<br>pictures: LooksScreenshotTest "smoothSeekingOnAPhone" | both | read in code, not run | passed |
 | SMO-24 | Start button while looking | "Looking at the videos... x of y", "No video chosen", "Start N videos" | unit: SmoothViewModelTest "the texts say what is going on"<br>screen test: EveryButtonTest "smoothSeekingHasEveryChoice" | both | read in code, not run | passed |
 | SMO-25 | "Before you start" | Three separate warnings: output folder, the phone's own storage, battery under 20% | unit: SmoothViewModelTest "too little space asks first"<br>screen test: SmoothScreenTest "aWarningCanBeOverruledAndTheScreenClosesAfterTheStart" | both | read in code, not run | passed |
@@ -351,7 +351,7 @@ What the "after" column says, per screen:
 | DEF-17 | Folder limits reached | A note says what was left out | unit: FolderScanNoticeTest "saysWhatWasLeftOut" | both | read in code, not run | logic tests passed |
 | DEF-18 | Forced switch | Only with a chosen subtitle | screen test: EveryButtonTest "theTracksOfOneFileAreChosen"<br>screen test: DefaultTracksUiTest "testTrackEditorSubtitleForced" | both | read in code, not run | passed |
 | DEF-19 | Cancel while files are read | Works; Back is off while scanning or changing | unit: DefaultTracksViewModelTest "testStateMachineTransitionsAndCancel" | both | read in code, not run | logic tests passed |
-| DEF-20 | No permission to change a file | A message | no automated test | both | read in code, not run | read in code, not run |
+| DEF-20 | No permission to change a file | A message | unit: MomentMessagesTest "a place that the app may not change is not taken" | both | read in code, not run | logic tests passed |
 
 ### Rename videos
 
@@ -360,7 +360,7 @@ What the "after" column says, per screen:
 | REN-01 | Open from Settings > Rename Videos | Select Video Files, Select Directory, Include Subfolders | walkthrough: "Rename videos opens"<br>screen test: ScreenshotTest "captureRenameSourcePicker" | both | passed | passed |
 | REN-02 | Pick video files | Preview of old and new names | _logic only_ · unit: RenameRepositoryTest "testScanPickedFiles" | both | logic tests passed | logic tests passed |
 | REN-03 | Pick a folder | Its videos are listed with a count while scanning | walkthrough: "rename: the file list and its buttons are on the screen" | both | passed | passed |
-| REN-04 | Turn on Include Subfolders | Subfolders are scanned too | no automated test | both | read in code, not run | read in code, not run |
+| REN-04 | Turn on Include Subfolders | Subfolders are scanned too | walkthrough: "rename: without subfolders the video in one isn't found"<br>walkthrough: "rename: with subfolders it is found" | both | read in code, not run | passed |
 | REN-05 | Scan a very big or deep folder | Stops at 1000 files or 5 levels and says what was left out | _logic only_ · unit: FolderScanNoticeTest "saysWhatWasLeftOut"<br>unit: RenameVideosViewModelApplyTest "test_folderScanSaysWhatItLeftOut" | both | logic tests passed | logic tests passed |
 | REN-06 | Open, fold and unfold Cleanup Rules; tick or untick rules, Select All | The new names follow | unit: RenameVideosViewModelApplyTest "test9_secondBatchKeepsCleanupPatternsSelected"<br>walkthrough: "rename: a second folder in one visit is cleaned too" | both | passed | passed |
 | REN-07 | Add a rule from the preview (regex, label, replacement) | Saved and applied; unticked rules stay unticked | _logic only_ · unit: RenameVideosViewModelApplyTest "test10_newPatternDoesNotTickTheOnesTheUserUnticked" | both | logic tests passed | logic tests passed |
@@ -380,7 +380,7 @@ What the "after" column says, per screen:
 | REN-21 | Picked single files (not a folder) with a clash | A note about "(1)" | unit: RenamePlannerTest "test_planner_existing_file_collision_opt_in" | both | read in code, not run | logic tests passed |
 | REN-22 | Rule list | Shows "x / y active", pattern and replacement | pictures: LooksScreenshotTest "renameSheetsOnAPhone" | both | read in code, not run | seen in pictures |
 | REN-23 | Tablet | Step by step view of how a name was cleaned | screen test: EveryButtonTest "namesAreEditedChosenAndCleaned"<br>pictures: LooksScreenshotTest "renameNamesOnATablet" | both | read in code, not run | passed |
-| REN-24 | Keep Screen On | Works while renaming too | no automated test | both | read in code, not run | read in code, not run |
+| REN-24 | Keep Screen On | Works while renaming too | screen test: EveryButtonTest "theScreenStaysOnOnlyWhileVideosAreRenamed" | both | read in code, not run | passed |
 
 ### Settings
 
@@ -391,8 +391,8 @@ What the "after" column says, per screen:
 | SET-03 | Change the default size threshold (GB) | Used by new splits | _logic only_ · unit: SplitConfigViewModelTest "parts estimate uses the size limit from Settings" | both | logic tests passed | logic tests passed |
 | SET-04 | Change the default output folder | Checked and saved; used by split, merge, smooth | _logic only_ · unit: SettingsViewModelTest "onFolderPicked_validUri_callsValidator_persistsAndClearsDialog"<br>unit: SettingsViewModelTest "onFolderPicked_notReachable_setsValidationResult_doesNotPersist" | both | logic tests passed | logic tests passed |
 | SET-05 | Switch Safe Mode Copying off or on | Merge copies through temporary files (on) or reads in place (off) | _logic only_ · unit: MergerFastPathTest "test_default_improveReliabilityON_stagesEverything"<br>device: MergerNoStagingTest "testMergeSkipsStagingAndCopyingWhenPathsAreReal" | both | logic tests passed | logic tests passed |
-| SET-06 | Switch Keep Screen On during Jobs | The screen stays on while a job runs and the app is shown | no automated test | both | read in code, not run | read in code, not run |
-| SET-07 | Tap Ignore Battery Optimizations | Android's setting opens; the row shows when already exempt | no automated test | both | read in code, not run | read in code, not run |
+| SET-06 | Switch Keep Screen On during Jobs | The screen stays on while a job runs and the app is shown | walkthrough: "keep screen on: while a job runs"<br>walkthrough: "keep screen on: no longer after the job"<br>walkthrough: "keep screen on: a job alone doesn't do it when the switch is off" | both | read in code, not run | passed |
+| SET-07 | Tap Ignore Battery Optimizations | Android's setting opens; the row shows when already exempt | walkthrough: "battery limits: Android's own question opens" | both | read in code, not run | passed |
 | SET-08 | Tap Title Cleanup Patterns | That page | walkthrough: "Cleanup rules opens" | both | passed | passed |
 | SET-09 | Tap View diagnostic logs | That page | walkthrough: "Diagnostic logs opens" | both | passed | passed |
 | SET-10 | Tap Open Source Notices | That page | walkthrough: "Open source licences opens" | both | passed | passed |
@@ -428,10 +428,10 @@ What the "after" column says, per screen:
 | CLN-06 | Delete an own rule (built-in ones have no delete) | Removed | _logic only_ · unit: CleanupPatternsViewModelTest "test_deletePattern_callsRepository"<br>unit: CleanupPatternsViewModelTest "test_deletePattern_builtIn_doesNotCallRepository" | both | logic tests passed | logic tests passed |
 | CLN-07 | Menu > Backup Patterns | A JSON file is saved where chosen | _logic only_ · unit: CleanupPatternsViewModelTest "test_backup_roundtrip" | both | logic tests passed | logic tests passed |
 | CLN-08 | Menu > Restore Patterns | New rules added, repeats ignored, a summary | _logic only_ · unit: CleanupPatternsViewModelTest "test_restore_deduplication" | both | logic tests passed | logic tests passed |
-| CLN-09 | Back up or restore fails | A message at the bottom | no automated test | both | read in code, not run | read in code, not run |
+| CLN-09 | Back up or restore fails | A message at the bottom | screen test: EveryButtonTest "rulesSayWhatWentWrongAndWhenNothingIsLeft"<br>unit: CleanupPatternsViewModelTest "test_backupAndRestoreThatFail_sayWhy" | both | read in code, not run | passed |
 | CLN-10 | Menu > Reset Built-in Patterns, confirm | Built-in rules as shipped; own rules stay | _logic only_ · unit: CleanupPatternsViewModelTest "test_resetToDefaults_callsRepository" | both | logic tests passed | logic tests passed |
 | CLN-11 | Use a tablet | Rules left; sandbox with step-by-step trace right; add form inline | walkthrough: "tablet on its side: cleanup keeps its page" | tablet | passed | passed |
-| CLN-12 | Name that becomes empty | "[Empty filename]" | no automated test | both | read in code, not run | read in code, not run |
+| CLN-12 | Name that becomes empty | "[Empty filename]" | screen test: EveryButtonTest "rulesSayWhatWentWrongAndWhenNothingIsLeft" | both | read in code, not run | passed |
 | CLN-13 | Restore summary | Added, and a table of repeats | unit: CleanupPatternsViewModelTest "test_restore_deduplication" | both | read in code, not run | logic tests passed |
 | CLN-14 | Wrong pattern while typing | Error at once | screen test: EveryButtonTest "rulesAreSwitchedEditedAndDeleted" | both | read in code, not run | passed |
 

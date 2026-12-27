@@ -3,6 +3,7 @@ package com.splitandmerge.mkvslice.engine.impl
 import com.antonkarpenko.ffmpegkit.FFmpegKit
 import com.antonkarpenko.ffmpegkit.FFprobeKit
 import com.antonkarpenko.ffmpegkit.FFprobeSession
+import com.antonkarpenko.ffmpegkit.Level
 import com.splitandmerge.mkvslice.engine.ChapterInfo
 import com.splitandmerge.mkvslice.engine.EngineError
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
@@ -42,6 +43,9 @@ class ProcessFfprobeEngine @Inject constructor(
      *
      * Each run has a thread of its own. FFmpegKit keeps the name after `-o` for as long as the thread
      * lives, and the next run with `-o` on the same thread fails.
+     *
+     * Never pass `-v` here. FFmpegKit has one log level for the whole app, so with `-v error` a job that
+     * runs at the same time stops telling how far it is, and Smooth seeking then takes it for stuck.
      */
     private suspend fun run(vararg args: String): FFprobeSession = suspendCancellableCoroutine { cont ->
         val ownThread = Executors.newSingleThreadExecutor()
@@ -64,12 +68,14 @@ class ProcessFfprobeEngine @Inject constructor(
         // possibly log-polluted session output is sufficient and no disk dependency.
         Timber.tag("ENGINE").d("ffprobe probe: %s", UriRedactor.redact(uri))
         val session = run(
-            "-v", "error", "-hide_banner",
+            "-hide_banner",
             "-show_format", "-show_streams", "-show_chapters",
             "-print_format", "json",
             resolvedUri
         )
-        val output = session.output?.trim()?.ifEmpty { null }
+        // What ffprobe prints itself, without what the libraries note about the file
+        val printed = session.allLogs.orEmpty().filter { it.level == Level.AV_LOG_STDERR }.joinToString("") { it.message.orEmpty() }
+        val output = printed.trim().ifEmpty { null }
             ?: session.allLogsAsString?.trim()?.ifEmpty { null }
             ?: throw EngineError.NotAVideo()
         try {
@@ -89,7 +95,7 @@ class ProcessFfprobeEngine @Inject constructor(
     override suspend fun probeForEncoding(uri: String): ProbeResult {
         val probe = probe(uri)
         // FFmpegKit's ffprobe leaves these out of its JSON, and only names them when it describes the file
-        val description = run("-v", "info", "-hide_banner", FfmpegInput.pathOf(context, uri)).allLogsAsString.orEmpty()
+        val description = run("-hide_banner", FfmpegInput.pathOf(context, uri)).allLogsAsString.orEmpty()
         return withPictureNotes(probe, description)
     }
 
@@ -112,7 +118,7 @@ class ProcessFfprobeEngine @Inject constructor(
         val reader = KeyframeReader()
         val session = FfprobePipe.read(context, reader::accept) { pipe ->
             run(
-                "-v", "error", "-hide_banner",
+                "-hide_banner",
                 "-select_streams", "V:0", // capital: a cover is a video track too, and it can come first
                 *which.toTypedArray(),
                 "-show_packets", "-show_entries", "packet=pts_time,pos,flags",

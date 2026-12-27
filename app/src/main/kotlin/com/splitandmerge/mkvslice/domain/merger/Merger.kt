@@ -545,7 +545,7 @@ class Merger @Inject constructor(
                 jobDao.updateProgress(
                     jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis()
                 )
-                jobDao.upsert(currentJob!!.copy(status = JobStatus.FAILED, errorMessage = jobErrorMessage(e, "Merge failed")))
+                jobDao.upsert(currentJob!!.copy(status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(), errorMessage = jobErrorMessage(e, "Merge failed")))
             }
         } finally {
             stagedFiles.forEach { file -> if (fileSystem.exists(file)) fileSystem.delete(file) }

@@ -229,7 +229,7 @@ class Splitter @Inject constructor(
                 // Without a message the job screen can only say that something went wrong
                 jobDao.upsert(
                     (currentJob ?: job).copy(
-                        status = JobStatus.FAILED,
+                        status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(),
                         progressPct = 0,
                         errorMessage = jobErrorMessage(e, "Split failed")
                     )

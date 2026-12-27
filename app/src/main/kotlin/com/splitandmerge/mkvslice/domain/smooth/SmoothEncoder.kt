@@ -134,7 +134,7 @@ class SmoothEncoder @Inject constructor(
                 jobDao.updateProgress(jobId, JobStatus.FAILED, 0, null, null, null, System.currentTimeMillis())
                 jobDao.upsert(
                     (currentJob ?: job).copy(
-                        status = JobStatus.FAILED,
+                        status = JobStatus.FAILED, updatedAt = System.currentTimeMillis(),
                         progressPct = 0,
                         errorMessage = jobErrorMessage(e, "Re-encoding failed")
                     )

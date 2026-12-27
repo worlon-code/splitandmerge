@@ -20,6 +20,9 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 11 | Guides and walkthrough for both designs | Done | 52150165554 |
 | 12 | Select several jobs, then cancel or delete them together | Done | 52164426445, 52165019520, 52164445720 |
 | 13 | Everything tested again, "after" filled in the checklist | Done | 52150165554 and the runs after it |
+| 14 | The percent in the notification, for every kind of job | Done | 52171031137, 52171967424 |
+| 15 | A test for each of the 28 small features that had none | Done | 52172529391, 52177689012, 52180710974, 52171967424 |
+| 16 | A full test on a real phone (`scripts/ci/phone_test.py`, workflow `only=phone`) | Written, not run on a phone yet | Emulators only: 91 of 93 checks passed on Android 14 and on 16; the two others are cleared up, see the runs below |
 
 ## Decisions
 
@@ -34,6 +37,9 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 - 2026-12-27, owner: a short tour on the first start, if it helps. It has three pages and Skip, and only new installations see it.
 - 2026-12-28, owner: select several jobs, then cancel or delete them together, in both designs. My choices: it asks once
   first, a delete only takes jobs off the list, and a job that runs or waits has to be cancelled before it can be deleted.
+- 2026-12-28, owner: the notification shows the percent of a job. It stands in the title, as in "Splitting · 42%".
+- 2026-12-28, owner: tests for the 28 small features, and a full test on their own phone. The test app has an id of its own, so
+  the released app stays as it is.
 - 2026-12-27, owner: test pictures may be saved on the branch `test-pictures`. They show made-up names only.
 
 ## Test runs
@@ -57,6 +63,12 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52164426445 | Device tests, commit 63d7135 | 215 passed, 0 failed |
 | 52164445720 | Jobs, cancelling, several jobs at once, Blocks and tablet problems, commit 63d7135 | 60 passed, 0 failed; Android 15 20 passed, 0 failed |
 | 52168624132 | Restart after the app is killed, and Android's time limit, commit a850d17 | 11 passed, 0 failed; Android 15 20 passed, 0 failed |
+| 52171031137 | The percent in the notification, unit tests, commit 2c3a8f4 | 620 passed, 0 failed |
+| 52172529391 | Tests for the small features, unit tests, commit aa3e455 | 628 passed, 0 failed |
+| 52177689012 | Device tests, commit a5b495c | 221 passed, 0 failed |
+| 52180710974 | Tablet problems, with the width of a sheet, commit b24b683 | 14 passed, 0 failed |
+| 52171967424 | First run of the phone test on Android 14 and 16, commit 2c3a8f4 | Stopped after 70 minutes, with most steps done. 4 checks failed on Android 14 and 5 on Android 16. The test left parts of one step in the way of the next, and `adb pull` lost files on Android 16; both are fixed in the test. One was the emulator's encoder, which stopped answering, so its job failed before it was cancelled |
+| 52180709018 | Second run of the phone test, seven steps on Android 14 and 16, commit b24b683 | 91 passed, 2 failed on each. One was the bug K-084; for the other, the test did not wait until the files app had listed the files |
 
 The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
 does not have. That says nothing about 0.0.18.
@@ -72,6 +84,9 @@ does not have. That says nothing about 0.0.18.
 - 0.0.18: adding a cleanup rule with a pattern that is not valid closed the form and lost the text. The form now stays open
   and says what is wrong.
 - 0.0.18: the steps shown on the tablet's cleanup page looked at capitals, the real rules don't. Both are the same now.
+- 0.0.18: picking another video while a job ran made its progress stand still, and Smooth seeking then ended a healthy job
+  after two minutes with "The phone's encoder stopped answering" (K-084). The phone test found it.
+- 0.0.18: a failed job showed the time of its last progress as the time when it failed (K-085).
 
 ## Not tested on a real device
 
