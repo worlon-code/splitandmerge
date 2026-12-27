@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
+import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.data.db.entity.PartEntity
 import com.splitandmerge.mkvslice.domain.merger.MergeFormatters
 import com.splitandmerge.mkvslice.domain.merger.PartMode
@@ -13,6 +14,7 @@ import com.splitandmerge.mkvslice.domain.merger.PartModeDetector
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.PartStatus
+import com.splitandmerge.mkvslice.domain.storage.savedFile
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
@@ -24,22 +26,31 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class ProgressState(
     val jobId: String = "",
-    val fileName: String = "Loading...",
+    val fileName: String = "",
     val jobType: JobType = JobType.SPLIT,
     val status: JobStatus = JobStatus.QUEUED,
     val pct: Int = 0,                       // 0..100 overall
-    val phaseLabel: String = "",            // e.g. "Step 1 of 3 · Staging part 2 of 3"
-    val speedFormatted: String = "—",
-    val etaFormatted: String = "—",
+    val phaseLabel: String = "",            // "Part 2 of 3", or the step of a job without parts
+    val speed: String? = null,              // "118 MB/s", or "1.5x" when a video is re-encoded
+    val secondsLeft: Int? = null,
     val phaseHint: JobPhaseHint? = null,
+    val pieces: List<Piece> = emptyList(),
+    val line: WaitingLine? = null,          // only for a job that waits
+    val sourceBytes: Long? = null,
+    val error: String? = null,
     val details: List<Pair<String, String>> = emptyList()
-)
+) {
+    val isAnalyzing get() = phaseHint == JobPhaseHint.Analyzing || phaseHint == JobPhaseHint.Checking
+}
 
 @HiltViewModel
 class JobProgressViewModel @Inject constructor(
@@ -61,78 +72,73 @@ class JobProgressViewModel @Inject constructor(
 
     private var isExactMerge: Boolean? = null
 
+    private val sourceBytes = MutableStateFlow<Long?>(null)
+
     private fun observeJob() {
         viewModelScope.launch {
             combine(
                 jobDao.observeById(jobId),
-                jobProgressTracker.phaseHints
-            ) { jobEntity, hints ->
-                Pair(jobEntity, hints[jobId])
-            }.collect { (jobEntity, hint) ->
-                if (jobEntity != null) {
-                    val pct = jobEntity.progressPct.coerceIn(0, 100)
-                    val totalParts = jobEntity.totalParts ?: (jobEntity.requestedParts ?: 1)
-                    val isMerge = jobEntity.type == JobType.MERGE
-
-                    val isSmooth = jobEntity.type == JobType.SMOOTH
-                    val resolvedHint = if (jobEntity.type == JobType.SPLIT || isSmooth) hint else null
-
-                    val statusMessage = when (resolvedHint) {
-                        JobPhaseHint.Analyzing -> "Analyzing video structure"
-                        // Only a smooth seeking job checks, and it has its own words
-                        JobPhaseHint.Checking -> null
-                        JobPhaseHint.Finalizing -> "Finalizing"
-                        null -> null
-                    }
-
-                    // Compute phase label
-                    val phaseLabel = if (isSmooth && jobEntity.status == JobStatus.RUNNING) {
-                        smoothLabel(hint)
-                    } else if (statusMessage != null && jobEntity.type == JobType.SPLIT) {
-                        statusMessage
-                    } else if (isMerge && jobEntity.status == JobStatus.RUNNING) {
-                        val isExact = isExactMerge ?: isMergeOfExactParts().also { isExactMerge = it }
-                        mergeLabel(pct, totalParts, isExact)
-                    } else if (!isMerge && jobEntity.status == JobStatus.RUNNING) {
-                        val current = currentPart(jobDao.getPartsForJob(jobId), totalParts)
-                        "Splitting part $current of $totalParts"
-                    } else {
-                        when (jobEntity.status) {
-                            JobStatus.QUEUED    -> "In Queue…"
-                            JobStatus.CANCELLED -> "Job Cancelled"
-                            JobStatus.FAILED    -> "Execution Failed"
-                            JobStatus.DONE      -> "Processing Complete"
-                            else                -> ""
-                        }
-                    }
-
-                    // Speed: DB stores MB/s; convert to bytes/sec for the formatter. Re-encoding goes by playing time.
-                    val speedBytesPerSec = ((jobEntity.speedMbs ?: 0.0) * 1024.0 * 1024.0).toLong()
-                    val speedFormatted = if (isSmooth && jobEntity.status == JobStatus.RUNNING) {
-                        jobEntity.speedMbs?.takeIf { it > 0 }?.let { "%.1fx".format(it) } ?: "—"
-                    } else if (speedBytesPerSec > 0 && jobEntity.status == JobStatus.RUNNING)
-                        MergeFormatters.formatSpeed(speedBytesPerSec)
-                    else "—"
-
-                    val etaFormatted = if ((jobEntity.etaSeconds ?: 0) > 0 && jobEntity.status == JobStatus.RUNNING)
-                        MergeFormatters.formatEta(jobEntity.etaSeconds!!.toLong())
-                    else "—"
-
-                    _state.value = ProgressState(
-                        jobId = jobEntity.id,
-                        fileName = jobEntity.outputBaseName,
-                        jobType = jobEntity.type,
-                        status = jobEntity.status,
-                        pct = pct,
-                        phaseLabel = phaseLabel,
-                        speedFormatted = speedFormatted,
-                        etaFormatted = etaFormatted,
-                        phaseHint = resolvedHint,
-                        details = SmoothDetails.rows(jobEntity.jobDetails)
-                    )
-                }
-            }
+                jobProgressTracker.phaseHints,
+                jobDao.observeAll().map { waitingLine(it, jobId) }.onStart { emit(null) }.distinctUntilChanged(),
+                sourceBytes
+            ) { job, hints, line, bytes -> job?.let { stateOf(it, hints[jobId], line, bytes) } }
+                .collect { if (it != null) _state.value = it }
         }
+        viewModelScope.launch {
+            val job = jobDao.getById(jobId) ?: return@launch
+            if (job.type == JobType.SPLIT) sourceBytes.value = withContext(Dispatchers.IO) { sizeOf(job.sourceUri) }
+        }
+    }
+
+    private suspend fun stateOf(job: JobEntity, hint: JobPhaseHint?, line: WaitingLine?, bytes: Long?): ProgressState {
+        val pct = job.progressPct.coerceIn(0, 100)
+        val total = job.totalParts ?: job.requestedParts ?: 1
+        val isRunning = job.status == JobStatus.RUNNING
+        // A merge and a change of default tracks have no such steps
+        val ownHint = if (job.type == JobType.SPLIT || job.type == JobType.SMOOTH) hint else null
+        val isExact = job.type == JobType.MERGE && (isExactMerge ?: isMergeOfExactParts().also { isExactMerge = it })
+        val parts = if (job.type == JobType.SPLIT || isExact) jobDao.getPartsForJob(jobId) else emptyList()
+
+        val label = when (job.status) {
+            JobStatus.RUNNING -> when (job.type) {
+                JobType.SPLIT -> splitLabel(ownHint, parts, total)
+                JobType.MERGE -> mergeLabel(pct, total, isExact)
+                JobType.SMOOTH -> smoothLabel(ownHint)
+                JobType.SET_DEFAULT_TRACKS -> "Changing default tracks"
+            }
+            JobStatus.QUEUED -> "Waiting"
+            JobStatus.CANCELLED -> "Cancelled"
+            JobStatus.FAILED -> "Failed"
+            JobStatus.DONE -> "Done"
+        }
+
+        // The database has MB/s. Re-encoding goes by playing time.
+        val speed = job.speedMbs?.takeIf { isRunning && it > 0 }?.let {
+            if (job.type == JobType.SMOOTH) "%.1fx".format(it) else MergeFormatters.formatSpeed((it * 1024.0 * 1024.0).toLong())
+        }
+
+        return ProgressState(
+            jobId = job.id,
+            fileName = job.outputBaseName,
+            jobType = job.type,
+            status = job.status,
+            pct = pct,
+            phaseLabel = label,
+            speed = speed,
+            secondsLeft = job.etaSeconds?.takeIf { isRunning && it > 0 },
+            phaseHint = ownHint,
+            pieces = piecesOf(job, parts, ownHint, isExact),
+            line = line,
+            sourceBytes = bytes,
+            error = job.errorMessage,
+            details = SmoothDetails.rows(job.jobDetails)
+        )
+    }
+
+    private fun sizeOf(address: String): Long? = try {
+        savedFile(context, address)?.length()?.takeIf { it > 0 }
+    } catch (e: Exception) {
+        null
     }
 
     private suspend fun isMergeOfExactParts(): Boolean = withContext(Dispatchers.IO) {
@@ -160,6 +166,12 @@ internal fun currentPart(parts: List<PartEntity>, totalParts: Int): Int {
     return (running ?: (parts.count { it.status == PartStatus.DONE } + 1)).coerceIn(1, totalParts.coerceAtLeast(1))
 }
 
+internal fun splitLabel(hint: JobPhaseHint?, parts: List<PartEntity>, totalParts: Int): String = when (hint) {
+    JobPhaseHint.Analyzing -> "Finding where to cut…"
+    JobPhaseHint.Finalizing -> "Finishing up"
+    else -> "Part ${currentPart(parts, totalParts)} of $totalParts"
+}
+
 /** What a smooth seeking job is doing. */
 internal fun smoothLabel(hint: JobPhaseHint?): String = when (hint) {
     JobPhaseHint.Analyzing -> "Looking at the video"
@@ -170,11 +182,10 @@ internal fun smoothLabel(hint: JobPhaseHint?): String = when (hint) {
 
 /** Goes by the same percentages as the merger itself: a third for each of its three steps. */
 internal fun mergeLabel(pct: Int, totalParts: Int, isExactMerge: Boolean): String {
-    fun part(of: Int) = (pct * totalParts / of + 1).coerceIn(1, totalParts.coerceAtLeast(1))
     return when {
-        isExactMerge -> "Merging part ${part(100)} of $totalParts"
-        pct < 33 -> "Step 1 of 3 · Staging part ${part(33)} of $totalParts"
-        pct < 66 -> "Step 2 of 3 · Merging"
-        else -> "Step 3 of 3 · Copying to output"
+        isExactMerge -> "Part ${partAt(pct, totalParts, of = 100)} of $totalParts"
+        pct < 33 -> "Step 1 of 3 · Copying part ${partAt(pct, totalParts, of = 33)} of $totalParts"
+        pct < 66 -> "Step 2 of 3 · Joining the parts"
+        else -> "Step 3 of 3 · Saving the new file"
     }
 }

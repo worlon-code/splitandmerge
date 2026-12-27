@@ -1,347 +1,340 @@
 package com.splitandmerge.mkvslice.ui.progress
 
-import com.splitandmerge.mkvslice.R
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.HourglassEmpty
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
-import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
-import com.splitandmerge.mkvslice.ui.components.DetailsCard
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.theme.LocalAppLook
+import com.splitandmerge.mkvslice.ui.components.AppCard
+import com.splitandmerge.mkvslice.ui.components.AppTopBar
+import com.splitandmerge.mkvslice.ui.components.DetailsCard
+import com.splitandmerge.mkvslice.ui.components.EmptyState
+import com.splitandmerge.mkvslice.ui.components.LeadIcon
+import com.splitandmerge.mkvslice.ui.components.ListRow
+import com.splitandmerge.mkvslice.ui.components.Note
+import com.splitandmerge.mkvslice.ui.components.PageWithButton
+import com.splitandmerge.mkvslice.ui.components.PieceBlocks
+import com.splitandmerge.mkvslice.ui.components.ProgressLine
+import com.splitandmerge.mkvslice.ui.components.ReadingMarks
+import com.splitandmerge.mkvslice.ui.components.SectionTitle
+import com.splitandmerge.mkvslice.ui.components.SideButton
+import com.splitandmerge.mkvslice.ui.components.SidePane
+import com.splitandmerge.mkvslice.ui.components.StatsCard
+import com.splitandmerge.mkvslice.ui.components.Tone
+import com.splitandmerge.mkvslice.ui.library.iconOf
+import com.splitandmerge.mkvslice.ui.library.timeLeft
+import com.splitandmerge.mkvslice.ui.library.word
+import com.splitandmerge.mkvslice.util.format.formatFileSize
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JobProgressScreen(
     viewModel: JobProgressViewModel,
     jobId: String,
     onNavigateToResult: (String) -> Unit,
-    onCancelOrBack: () -> Unit
+    onCancelOrBack: () -> Unit,
+    isTablet: Boolean = false
 ) {
     val state by viewModel.state.collectAsState()
-    val isAnalyzing = state.phaseHint == JobPhaseHint.Analyzing || state.phaseHint == JobPhaseHint.Checking
-    val animatedProgress by animateFloatAsState(targetValue = state.pct / 100f, label = "ProgressAnim")
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbar = remember { SnackbarHostState() }
 
-    // A1: Navigation is driven by the DB observer in the ViewModel, NOT by the cancel button click.
+    // The job's own state moves on to the next page, not the button. A failed job stays here and says why.
     LaunchedEffect(state.status) {
         when (state.status) {
             JobStatus.DONE -> onNavigateToResult(jobId)
-            JobStatus.CANCELLED, JobStatus.FAILED -> onCancelOrBack()
+            JobStatus.CANCELLED -> onCancelOrBack()
             else -> Unit
         }
     }
 
-    // A2: Cancel timeout — if status hasn't flipped within 5 s, show a snackbar.
-    var cancelPending by remember { mutableStateOf(false) }
-    LaunchedEffect(cancelPending) {
-        if (!cancelPending) return@LaunchedEffect
-        try {
-            withTimeout(5_000L) {
-                // Poll until status leaves RUNNING (or QUEUED).
-                while (state.status == JobStatus.RUNNING || state.status == JobStatus.QUEUED) {
-                    delay(200)
-                }
-            }
-        } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
-            snackbarHostState.showSnackbar("Force-stop requested")
-        } finally {
-            cancelPending = false
-        }
+    // A job that is still there some seconds after "Cancel" is being stopped by force
+    var isCancelling by remember { mutableStateOf(false) }
+    val status by rememberUpdatedState(state.status)
+    LaunchedEffect(isCancelling) {
+        if (!isCancelling) return@LaunchedEffect
+        delay(5_000L)
+        if (status == JobStatus.RUNNING || status == JobStatus.QUEUED) snackbar.showSnackbar("Force-stop requested")
+        isCancelling = false
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Processing Job", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onCancelOrBack) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
-                    }
+    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val button: @Composable ColumnScope.() -> Unit = {
+        when (state.status) {
+            JobStatus.RUNNING, JobStatus.QUEUED -> SideButton(
+                text = if (state.status == JobStatus.QUEUED) "Remove from queue" else "Cancel job",
+                icon = Icons.Default.Close,
+                enabled = !isCancelling,
+                onClick = {
+                    viewModel.cancelJob()
+                    isCancelling = true
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                modifier = Modifier.fillMaxWidth()
             )
+            else -> SideButton("Back", onCancelOrBack, Modifier.fillMaxWidth())
+        }
+    }
+    val summary: @Composable ColumnScope.() -> Unit = { if (isAmber) FiguresSummary(state) else RingSummary(state) }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            // The ring has the name below it
+            AppTopBar(progressTitle(state), subtitle = state.fileName.takeIf { isAmber }, onBack = onCancelOrBack, isClose = true)
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
-                // On a phone held sideways "Cancel Job" is below the edge
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = state.fileName,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+        if (isTablet && (state.pieces.isNotEmpty() || state.details.isNotEmpty()) && state.status != JobStatus.QUEUED) {
+            Row(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1.2f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+                    content = summary
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Phase label — shown for RUNNING/QUEUED; terminal labels for other states.
-                val displayLabel = if (isAnalyzing && state.jobType == JobType.SPLIT) {
-                    stringResource(R.string.split_analyzing_title)
-                } else if (state.phaseLabel.isNotEmpty()) {
-                    state.phaseLabel
-                } else when (state.status) {
-                    JobStatus.CANCELLED -> "Job Cancelled"
-                    JobStatus.FAILED    -> "Execution Failed"
-                    JobStatus.DONE      -> "Processing Complete"
-                    else               -> "In Queue…"
-                }
-
-                Text(
-                    text = displayLabel,
-                    fontSize = 13.sp,
-                    color = if (state.status == JobStatus.FAILED)
-                        MaterialTheme.colorScheme.error
-                    else
-                        MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-
-                if (isAnalyzing) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (state.jobType == JobType.SPLIT) {
-                            stringResource(R.string.split_analyzing_subtitle)
-                        } else {
-                            "This takes a few minutes for a large file."
-                        },
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(48.dp))
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(200.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(200.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                shape = CircleShape
-                            )
-                    )
-                    if (isAnalyzing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(170.dp),
-                            strokeWidth = 12.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "...",
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                text = "Analyzing",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        CircularProgressIndicator(
-                            progress = { animatedProgress },
-                            modifier = Modifier.size(170.dp),
-                            strokeWidth = 12.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "${state.pct}%",
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                text = "Progress",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(48.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                        ),
-                        shape = RoundedCornerShape(12.dp)
+                SidePane(Modifier.weight(1f)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(Icons.Default.Speed, contentDescription = "Speed",
-                                tint = MaterialTheme.colorScheme.secondary)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text("Speed", fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                text = state.speedFormatted,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
+                        PieceList(state)
+                        DetailsCard(state.details)
                     }
-
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(Icons.Default.HourglassEmpty, contentDescription = "ETA",
-                                tint = MaterialTheme.colorScheme.secondary)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text("Remaining", fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                text = state.etaFormatted,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                    }
+                    Column(modifier = Modifier.padding(top = 8.dp), content = button)
                 }
             }
-
-            // The details come below the button, so that it stays on the screen
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                if (state.status == JobStatus.RUNNING || state.status == JobStatus.QUEUED) {
-                    Button(
-                        onClick = {
-                            // A1: ViewModel fires the intent. Navigation is driven by DB observer above.
-                            // A2: arm the 5-second cancel-timeout watcher.
-                            viewModel.cancelJob()
-                            cancelPending = true
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                    ) {
-                        Text("Cancel Job", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                } else {
-                    Button(
-                        onClick = onCancelOrBack,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                    ) {
-                        Text("Go Back", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                if (state.details.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    DetailsCard(state.details)
-                }
+        } else {
+            PageWithButton(modifier = Modifier.padding(padding), button = button) {
+                summary()
+                if (state.status != JobStatus.QUEUED) PieceList(state)
+                DetailsCard(state.details)
             }
         }
     }
 }
 
+internal fun progressTitle(state: ProgressState): String = when (state.status) {
+    JobStatus.QUEUED -> "Waiting"
+    JobStatus.RUNNING -> when (state.jobType) {
+        JobType.SPLIT -> "Splitting"
+        JobType.MERGE -> "Merging"
+        JobType.SMOOTH -> "Smooth seeking"
+        JobType.SET_DEFAULT_TRACKS -> "Default tracks"
+    }
+    JobStatus.DONE -> "${state.jobType.word} done"
+    JobStatus.FAILED -> "${state.jobType.word} failed"
+    JobStatus.CANCELLED -> "${state.jobType.word} cancelled"
+}
+
+private const val READING_TAKES_LONG = "This takes a few minutes for a large file."
+private const val CAN_LEAVE = "You can leave this screen"
+
+private fun stoppedText(state: ProgressState): String {
+    val why = state.error?.trim()?.ifEmpty { null } ?: "The job stopped unexpectedly."
+    return "${why.removeSuffix(".")}. You can try again from Jobs."
+}
+
+// ---------------------------------------------------------------- the first look: a ring
+
+@Composable
+private fun RingSummary(state: ProgressState) {
+    when (state.status) {
+        JobStatus.QUEUED -> {
+            EmptyState(Icons.AutoMirrored.Filled.FormatListBulleted, placeText(state.line), startsText(state.line))
+            NextJobCard(state.line)
+        }
+        JobStatus.FAILED -> EmptyState(Icons.Default.ErrorOutline, "The ${state.jobType.noun} stopped", stoppedText(state))
+        else -> Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)
+        ) {
+            Ring(state)
+            Text(
+                state.fileName,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+            Text(
+                // While the app reads there are no figures yet
+                listOfNotNull(state.phaseLabel, state.speed.takeIf { !state.isAnalyzing }).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                if (state.isAnalyzing) READING_TAKES_LONG else CAN_LEAVE,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun Ring(state: ProgressState) {
+    val progress by animateFloatAsState(targetValue = state.pct / 100f, label = "progress")
+    val size = Modifier.size(204.dp)
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Box(contentAlignment = Alignment.Center) {
+        if (state.isAnalyzing) {
+            CircularProgressIndicator(modifier = size, strokeWidth = 14.dp, trackColor = track, strokeCap = StrokeCap.Butt)
+            Text("…", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        } else {
+            CircularProgressIndicator(progress = { progress }, modifier = size, strokeWidth = 14.dp, trackColor = track, strokeCap = StrokeCap.Butt)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${state.pct}%", fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                state.secondsLeft?.let(::timeLeft)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the second look: figures and blocks
+
+@Composable
+private fun FiguresSummary(state: ProgressState) {
+    val blocks = state.pieces.map { it.label to it.state }
+    when (state.status) {
+        JobStatus.QUEUED -> {
+            StatsCard(
+                listOfNotNull(
+                    placeWord(state.line?.place ?: 1) to "in line",
+                    state.pieces.size.takeIf { it > 0 && state.jobType == JobType.SPLIT }?.let { "$it" to if (it == 1) "part" else "parts" }
+                )
+            ) { if (blocks.isNotEmpty()) PieceBlocks(blocks) }
+            Text(startsText(state.line), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (state.line != null) SectionTitle("Ahead of it")
+            NextJobCard(state.line)
+        }
+        JobStatus.FAILED -> {
+            val finished = state.pieces.count { it.state == PieceState.DONE }
+            val stat = if (state.jobType == JobType.SPLIT && blocks.isNotEmpty()) {
+                "$finished of ${blocks.size}" to "parts kept"
+            } else {
+                "${state.pct}%" to "done"
+            }
+            StatsCard(listOf(stat)) { if (blocks.isNotEmpty()) PieceBlocks(blocks) }
+            Note(stoppedText(state), title = "The ${state.jobType.noun} stopped", tone = Tone.ERROR)
+        }
+        else -> {
+            StatsCard(
+                if (state.isAnalyzing) {
+                    listOfNotNull("…" to "reading", state.sourceBytes?.let { formatFileSize(it) to "file" })
+                } else {
+                    listOfNotNull(
+                        "${state.pct}%" to "done",
+                        state.secondsLeft?.let(::timeLeft)?.let { it.removeSuffix(" left") to "left" },
+                        state.speed?.let { speedFigure(it) }
+                    )
+                }
+            ) {
+                if (blocks.isNotEmpty()) PieceBlocks(blocks) else if (state.isAnalyzing) ReadingMarks()
+            }
+            Text(state.phaseLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+            Text(
+                when {
+                    !state.isAnalyzing -> CAN_LEAVE
+                    state.jobType == JobType.SPLIT -> "Cuts can only be made at some places in a video. $READING_TAKES_LONG"
+                    else -> READING_TAKES_LONG
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** "118 MB/s" as the figure 118 with "MB/s" below it. */
+internal fun speedFigure(speed: String): Pair<String, String> =
+    if (' ' in speed) speed.substringBefore(' ') to speed.substringAfter(' ') else speed to "speed"
+
+// ---------------------------------------------------------------- shared
+
+private val JobType.noun get() = if (this == JobType.SPLIT || this == JobType.MERGE) word.lowercase() else "job"
+
+internal fun placeText(line: WaitingLine?) = if (line == null) "Next in line" else "${placeWord(line.place)} in line"
+
+internal fun startsText(line: WaitingLine?) = when {
+    line == null -> "It starts in a moment."
+    line.place == 2 -> "Starts when \"${line.nextName}\" is done."
+    else -> "${line.place - 1} jobs come before it."
+}
+
+@Composable
+private fun NextJobCard(line: WaitingLine?) {
+    if (line == null) return
+    AppCard {
+        ListRow(
+            title = line.nextName,
+            subtitle = if (line.isNextRunning) "${line.nextType.word} · ${line.nextPct}%" else "${line.nextType.word} · waiting",
+            lead = { LeadIcon(iconOf(line.nextType)) }
+        )
+        if (line.isNextRunning) ProgressLine(line.nextPct / 100f)
+    }
+}
+
+@Composable
+private fun PieceList(state: ProgressState) {
+    if (state.pieces.isEmpty()) return
+    val hasParts = state.pieces.first().label.toIntOrNull() != null
+    if (LocalAppLook.current == AppLook.TEAL) SectionTitle(if (hasParts) "Parts" else "Steps")
+    AppCard(spacing = 0) {
+        state.pieces.forEach { piece ->
+            ListRow(
+                title = piece.name,
+                subtitle = piece.note,
+                lead = {
+                    LeadIcon(
+                        when (piece.state) {
+                            PieceState.DONE -> Icons.Default.CheckCircle
+                            PieceState.RUNNING -> iconOf(state.jobType)
+                            PieceState.WAITING -> Icons.Default.HourglassEmpty
+                            PieceState.FAILED -> Icons.Default.ErrorOutline
+                        },
+                        tint = if (piece.state == PieceState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                }
+            )
+        }
+    }
+}

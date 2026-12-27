@@ -422,6 +422,9 @@ def wait_job(done, secs=180):
 
 # ---- the walk -----------------------------------------------------------------
 
+# What the page of a finished split says
+SPLIT_DONE = "Split done"
+
 STEPS = []
 
 
@@ -522,13 +525,13 @@ def split_job(tag, byte=False, leave_out=None):
         screen(f"{tag}_3b_config_byte", scrolls=1)
     review_split(f"{tag}_4_confirm")
     tap("Start")
-    end = wait_job(["Completed Successfully", "Failed", "Error", "couldn't"], 150)
+    end = wait_job([SPLIT_DONE, "failed", "Error", "couldn't"], 150)
     screen(f"{tag}_5_result", scrolls=1)
-    if end != "Completed Successfully":
+    if end != SPLIT_DONE:
         app_log(70)
-    check(f"{tag}: job finishes", end == "Completed Successfully", str(end))
+    check(f"{tag}: job finishes", end == SPLIT_DONE, str(end))
     crashed(tag)
-    return end == "Completed Successfully"
+    return end == SPLIT_DONE
 
 
 def pull_all(sub):
@@ -552,17 +555,17 @@ def split_structural():
             tap_node(n)
             time.sleep(1.5)
             t = texts()
-            check("split result: Share opens something", "Split Result" not in t, "")
-            if "Split Result" not in t:
+            check("split result: Share opens something", "Split done" not in t, "")
+            if "Split done" not in t:
                 back()
         try:
-            tap("Merge these parts back", 5, scrolls=2)
+            tap("Merge back", 5, scrolls=2)
             time.sleep(6)
             t = screen("10_split_6_merge_back", scrolls=1)
             listed = {x for x in t if re.search(r"part\d+", x)}
-            check("split result: Merge these parts back lists the parts", len(listed) > 1, str(sorted(listed))[:200])
+            check("split result: Merge back lists the parts", len(listed) > 1, str(sorted(listed))[:200])
         except LookupError as e:
-            check("split result: Merge these parts back lists the parts", False, str(e)[:200])
+            check("split result: Merge back lists the parts", False, str(e)[:200])
     src = probe(f"{WORK}/src.mkv")
     parts = [d for p, d in pull_all("split") if ".mkv" in p]
     got = [probe(p) for p in sorted(parts)]
@@ -604,11 +607,11 @@ def merge_job(tag, names, folder):
     check(f"{tag}: config hides raw storage links", not any("content://" in x for x in t),
           "; ".join(x for x in t if "content://" in x)[:160])
     tap("Start Merge", scrolls=2)
-    end = wait_job(["Merging Completed", "Merge Complete", "Failed", "Error", "couldn't"], 150)
+    end = wait_job(["Joined without loss", "failed", "Error", "couldn't"], 150)
     screen(f"{tag}_4_result", scrolls=1)
-    if not end or "Merg" not in end:
+    if not end or "Joined" not in end:
         app_log(70)
-    check(f"{tag}: job finishes", bool(end) and "Merg" in end, str(end))
+    check(f"{tag}: job finishes", bool(end) and "Joined" in end, str(end))
     crashed(tag)
     return end
 
@@ -646,13 +649,13 @@ def merge_structural():
     seen.update(texts())
     screen("21_merge_result_short_screen")
     check("merge result: a short screen shows the details and the buttons",
-          {"Total Size", "Time Taken", "Play Video", "Back to Library"} <= seen, str(sorted(seen)))
+          {"Container", "Time taken", "Share", "Play"} <= seen, str(sorted(seen)))
     phone()
     time.sleep(1)
-    if find("Play Video"):
-        tap("Play Video")
+    if find("Play"):
+        tap("Play")
         time.sleep(2)
-        check("merge result: Play Video opens something", "Merge Result" not in texts(), "")
+        check("merge result: Play Video opens something", "Merge done" not in texts(), "")
         start()
     new = [p for p in files_on_device(OUT) if p not in before and p.endswith(".mkv")]
     print("  new files", new)
@@ -808,9 +811,9 @@ def failed_job_and_retry():
     review_split()
     shell(f"mv {f} {f}.bak")
     tap("Start")
-    end = wait_job(["Completed Successfully", "Failed", "Error"], 60)
+    end = wait_job([SPLIT_DONE, "failed", "Error"], 60)
     screen("61_failed_progress")
-    check("failed job: says that it failed", end in ("Failed", "Error"), str(end))
+    check("failed job: says that it failed", end in ("failed", "Error"), str(end))
     start()
     ns = nodes()
     row = find("gone", ns, contains=True) or find("Failed", ns, contains=True)
@@ -840,10 +843,10 @@ def split_a_long_name():
     start()
     before = set(files_on_device(OUT))
     queue_split(f"{title}.mkv")
-    end = wait_job(["Completed Successfully", "Failed", "Error"], 90)
+    end = wait_job([SPLIT_DONE, "failed", "Error"], 90)
     screen("64_long_name")
     parts = [p for p in set(files_on_device(OUT)) - before if p.endswith(".mkv")]
-    check("long name: the split makes its parts", end == "Completed Successfully" and len(parts) > 1, f"{end} {len(parts)}")
+    check("long name: the split makes its parts", end == SPLIT_DONE and len(parts) > 1, f"{end} {len(parts)}")
     check("long name: the parts keep the title", bool(parts) and all("దేవర" in p for p in parts), str(parts)[:300])
     crashed("long_name")
 
@@ -873,7 +876,7 @@ def job_status(name):
 def to_library():
     """From a job's page, or from the result that it turns into when the job is done."""
     for _ in range(5):
-        n = find("Back to Library") or find("Close")
+        n = find("Close")
         if not n:
             return
         tap_node(n)
@@ -920,13 +923,13 @@ def cancel_jobs():
         new_copy(name)
     start()
     queue_split("endless.mkv")
-    wait("Cancel Job", 10)
+    wait("Cancel job", 10)
     tap("Close")
     queue_split("waits.mkv")
     t = screen("80_waiting_job")
-    first_runs = "In Queue…" in t
+    first_runs = any("in line" in x for x in t)
     check("cancel: the second job waits for the first", first_runs, str(t)[:200])
-    tap("Cancel Job")
+    tap("Remove from queue")
     wait("Recent", 10)
     got = wait_status("waits", ("CANCELLED",), 15)
     screen("81_waiting_job_cancelled")
@@ -934,12 +937,12 @@ def cancel_jobs():
     check("cancel: the job in front of it goes on", job_status("endless") == "RUNNING", str(job_status("endless")))
 
     queue_split("follows.mkv")
-    wait("Cancel Job", 10)
+    wait("Remove from queue", 10)
     tap("Close")
     tap("endless", contains=True)
-    wait("Cancel Job", 10)
+    wait("Cancel job", 10)
     screen("82_running_job")
-    tap("Cancel Job")
+    tap("Cancel job")
     wait("Recent", 15)
     got = wait_status("endless", ("CANCELLED",), 20)
     check("cancel: a running job can be cancelled", got == "CANCELLED", str(got))
@@ -967,9 +970,9 @@ def cancel_while_reading():
     push_long_video("endless", hours=20, crf=32)  # must still be read when the screen is looked at
     start()
     queue_split("endless.mkv")
-    n = wait("Cancel Job", 10)
+    n = wait("Cancel job", 10)
     t = texts()
-    reading = "Analyzing video structure" in t
+    reading = "Finding where to cut…" in t
     check("cancel while reading: the app is reading the video", reading, str(t)[:200])
     t0 = time.time()
     tap_node(n)
@@ -980,8 +983,8 @@ def cancel_while_reading():
     # A job that only looks cancelled would hold this one up
     new_copy("next.mkv")
     queue_split("next.mkv")
-    end = wait_job(["Completed Successfully", "Failed", "Error"], 60)
-    check("cancel while reading: the next job runs", end == "Completed Successfully", str(end))
+    end = wait_job([SPLIT_DONE, "failed", "Error"], 60)
+    check("cancel while reading: the next job runs", end == SPLIT_DONE, str(end))
     crashed("cancel_while_reading")
     shell(f"rm -f {DEV}/endless.mkv")
 
@@ -1015,15 +1018,15 @@ def lock_the_screen():
     shell(f"rm -rf {OUT}/*")
     start()
     queue_split("long.mkv")
-    wait("Cancel Job", 10)
+    wait("Cancel job", 10)
     shell("input keyevent 223")
     time.sleep(20)
     print("  screen", shell("dumpsys power | grep mWakefulness=").strip(), "parts", len(parts_of("long")))
     shell("input keyevent 224; wm dismiss-keyguard; input keyevent 82")
     time.sleep(2)
-    end = wait_job(["Completed Successfully", "Failed", "Error"], 240)
+    end = wait_job([SPLIT_DONE, "failed", "Error"], 240)
     screen("85_after_the_lock")
-    check("screen off: a long split finishes", end == "Completed Successfully" and len(parts_of("long")) > 1,
+    check("screen off: a long split finishes", end == SPLIT_DONE and len(parts_of("long")) > 1,
           f"{end}, {len(parts_of('long'))} parts")
     crashed("lock_the_screen")
     shell(f"rm -rf {OUT}/*")
@@ -1036,9 +1039,9 @@ def resume_after_the_app_is_killed():
     shell(f"rm -rf {OUT}/*")
     start()
     queue_split("long.mkv")
-    label = wait_job(["Splitting part 2", "Splitting part 3", "Completed Successfully", "Failed"], 240)
+    label = wait_job(["Part 2 of", "Part 3 of", SPLIT_DONE, "failed"], 240)
     shell(f"am force-stop {PKG}")
-    if not check("resume: the app is killed half-way", str(label).startswith("Splitting part"), str(label)):
+    if not check("resume: the app is killed half-way", str(label).startswith("Part"), str(label)):
         return
     stat = f"find {OUT} -name '*.mkv' -exec stat -c '%n %s %Y' {{}} ';'"
     killed_at = int(shell("date +%s").strip())
@@ -1053,13 +1056,13 @@ def resume_after_the_app_is_killed():
     low = find("Resume")
     check("resume: its button is above the phone's own bar", low and low.b[3] <= SIZE[1] - 126, f"{low and low.b} of {SIZE}")
     tap("Resume")
-    end = wait_job(["Completed Successfully", "Failed"], 240) if find("Cancel Job") or wait("Cancel Job", 5) else None
+    end = wait_job([SPLIT_DONE, "failed"], 240) if find("Cancel job") or wait("Cancel job", 5) else None
     if not end:  # the list stays on the screen: follow the job there
-        end = {"DONE": "Completed Successfully"}.get(wait_status("long", ("DONE", "FAILED"), 240))
+        end = {"DONE": SPLIT_DONE}.get(wait_status("long", ("DONE", "FAILED"), 240))
     screen("89_resumed")
     lines = [x.rsplit(" ", 2) for x in shell(stat).splitlines() if x.startswith("/")]
     print("  after Resume:", lines)
-    check("resume: the split finishes", end == "Completed Successfully" and len(lines) == 3, f"{end}, {len(lines)} parts")
+    check("resume: the split finishes", end == SPLIT_DONE and len(lines) == 3, f"{end}, {len(lines)} parts")
     kept = [x[0] for x in lines if int(x[2]) <= killed_at]
     check("resume: the finished parts are not made again", 0 < len(kept) < len(lines), str(kept))
     frames = 0
@@ -1091,10 +1094,10 @@ def background_time_limit():
         for _ in range(3):
             shell("device_config put activity_manager data_sync_fgs_timeout_duration 8000")
             queue_split("endless.mkv")
-            wait("Cancel Job", 10)
+            wait("Cancel job", 10)
             tap("Close")
             queue_split("later.mkv")
-            wait("Cancel Job", 10)
+            wait("Remove from queue", 10)
             to_library()
             if job_status("endless") == "RUNNING":
                 break
@@ -1311,10 +1314,10 @@ def smooth_seeking():
     tap("slow (smooth)", contains=True)
     time.sleep(1)
     screen("80_smooth_3_progress")
-    end = wait_job(["Re-encoding Completed", "Failed", "Error"], 600)
+    end = wait_job(["New copy ready", "failed", "Error"], 600)
     time.sleep(3)
     t = screen("80_smooth_4_result", scrolls=1)
-    if not check("smooth seeking, one video: job finishes", end == "Re-encoding Completed", str(end)):
+    if not check("smooth seeking, one video: job finishes", end == "New copy ready", str(end)):
         app_log(60)
     check("smooth seeking: the result tells the longest jump", any("seconds apart" in x for x in t), str(t)[:300])
     verify("smooth seeking, one video", [p for p in files_on_device(OUT) if p not in before], "slow.mkv")
@@ -1368,7 +1371,7 @@ def smooth_seeking():
     time.sleep(5)
     t = screen("82_smooth_1_running")
     check("smooth seeking: the page tells what it is doing", any("Re-encoding the picture" in x for x in t), str(t)[:300])
-    tap("Cancel Job", scrolls=2)
+    tap("Cancel job", scrolls=2)
     got = wait_status("endless_smooth", ("CANCELLED",), 20)
     time.sleep(2)
     screen("82_smooth_2_cancelled")

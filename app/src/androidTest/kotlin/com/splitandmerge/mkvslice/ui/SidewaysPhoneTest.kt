@@ -6,12 +6,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.ui.progress.JobProgressScreen
@@ -48,8 +45,8 @@ class SidewaysPhoneTest {
         show { MergeResultScreen(viewModel = viewModel, onNavigateHome = {}) }
 
         composeTestRule.onNodeWithText("Film.mkv").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("1m 1s").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithText("Back to Library").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("1 min 1 s").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Play").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -62,8 +59,7 @@ class SidewaysPhoneTest {
             SplitResultScreen(jobId = "job", onMergePartsShortcut = {}, onNavigateHome = {}, viewModel = viewModel)
         }
 
-        for (text in listOf("Film.part001.mkv", "Film.part006.mkv", "Merge these parts back", "Back to Library")) {
-            composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        for (text in listOf("Film.part001.mkv", "Film.part006.mkv", "Merge back")) {
             composeTestRule.onNodeWithText(text).performScrollTo().assertIsDisplayed()
         }
     }
@@ -77,6 +73,6 @@ class SidewaysPhoneTest {
             JobProgressScreen(viewModel = viewModel, jobId = "job", onNavigateToResult = {}, onCancelOrBack = {})
         }
 
-        composeTestRule.onNodeWithText("Cancel Job").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel job").performScrollTo().assertIsDisplayed()
     }
 }

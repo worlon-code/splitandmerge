@@ -253,7 +253,8 @@ fun AppNav(
                 onCancelOrBack = {
                     val isFromJobs = navController.previousBackStackEntry?.destination?.route == Routes.JOBS
                     nav.popBackStack(if (isFromJobs) Routes.JOBS else Routes.LIBRARY, inclusive = false)
-                }
+                },
+                isTablet = isTablet
             )
         }
 
@@ -266,7 +267,8 @@ fun AppNav(
             SplitResultScreen(
                 jobId = jobId,
                 onMergePartsShortcut = { nav.navigate(Routes.mergeOrder(fromJob = jobId)) },
-                onNavigateHome = { nav.popBackStack(Routes.LIBRARY, false) }
+                onNavigateHome = { nav.popBackStack(Routes.LIBRARY, false) },
+                isTablet = isTablet
             )
         }
 
@@ -321,7 +323,8 @@ fun AppNav(
             val mergeResultViewModel: MergeResultViewModel = hiltViewModel()
             MergeResultScreen(
                 viewModel = mergeResultViewModel,
-                onNavigateHome = { nav.popBackStack(Routes.LIBRARY, false) }
+                onNavigateHome = { nav.popBackStack(Routes.LIBRARY, false) },
+                isTablet = isTablet
             )
         }
 

@@ -71,9 +71,9 @@ class JobProgressViewModelTest {
             context = mockContext
         )
         
-        val state = viewModel.state.first()
+        val state = viewModel.state.first { it.jobId == jobId }
         assertEquals(JobPhaseHint.Analyzing, state.phaseHint)
-        assertEquals("Analyzing video structure", state.phaseLabel)
+        assertEquals("Finding where to cut…", state.phaseLabel)
     }
 
     @Test
@@ -135,7 +135,7 @@ class JobProgressViewModelTest {
             context = mockContext
         )
         
-        val state = viewModel.state.first()
+        val state = viewModel.state.first { it.jobId == jobId }
         assertNull(state.phaseHint)
     }
 
@@ -153,14 +153,14 @@ class JobProgressViewModelTest {
 
     @Test
     fun `the label of a merge goes with its percentage`() {
-        assertEquals("Step 1 of 3 · Staging part 1 of 3", mergeLabel(0, 3, false))
-        assertEquals("Step 1 of 3 · Staging part 3 of 3", mergeLabel(32, 3, false))
-        assertEquals("Step 2 of 3 · Merging", mergeLabel(33, 3, false))
-        assertEquals("Step 3 of 3 · Copying to output", mergeLabel(66, 3, false))
+        assertEquals("Step 1 of 3 · Copying part 1 of 3", mergeLabel(0, 3, false))
+        assertEquals("Step 1 of 3 · Copying part 3 of 3", mergeLabel(32, 3, false))
+        assertEquals("Step 2 of 3 · Joining the parts", mergeLabel(33, 3, false))
+        assertEquals("Step 3 of 3 · Saving the new file", mergeLabel(66, 3, false))
         // Exact parts are put together in one go
-        assertEquals("Merging part 1 of 3", mergeLabel(0, 3, true))
-        assertEquals("Merging part 2 of 3", mergeLabel(50, 3, true))
-        assertEquals("Merging part 3 of 3", mergeLabel(100, 3, true))
+        assertEquals("Part 1 of 3", mergeLabel(0, 3, true))
+        assertEquals("Part 2 of 3", mergeLabel(50, 3, true))
+        assertEquals("Part 3 of 3", mergeLabel(100, 3, true))
     }
 
     @Test

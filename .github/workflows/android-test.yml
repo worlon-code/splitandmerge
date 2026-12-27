@@ -153,7 +153,7 @@ jobs:
             adb uninstall com.splitandmerge.mkvslice.debug || true
             adb uninstall com.splitandmerge.mkvslice.debug.test || true
             ./gradlew :app:connectedDebugAndroidTest --no-daemon --continue -PtestAbi=x86_64 -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > instrumented.log 2>&1; echo $? > instrumented.exit; tail -n 200 instrumented.log
-            mkdir -p screenshots && adb pull /sdcard/Android/data/com.splitandmerge.mkvslice.debug/files/screenshots screenshots/ || true
+            mkdir -p screenshots && adb exec-out run-as com.splitandmerge.mkvslice.debug tar -c -C files screenshots | tar -x -C screenshots || true; ls screenshots/screenshots | wc -l
             adb logcat -d > logcat.txt || true
             echo "== smooth seeking"; grep -E " SMOOTH *:" logcat.txt || true
             echo "== crashes"; adb logcat -d -b crash | tail -n 80 || true

@@ -15,14 +15,21 @@ import javax.inject.Inject
 data class OutputFile(
     val name: String,
     val sizeBytes: Long,
-    val uri: String
-)
+    val uri: String,
+    /** Where the part is in the whole video. Both are 0 for exact byte parts, which can't be played. */
+    val startSeconds: Double = 0.0,
+    val endSeconds: Double = 0.0
+) {
+    val seconds get() = endSeconds - startSeconds
+}
 
 data class SplitResultUiState(
     val isLoading: Boolean = true,
     val baseName: String = "",
     val partCount: Int = 0,
     val outputs: List<OutputFile> = emptyList(),
+    /** The folder with the parts, or an empty text for a split from before it was saved. */
+    val folder: String = "",
     val error: String? = null
 )
 
@@ -59,7 +66,9 @@ class SplitResultViewModel @Inject constructor(
                     OutputFile(
                         name = part.name,
                         sizeBytes = part.sizeBytes ?: 0L,
-                        uri = part.sourceUri ?: ""
+                        uri = part.sourceUri ?: "",
+                        startSeconds = part.startSec,
+                        endSeconds = part.endSec
                     )
                 }
 
@@ -68,6 +77,7 @@ class SplitResultViewModel @Inject constructor(
                     baseName = job.outputBaseName,
                     partCount = parts.size,
                     outputs = outputs,
+                    folder = job.outputUri ?: "",
                     error = null
                 )
             } catch (e: Exception) {

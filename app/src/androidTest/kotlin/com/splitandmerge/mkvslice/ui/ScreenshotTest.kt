@@ -236,7 +236,7 @@ class ScreenshotTest {
         composeTestRule.waitForIdle()
         
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val dir = context.getExternalFilesDir("screenshots") ?: return
+        val dir = File(context.filesDir, "screenshots")
         if (!dir.exists()) dir.mkdirs()
         val file = File(dir, "$name.png")
         

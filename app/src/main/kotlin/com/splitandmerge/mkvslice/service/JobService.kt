@@ -50,6 +50,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
+import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.domain.model.PartStatus
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 
 @AndroidEntryPoint
 class JobService : Service() {
@@ -146,13 +154,7 @@ class JobService : Service() {
 
                 currentJobId = nextJob.id
                 currentJobType = nextJob.type
-                val processingText = when (nextJob.type) {
-                    com.splitandmerge.mkvslice.domain.model.JobType.SPLIT -> "Processing: ${nextJob.outputBaseName}"
-                    com.splitandmerge.mkvslice.domain.model.JobType.MERGE -> "Merging: ${nextJob.outputBaseName}"
-                    com.splitandmerge.mkvslice.domain.model.JobType.SET_DEFAULT_TRACKS -> "Setting defaults: ${nextJob.outputBaseName}"
-                    com.splitandmerge.mkvslice.domain.model.JobType.SMOOTH -> "Re-encoding: ${nextJob.outputBaseName}"
-                }
-                updateNotification(processingText, 0)
+                updateNotification(jobNotificationText(nextJob, finishedParts = 0), 0)
 
                 // Store per-job coroutine handle so cancelRunningJob() can join it (A3).
                 var error: Exception? = null
@@ -173,8 +175,10 @@ class JobService : Service() {
                     }
                 }
                 currentJobCoroutine = running
+                val notifying = serviceScope.launch { keepNotificationCurrent(nextJob.id) }
 
                 running.join()
+                notifying.cancelAndJoin()
                 if (timeLimitReached) break
                 // Whoever cancels a job writes its end
                 if (!running.isCancelled) {
@@ -186,6 +190,20 @@ class JobService : Service() {
                 currentJobCoroutine = null
             }
         }
+    }
+
+    /** Shows how far a job is. A change of default tracks tells the name of each file by itself. */
+    private suspend fun keepNotificationCurrent(jobId: String) {
+        jobDao.observeById(jobId).filterNotNull()
+            .filter { it.status == JobStatus.RUNNING && it.type != JobType.SET_DEFAULT_TRACKS }
+            .distinctUntilChanged { old, new -> old.progressPct == new.progressPct && old.totalParts == new.totalParts }
+            .conflate()
+            .collect { job ->
+                val finished = if (job.type == JobType.SPLIT) jobDao.getPartsForJob(jobId).count { it.status == PartStatus.DONE } else 0
+                updateNotification(jobNotificationText(job, finished), job.progressPct.coerceIn(0, 100))
+                // Android drops notifications that come faster
+                delay(1_000L)
+            }
     }
 
     private suspend fun runDefaultTracksJob(jobId: String) {
@@ -386,13 +404,7 @@ class JobService : Service() {
             this, 1, cancelIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val title = when (currentJobType) {
-            com.splitandmerge.mkvslice.domain.model.JobType.SPLIT -> "Splitting Video"
-            com.splitandmerge.mkvslice.domain.model.JobType.MERGE -> "Merging Videos"
-            com.splitandmerge.mkvslice.domain.model.JobType.SET_DEFAULT_TRACKS -> "Setting Default Tracks"
-            com.splitandmerge.mkvslice.domain.model.JobType.SMOOTH -> "Smooth Seeking"
-            else -> "Video Splitter"
-        }
+        val title = jobNotificationTitle(currentJobType)
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)

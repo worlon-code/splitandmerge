@@ -57,6 +57,20 @@ import com.splitandmerge.mkvslice.ui.splitmany.SplitManyState
 import com.splitandmerge.mkvslice.ui.splitmany.SplitManyViewModel
 import com.splitandmerge.mkvslice.ui.splitmany.VideoCheck
 import com.splitandmerge.mkvslice.ui.splitmany.VideoToSplit
+import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
+import com.splitandmerge.mkvslice.ui.progress.JobProgressScreen
+import com.splitandmerge.mkvslice.ui.progress.JobProgressViewModel
+import com.splitandmerge.mkvslice.ui.progress.Piece
+import com.splitandmerge.mkvslice.ui.progress.PieceState
+import com.splitandmerge.mkvslice.ui.progress.ProgressState
+import com.splitandmerge.mkvslice.ui.progress.WaitingLine
+import com.splitandmerge.mkvslice.ui.result.MergeResultScreen
+import com.splitandmerge.mkvslice.ui.result.MergeResultUiState
+import com.splitandmerge.mkvslice.ui.result.MergeResultViewModel
+import com.splitandmerge.mkvslice.ui.result.OutputFile
+import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
+import com.splitandmerge.mkvslice.ui.result.SplitResultUiState
+import com.splitandmerge.mkvslice.ui.result.SplitResultViewModel
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,7 +113,7 @@ class LooksScreenshotTest {
                 }
             }
         }
-        val folder = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir("screenshots")!!
+        val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screenshots")
         folder.mkdirs()
         for (nextLook in AppLook.entries) for (dark in listOf(false, true)) {
             look = nextLook
@@ -271,4 +285,121 @@ class LooksScreenshotTest {
 
     @Test
     fun splitSeveralOnATablet() = splitMany(tablet)
+
+    private val threeParts = listOf(
+        Piece("1", "Part 1", "0:00 to 43:12 · 4.70 GB · done", PieceState.DONE),
+        Piece("2", "Part 2", "writing", PieceState.RUNNING),
+        Piece("3", "Part 3", "waiting", PieceState.WAITING)
+    )
+    private val splitting = ProgressState(
+        jobId = "job", fileName = "Sample Movie One", status = JobStatus.RUNNING, pct = 60, phaseLabel = "Part 2 of 3",
+        speed = "118 MB/s", secondsLeft = 240, pieces = threeParts
+    )
+
+    private fun progress(name: String, size: Size, state: ProgressState) {
+        val viewModel = mockk<JobProgressViewModel>(relaxed = true) { every { this@mockk.state } returns MutableStateFlow(state) }
+        draw(name, size) { JobProgressScreen(viewModel, "job", {}, {}, size.isTablet) }
+    }
+
+    @Test
+    fun progressOnAPhone() = progress("progress", phone, splitting)
+
+    @Test
+    fun progressOnATablet() = progress("progress", tablet, splitting)
+
+    private val reading = splitting.copy(
+        pct = 0, phaseLabel = "Finding where to cut…", speed = null, secondsLeft = null, phaseHint = JobPhaseHint.Analyzing,
+        pieces = emptyList(), sourceBytes = 15_246_000_000L
+    )
+
+    @Test
+    fun progressReadingOnAPhone() = progress("progress_reading", phone, reading)
+
+    @Test
+    fun progressReadingOnATablet() = progress("progress_reading", tablet, reading)
+
+    private val waiting = splitting.copy(
+        fileName = "Sample Movie Two", status = JobStatus.QUEUED, pct = 0, phaseLabel = "Waiting", speed = null, secondsLeft = null,
+        pieces = threeParts.map { it.copy(note = "waiting", state = PieceState.WAITING) },
+        line = WaitingLine(2, "Sample Movie One", JobType.SPLIT, 60, isNextRunning = true)
+    )
+
+    @Test
+    fun progressWaitingOnAPhone() = progress("progress_waiting", phone, waiting)
+
+    @Test
+    fun progressWaitingOnATablet() = progress("progress_waiting", tablet, waiting)
+
+    private val failed = splitting.copy(
+        status = JobStatus.FAILED, phaseLabel = "Failed", speed = null, secondsLeft = null, error = "Not enough space on this phone",
+        pieces = threeParts.map { if (it.label == "2") it.copy(note = "not finished", state = PieceState.FAILED) else it }
+    )
+
+    @Test
+    fun progressFailedOnAPhone() = progress("progress_failed", phone, failed)
+
+    @Test
+    fun progressFailedOnATablet() = progress("progress_failed", tablet, failed)
+
+    private val smoothing = ProgressState(
+        jobId = "job", fileName = "Sample Clip Three (smooth)", jobType = JobType.SMOOTH, status = JobStatus.RUNNING, pct = 35,
+        phaseLabel = "Re-encoding the picture", speed = "1.5x", secondsLeft = 800,
+        pieces = listOf(
+            Piece("Look", "Looking at the video", "done", PieceState.DONE),
+            Piece("Check", "Checking the fastest way on this phone", "done", PieceState.DONE),
+            Piece("Picture", "Re-encoding the picture", "now", PieceState.RUNNING),
+            Piece("Tracks", "Putting the tracks together", "waiting", PieceState.WAITING)
+        ),
+        details = listOf("Picture" to "1920 x 1080 HEVC", "Reading" to "This phone's own decoder")
+    )
+
+    @Test
+    fun progressSmoothOnAPhone() = progress("progress_smooth", phone, smoothing)
+
+    @Test
+    fun progressSmoothOnATablet() = progress("progress_smooth", tablet, smoothing)
+
+    private fun splitResult(size: Size) {
+        val folder = "content://com.android.externalstorage.documents/tree/primary%3AMovies/document/primary%3AMovies%2FSample%20Movie%20One"
+        val parts = (1..3).map {
+            OutputFile("Sample Movie One.part00$it.mkv", 5_046_000_000L, "content://part/$it", (it - 1) * 2592.0, it * 2592.0)
+        }
+        val viewModel = mockk<SplitResultViewModel>(relaxed = true) {
+            every { uiState } returns MutableStateFlow(SplitResultUiState(false, "Sample Movie One", 3, parts, folder))
+        }
+        draw("split_result", size) { SplitResultScreen("job", {}, {}, viewModel, size.isTablet) }
+    }
+
+    @Test
+    fun splitResultOnAPhone() = splitResult(phone)
+
+    @Test
+    fun splitResultOnATablet() = splitResult(tablet)
+
+    private val merged = MergeResultUiState(
+        isLoading = false, partCount = 3, outputFilename = "Sample Show S01E01.mkv",
+        outputUri = "content://com.android.externalstorage.documents/tree/primary%3AMovies/document/primary%3AMovies%2FMerged%2FSample.mkv",
+        outputSizeBytes = 2_254_000_000L, durationSeconds = 2736.0, audioTracks = 2, subtitleTracks = 2, chapterCount = 6, timeTakenMs = 74_000L
+    )
+
+    private fun newVideo(name: String, size: Size, state: MergeResultUiState) {
+        val viewModel = mockk<MergeResultViewModel>(relaxed = true) { every { uiState } returns MutableStateFlow(state) }
+        draw(name, size) { MergeResultScreen(viewModel, {}, size.isTablet) }
+    }
+
+    @Test
+    fun mergeResultOnAPhone() = newVideo("merge_result", phone, merged)
+
+    @Test
+    fun mergeResultOnATablet() = newVideo("merge_result", tablet, merged)
+
+    private val smooth = merged.copy(
+        isSmooth = true, longestJumpSeconds = 1.0, outputFilename = "Sample Clip Three (smooth).mkv", chapterCount = 0, details = smoothing.details
+    )
+
+    @Test
+    fun smoothResultOnAPhone() = newVideo("smooth_result", phone, smooth)
+
+    @Test
+    fun smoothResultOnATablet() = newVideo("smooth_result", tablet, smooth)
 }

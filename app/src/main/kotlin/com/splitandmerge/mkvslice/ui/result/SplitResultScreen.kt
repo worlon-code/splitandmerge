@@ -1,286 +1,133 @@
 package com.splitandmerge.mkvslice.ui.result
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CallMerge
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.splitandmerge.mkvslice.ui.components.SHORT_SCREEN
+import com.splitandmerge.mkvslice.data.settings.AppLook
+import com.splitandmerge.mkvslice.theme.LocalAppLook
+import com.splitandmerge.mkvslice.ui.components.AppCard
+import com.splitandmerge.mkvslice.ui.components.AppTopBar
+import com.splitandmerge.mkvslice.ui.components.LeadIcon
+import com.splitandmerge.mkvslice.ui.components.ListRow
+import com.splitandmerge.mkvslice.ui.components.MainButton
+import com.splitandmerge.mkvslice.ui.components.PieceBlocks
+import com.splitandmerge.mkvslice.ui.components.SideButton
+import com.splitandmerge.mkvslice.ui.components.StatsCard
+import com.splitandmerge.mkvslice.ui.components.openFolder
+import com.splitandmerge.mkvslice.ui.components.playVideo
 import com.splitandmerge.mkvslice.ui.components.shareVideo
+import com.splitandmerge.mkvslice.ui.filedetails.clock
+import com.splitandmerge.mkvslice.ui.progress.PieceState
+import com.splitandmerge.mkvslice.util.format.folderPathFromAddress
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SplitResultScreen(
     jobId: String,
     onMergePartsShortcut: () -> Unit,
     onNavigateHome: () -> Unit,
-    viewModel: SplitResultViewModel = hiltViewModel()
+    viewModel: SplitResultViewModel = hiltViewModel(),
+    isTablet: Boolean = false
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val isAmber = LocalAppLook.current == AppLook.AMBER
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Split Result", fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = onNavigateHome) {
-                        Icon(Icons.Default.Home, contentDescription = "Home")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            )
+            AppTopBar("Split done", subtitle = state.baseName.takeIf { it.isNotEmpty() }, onBack = onNavigateHome, isClose = true)
         }
     ) { padding ->
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
-        ) {
-            val isShort = maxHeight < SHORT_SCREEN
-            when {
-                uiState.isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-
-                uiState.error != null -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Error,
-                            contentDescription = "Error",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.width(64.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Error Loading Result",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = uiState.error ?: "Unknown error",
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
-                        )
-                        Spacer(modifier = Modifier.height(24.dp))
-                        Button(onClick = onNavigateHome) {
-                            Text("Back to Library")
+        val error = state.error
+        when {
+            state.isLoading -> ResultLoading(padding)
+            error != null -> ResultError(padding, error, onNavigateHome)
+            else -> ResultPage(
+                isTablet = isTablet,
+                padding = padding,
+                summary = {
+                    val folder = folderPathFromAddress(state.folder)
+                    if (isAmber) {
+                        StatsCard(splitStats(state)) { PieceBlocks(state.outputs.mapIndexed { index, _ -> "${index + 1}" to PieceState.DONE }) }
+                        if (folder.isNotEmpty()) {
+                            Text("Saved in $folder", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    } else {
+                        DoneCard(savedText(state.partCount), folder)
                     }
-                }
-
-                else -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp)
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            item {
-                                // Success banner
-                                Card(
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                                    ),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = "Success",
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.width(32.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column {
-                                            Text(
-                                                text = "Split Completed Successfully!",
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 16.sp,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                            Text(
-                                                text = "${uiState.partCount} part${if (uiState.partCount != 1) "s" else ""} generated from source video.",
-                                                fontSize = 13.sp,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                            )
+                },
+                list = {
+                    AppCard(spacing = 0) {
+                        state.outputs.forEach { part ->
+                            val canPlay = part.uri.isNotEmpty() && part.seconds > 0
+                            ListRow(
+                                title = part.name,
+                                subtitle = partLine(part, isPlaceInVideo = isAmber),
+                                lead = { LeadIcon(Icons.Default.Movie) },
+                                // Splits from before the addresses were saved can't be shared from here
+                                trailing = if (part.uri.isEmpty()) null else {
+                                    {
+                                        IconButton(onClick = { shareVideo(context, part.uri) }) {
+                                            Icon(Icons.Default.Share, contentDescription = "Share")
                                         }
                                     }
-                                }
-
-                                Spacer(modifier = Modifier.height(24.dp))
-
-                                Text(
-                                    text = "Generated Files",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.padding(bottom = 12.dp)
-                                )
-                            }
-
-                            itemsIndexed(uiState.outputs) { index, outputFile ->
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 6.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surface
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Movie,
-                                            contentDescription = "Video file",
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.width(16.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = outputFile.name,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 14.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = if (outputFile.sizeBytes > 0L) {
-                                                    "Size: ${formatFileSize(outputFile.sizeBytes)}"
-                                                } else {
-                                                    "Size: —"
-                                                },
-                                                fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        // Splits from before the addresses were saved can't be shared from here
-                                        if (outputFile.uri.isNotEmpty()) {
-                                            IconButton(onClick = { shareVideo(context, outputFile.uri) }) {
-                                                Icon(
-                                                    Icons.Default.Share,
-                                                    contentDescription = "Share",
-                                                    tint = MaterialTheme.colorScheme.secondary
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (isShort) {
-                                item { SplitResultButtons(onMergePartsShortcut, onNavigateHome) }
-                            }
+                                },
+                                onClick = if (canPlay) ({ playVideo(context, part.uri) }) else null
+                            )
                         }
-
-                        if (!isShort) SplitResultButtons(onMergePartsShortcut, onNavigateHome)
+                    }
+                    if (state.outputs.any { it.uri.isNotEmpty() && it.seconds > 0 }) {
+                        Text("Tap a part to play it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                buttons = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        if (state.folder.isNotEmpty()) {
+                            SideButton("Open folder", { openFolder(context, state.folder) }, Modifier.weight(1f), Icons.Default.Folder)
+                        }
+                        MainButton("Merge back", onMergePartsShortcut, Modifier.weight(1f), Icons.Default.CallMerge)
                     }
                 }
-            }
+            )
         }
     }
 }
 
-@Composable
-private fun SplitResultButtons(onMergePartsShortcut: () -> Unit, onNavigateHome: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 16.dp)
-    ) {
-        Button(
-            onClick = onMergePartsShortcut,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-        ) {
-            Icon(Icons.Default.CallMerge, contentDescription = "Merge parts")
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                "Merge these parts back",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+internal fun savedText(parts: Int) = "$parts ${if (parts == 1) "part" else "parts"} saved"
 
-        Spacer(modifier = Modifier.height(12.dp))
+/** "0:43:12 · 4.7 GB", or with the place in the whole video, "0:00 to 43:12 · 4.7 GB". */
+internal fun partLine(part: OutputFile, isPlaceInVideo: Boolean): String = listOfNotNull(
+    when {
+        part.seconds <= 0 -> null
+        isPlaceInVideo -> "${clock(part.startSeconds)} to ${clock(part.endSeconds)}"
+        else -> clock(part.seconds)
+    },
+    if (part.sizeBytes > 0) formatFileSize(part.sizeBytes) else "Size not known"
+).joinToString(" · ")
 
-        OutlinedButton(
-            onClick = onNavigateHome,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-        ) {
-            Text("Back to Library", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
+private fun splitStats(state: SplitResultUiState): List<Pair<String, String>> {
+    val bytes = state.outputs.sumOf { it.sizeBytes }
+    val seconds = state.outputs.sumOf { it.seconds }
+    return listOfNotNull(
+        "${state.partCount}" to if (state.partCount == 1) "part" else "parts",
+        if (bytes > 0) formatFileSize(bytes) to "total" else null,
+        if (seconds > 0) clock(seconds) to "length" else null
+    )
 }

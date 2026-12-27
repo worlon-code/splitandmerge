@@ -8,6 +8,4 @@
     <string name="folder_validation_insufficient_space">Not enough free space here. Need %1$.1f GB, have %2$.1f GB free.</string>
     <string name="folder_validation_pick_again">Pick a different folder</string>
     <string name="folder_validation_cancel">Cancel</string>
-    <string name="split_analyzing_title">Analyzing video structure</string>
-    <string name="split_analyzing_subtitle">This can take up to a minute on large files. Don\'t close the app.</string>
 </resources>

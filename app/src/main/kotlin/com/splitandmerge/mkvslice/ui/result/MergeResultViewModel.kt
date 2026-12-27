@@ -31,6 +31,7 @@ data class MergeResultUiState(
     val isSmooth: Boolean = false,
     /** The longest time between two places that a player can jump to. Only for smooth seeking. */
     val longestJumpSeconds: Double? = null,
+    val partCount: Int = 0,
     val cleanedTitle: String = "",          // job.outputBaseName
     val outputFilename: String = "",        // outputBaseName + outputContainer
     val outputUri: String = "",             // for Play and Share
@@ -92,6 +93,7 @@ class MergeResultViewModel @Inject constructor(
                     isLoading = false,
                     error = null,
                     isSmooth = isSmooth,
+                    partCount = job.totalParts ?: 0,
                     cleanedTitle = job.outputBaseName,
                     outputFilename = outputFileName,
                     outputUri = outputFile.uri.toString(),
