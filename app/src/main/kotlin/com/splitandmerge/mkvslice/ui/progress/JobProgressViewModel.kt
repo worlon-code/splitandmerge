@@ -66,13 +66,14 @@ class JobProgressViewModel @Inject constructor(
 
     private val jobId: String = checkNotNull(savedStateHandle.get<String>("jobId"))
 
-    init {
-        observeJob()
-    }
-
     private var isExactMerge: Boolean? = null
 
     private val sourceBytes = MutableStateFlow<Long?>(null)
+
+    // After the values above, because the work starts at once and reads them
+    init {
+        observeJob()
+    }
 
     private fun observeJob() {
         viewModelScope.launch {

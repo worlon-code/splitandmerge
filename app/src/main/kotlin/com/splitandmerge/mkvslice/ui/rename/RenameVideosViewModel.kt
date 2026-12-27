@@ -40,9 +40,16 @@ sealed interface RenameVideosUiState {
     object Idle : RenameVideosUiState
     data class Scanning(val scannedCount: Int) : RenameVideosUiState
     data class ReadyList(val selectedRowId: String? = null) : RenameVideosUiState
-    data class Processing(val current: Int, val total: Int) : RenameVideosUiState
+    /** [done] holds what happened to the files so far. */
+    data class Processing(val current: Int, val total: Int, val done: List<RenameResult> = emptyList()) : RenameVideosUiState
     data class Results(val batchResult: RenameBatchResult) : RenameVideosUiState
 }
+
+/** How many of the latest files the screen lists while it renames. */
+private const val LAST_DONE = 30
+
+/** The name of a file before its editor was opened, to go back to. */
+data class NameBefore(val id: String, val name: String, val isTyped: Boolean, val hasNumber: Boolean)
 
 /** State for the inline-create pattern form inside the Rename screen. */
 data class InlineCreateState(
@@ -321,6 +328,17 @@ class RenameVideosViewModel @Inject constructor(
         recalculateRenamePlan()
     }
 
+    fun nameBefore(row: RenameFileRowState) =
+        NameBefore(row.id, row.newBaseName, row.id in manuallyEditedIds, row.id in _perRowAutoSuffix.value)
+
+    /** Undoes what was typed and ticked in the editor of one file. */
+    fun putNameBack(before: NameBefore) {
+        if (!before.isTyped) manuallyEditedIds.remove(before.id)
+        _filesList.value = _filesList.value.map { if (it.id == before.id) it.copy(newBaseName = before.name) else it }
+        _perRowAutoSuffix.value = if (before.hasNumber) _perRowAutoSuffix.value + before.id else _perRowAutoSuffix.value - before.id
+        recalculateRenamePlan()
+    }
+
     fun selectRowForPreview(id: String?) {
         val current = _uiState.value
         if (current is RenameVideosUiState.ReadyList) {
@@ -354,7 +372,7 @@ class RenameVideosViewModel @Inject constructor(
                     for ((index, item) in targetRows.withIndex()) {
                         if (!isActive || currentRename !== thisRename) break
 
-                        _uiState.value = RenameVideosUiState.Processing(index, targetRows.size)
+                        _uiState.value = RenameVideosUiState.Processing(index, targetRows.size, resultsList.takeLast(LAST_DONE))
 
                         val oldName = item.displayName
                         val target = item.targetName

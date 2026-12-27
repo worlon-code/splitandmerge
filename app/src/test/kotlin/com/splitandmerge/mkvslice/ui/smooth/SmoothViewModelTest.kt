@@ -207,6 +207,6 @@ class SmoothViewModelTest {
         assertEquals(listOf(0.0, 20.0, 40.0, 60.0), jumpPlaces(20.0))
         assertEquals(listOf(0.0), jumpPlaces(90.0))
         assertEquals("It is in 3D.", videoText(VideoToSmooth("3", "C.mkv", SmoothNeed.IMPOSSIBLE, problem = "It is in 3D.")))
-        assertTrue(workText(SmoothState(videos = listOf(slow, slow))).startsWith("This phone needs about 4 minutes for this."))
+        assertTrue(workText(SmoothState(videos = listOf(slow, slow))).startsWith("This phone needs about 4 minutes for this, and the new files"))
     }
 }

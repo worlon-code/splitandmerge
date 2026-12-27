@@ -757,7 +757,7 @@ def rename_videos():
             tap("Rename Videos", 3, scrolls=6)
             time.sleep(1)
         t = screen(f"50_rename_{turn}_home", scrolls=1)
-        tap("Select Directory")
+        tap("Pick a folder")
         picker_root("AA_In")
         picker_open("AA_In", "rename")
         n = wait("USE THIS FOLDER", 6, contains=True)
@@ -769,13 +769,9 @@ def rename_videos():
         t = screen(f"51_rename_{turn}_preview", scrolls=2)
         if turn == 1:
             check("rename: the file list and its buttons are on the screen",
-                  any(re.match(r"Rename \(\d", x) for x in t), "")
-        if not any(re.match(r"Rename \(\d", x) for x in t) and find("Collapse"):
-            tap("Collapse")
-            time.sleep(1)
-            t = screen(f"51_rename_{turn}_preview_collapsed", scrolls=1)
+                  any(re.fullmatch(r"Rename \d+", x) for x in t), "")
         if turn == 1:
-            lab = next((x for x in t if re.match(r"Rename( Selected)? \(\d", x)), None)
+            lab = next((x for x in t if re.fullmatch(r"Rename \d+", x)), None)
             if lab:
                 tap(lab, scrolls=3, last=True)
                 time.sleep(3)
@@ -789,7 +785,7 @@ def rename_videos():
             time.sleep(1)
         else:
             check("rename: a second folder in one visit is cleaned too",
-                  "Six Movie (2026).mkv" in t and "Rename (1)" in t, "")
+                  "Six Movie (2026).mkv" in t and "Rename 1" in t, "")
     crashed("rename")
 
 

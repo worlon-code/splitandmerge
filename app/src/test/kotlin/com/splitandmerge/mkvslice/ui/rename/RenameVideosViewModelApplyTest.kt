@@ -719,4 +719,32 @@ class RenameVideosViewModelApplyTest {
         viewModel.toggleCheck("two")
         assertEquals("the new name is not forgotten", listOf(RenameDecision.SKIP_COLLISION, RenameDecision.SKIP_COLLISION), plan().map { it.first })
     }
+
+    @Test
+    fun test_leavingTheEditorWithoutSaving_putsTheNameBack() = runTest {
+        fun row(id: String) = RenameFileRowState(
+            id = id, uri = "content://folder/$id.mkv", displayName = "$id.mkv", sizeBytes = 100L,
+            parentKey = "parent", parentKnown = true, supportsRename = true,
+            existingNamesInParent = listOf("one.mkv", "Film.mkv"), isChecked = true,
+            originalBaseName = id, extension = ".mkv", newBaseName = id,
+            decision = RenameDecision.NO_CHANGE, targetName = "$id.mkv", isPickedFile = false
+        )
+        every { mockRenameRepository.scanFolder(any(), any(), any()) } returns
+            com.splitandmerge.mkvslice.domain.rename.VideoScanner.ScanResult(listOf(row("one")), false)
+        val viewModel = RenameVideosViewModel(mockRenameRepository, mockCleanupRepository, mockSettingsRepository, testDispatcher)
+        viewModel.processPickedFolder(mockk(relaxed = true), false)
+        testDispatcher.scheduler.advanceUntilIdle()
+        val before = viewModel.nameBefore(viewModel.filesList.value.single())
+
+        viewModel.updateManualName("one", "Film")
+        viewModel.toggleAutoSuffix("one")
+        assertEquals("Film (1).mkv", viewModel.filesList.value.single().targetName)
+
+        viewModel.putNameBack(before)
+        val row = viewModel.filesList.value.single()
+        assertEquals("one", row.newBaseName)
+        assertEquals(RenameDecision.NO_CHANGE, row.decision)
+        assertEquals(emptySet<String>(), viewModel.perRowAutoSuffix.value)
+        assertEquals(before, viewModel.nameBefore(row))
+    }
 }

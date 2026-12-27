@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -95,6 +97,30 @@ fun PercentRing(percent: Int?, progress: Float = (percent ?: 0) / 100f, below: @
                 Text("$percent%", fontSize = 42.sp, fontWeight = FontWeight.Bold)
                 below()
             }
+        }
+    }
+}
+
+/** The ring with what is being done under it, and the [file] it is at. */
+@Composable
+fun RingWords(percent: Int?, title: String, text: String, file: String = "") {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 32.dp)
+    ) {
+        PercentRing(percent)
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+        if (file.isNotEmpty()) {
+            Text(
+                file,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

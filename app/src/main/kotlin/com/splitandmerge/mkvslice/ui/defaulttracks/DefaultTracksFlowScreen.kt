@@ -45,8 +45,8 @@ import com.splitandmerge.mkvslice.ui.components.LeadIcon
 import com.splitandmerge.mkvslice.ui.components.ListRow
 import com.splitandmerge.mkvslice.ui.components.MainButton
 import com.splitandmerge.mkvslice.ui.components.PageWithButton
-import com.splitandmerge.mkvslice.ui.components.PercentRing
 import com.splitandmerge.mkvslice.ui.components.ReadingMarks
+import com.splitandmerge.mkvslice.ui.components.RingWords
 import com.splitandmerge.mkvslice.ui.components.SideButton
 import com.splitandmerge.mkvslice.ui.components.StatsCard
 import timber.log.Timber
@@ -190,29 +190,6 @@ private fun ReadingPage(state: DefaultTracksUiState.Analyzing, onCancel: () -> U
             )
         } else {
             RingWords(percent, "Reading tracks…", "${state.analyzedCount} of ${filesWord(state.totalCount)}", state.currentFile)
-        }
-    }
-}
-
-@Composable
-private fun RingWords(percent: Int?, title: String, text: String, file: String = "") {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 32.dp)
-    ) {
-        PercentRing(percent)
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-        if (file.isNotEmpty()) {
-            Text(
-                file,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

@@ -3,8 +3,11 @@ package com.splitandmerge.mkvslice.ui
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.TrackInfo
@@ -34,6 +38,10 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
+import com.splitandmerge.mkvslice.domain.rename.RenameBatchResult
+import com.splitandmerge.mkvslice.domain.rename.RenameDecision
+import com.splitandmerge.mkvslice.domain.rename.RenameResult
+import com.splitandmerge.mkvslice.domain.rename.RenameStatus
 import com.splitandmerge.mkvslice.domain.smooth.SmoothSize
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.engine.StreamInfo
@@ -67,6 +75,15 @@ import com.splitandmerge.mkvslice.ui.progress.Piece
 import com.splitandmerge.mkvslice.ui.progress.PieceState
 import com.splitandmerge.mkvslice.ui.progress.ProgressState
 import com.splitandmerge.mkvslice.ui.progress.WaitingLine
+import com.splitandmerge.mkvslice.ui.rename.InlineCreateState
+import com.splitandmerge.mkvslice.ui.rename.NameFields
+import com.splitandmerge.mkvslice.ui.rename.RenameFileRowState
+import com.splitandmerge.mkvslice.ui.rename.RenameVideosScreen
+import com.splitandmerge.mkvslice.ui.rename.RenameVideosUiState
+import com.splitandmerge.mkvslice.ui.rename.RenameVideosViewModel
+import com.splitandmerge.mkvslice.ui.rename.RuleForm
+import com.splitandmerge.mkvslice.ui.rename.RulesPart
+import com.splitandmerge.mkvslice.ui.rename.StepsPart
 import com.splitandmerge.mkvslice.ui.result.MergeResultScreen
 import com.splitandmerge.mkvslice.ui.result.MergeResultUiState
 import com.splitandmerge.mkvslice.ui.result.MergeResultViewModel
@@ -530,7 +547,7 @@ class LooksScreenshotTest {
     }
 
     @Test
-    fun defaultTracksStartOnAPhone() = defaultTracks("tracks_start", phone, DefaultTracksUiState., emptyList())
+    fun defaultTracksStartOnAPhone() = defaultTracks("tracks_start", phone, DefaultTracksUiState.Idle, emptyList())
 
     @Test
     fun defaultTracksReadingOnAPhone() =
@@ -573,4 +590,95 @@ class LooksScreenshotTest {
 
     @Test
     fun defaultTracksResultOnATablet() = defaultTracks("tracks_result", tablet, DefaultTracksUiState.Results("job"), allDone)
+
+    private fun nameRow(id: Int, old: String, new: String, decision: RenameDecision, target: String = "$new.mkv", isChecked: Boolean = true) = RenameFileRowState(
+        id = "$id", uri = "uri$id", displayName = "$old.mkv", sizeBytes = 1L, parentKey = "p", parentKnown = true, supportsRename = true,
+        existingNamesInParent = emptyList(), isChecked = isChecked, originalBaseName = old, extension = ".mkv", newBaseName = new,
+        decision = decision, targetName = target
+    )
+
+    private val names = listOf(
+        nameRow(1, "One.Movie.2021.1080p.BluRay.x264", "One Movie (2021)", RenameDecision.RENAME),
+        nameRow(2, "Two.Movie.2022.720p.WEBRip.x265", "Two Movie (2022)", RenameDecision.RENAME, "Two Movie (2022) (1).mkv"),
+        nameRow(3, "Six Movie (2026)", "Six Movie (2026)", RenameDecision.NO_CHANGE, isChecked = false)
+    )
+
+    private val hardNames = names.take(1) + listOf(
+        nameRow(4, "Two.Movie.2022.1080p", "Two Movie (2022)", RenameDecision.SKIP_COLLISION, "Two.Movie.2022.1080p.mkv"),
+        nameRow(5, "1080p", "", RenameDecision.EXCLUDED_INVALID, "1080p.mkv"),
+        nameRow(6, "Cloud clip", "Cloud clip", RenameDecision.EXCLUDED_UNRENAMABLE)
+    )
+
+    private val nameRules = listOf(
+        "Site names" to "^www\\S+ - ", "Resolution" to "\\.?(1080p|720p).*", "Video codec" to "x26[45]", "Audio" to "DDP?5\\.1",
+        "Source" to "BluRay|WEB-?DL", "HDR words" to "HDR10?", "Dots to spaces" to "\\."
+    ).mapIndexed { i, (label, regex) -> CleanupPatternEntity("$i", regex, if (i == 6) " " else "", true, true, i, label, 0L) }
+
+    private fun renaming(name: String, size: Size, state: RenameVideosUiState, files: List<RenameFileRowState> = emptyList()) {
+        val viewModel = mockk<RenameVideosViewModel>(relaxed = true) {
+            every { uiState } returns MutableStateFlow(state)
+            every { filesList } returns MutableStateFlow(files)
+            every { scanNotice } returns MutableStateFlow(null)
+            every { keepScreenOn } returns MutableStateFlow(false)
+            every { perRowAutoSuffix } returns MutableStateFlow(setOf("2"))
+            every { cleanupPatterns } returns MutableStateFlow(nameRules)
+            every { selectedPatternIds } returns MutableStateFlow(nameRules.map { it.id }.toSet() - "2")
+            every { inlineCreateState } returns MutableStateFlow(InlineCreateState())
+        }
+        draw(name, size) { RenameVideosScreen(viewModel, {}) }
+    }
+
+    @Test
+    fun renameStartOnAPhone() = renaming("rename_start", phone, RenameVideosUiState.Idle)
+
+    @Test
+    fun renameLookingOnAPhone() = renaming("rename_looking", phone, RenameVideosUiState.Scanning(128))
+
+    @Test
+    fun renameNothingFoundOnAPhone() = renaming("rename_none", phone, RenameVideosUiState.ReadyList())
+
+    @Test
+    fun renameNamesOnAPhone() = renaming("rename_names", phone, RenameVideosUiState.ReadyList(), names)
+
+    @Test
+    fun renameNamesOnATablet() = renaming("rename_names", tablet, RenameVideosUiState.ReadyList("1"), names)
+
+    @Test
+    fun renameHardNamesOnAPhone() = renaming("rename_hard", phone, RenameVideosUiState.ReadyList(), hardNames)
+
+    private val renamed = listOf(
+        RenameResult("1", "One.Movie.2021.1080p.mkv", "One Movie (2021).mkv", RenameStatus.Success),
+        RenameResult("2", "Two.Movie.2022.720p.mkv", "Two Movie (2022).mkv", RenameStatus.Success)
+    )
+
+    @Test
+    fun renameRunningOnAPhone() = renaming("rename_running", phone, RenameVideosUiState.Processing(12, 40, renamed), names)
+
+    @Test
+    fun renameDoneOnAPhone() = renaming("rename_done", phone, RenameVideosUiState.Results(RenameBatchResult(renamed, 2, 0, 0, 0)))
+
+    @Test
+    fun renameDoneOnATablet() = renaming(
+        "rename_done", tablet,
+        RenameVideosUiState.Results(
+            RenameBatchResult(renamed + RenameResult("3", "Six.Movie.2026.mkv", "Six Movie (2026).mkv", RenameStatus.Failed("The storage refused")), 2, 1, 0, 0)
+        )
+    )
+
+    private val nameEditing = mockk<RenameVideosViewModel>(relaxed = true) {
+        every { inlineCreateState } returns MutableStateFlow(InlineCreateState())
+        every { selectedPatternIds } returns MutableStateFlow(nameRules.map { it.id }.toSet())
+    }
+
+    /** What stands in the dialog and the sheets, without the page behind them. */
+    @Test
+    fun renameSheetsOnAPhone() = draw("rename_sheets", phone) {
+        Surface {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                NameFields(names[0], false, {}, {}) { StepsPart(names[0], nameRules, nameRules.map { it.id }.toSet()) }
+                RuleForm(nameEditing) {}
+                RulesPart(nameEditing, nameRules)
+            }
+        }
+    }
 }
