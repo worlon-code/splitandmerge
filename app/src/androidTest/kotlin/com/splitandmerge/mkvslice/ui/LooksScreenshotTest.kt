@@ -563,6 +563,8 @@ class LooksScreenshotTest {
             every { uiState } returns MutableStateFlow(state)
             every { filesList } returns MutableStateFlow(files)
             every { drafts } returns MutableStateFlow(emptyMap())
+            every { lastEditedUri } returns MutableStateFlow(null)
+            every { applyHint } returns MutableStateFlow(null)
             every { scanNotice } returns null
         }
         draw(name, size) { DefaultTracksFlowScreen(viewModel, {}) }
