@@ -68,20 +68,21 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         pass("behind", listOf(Way.TODAY, Way.CHIP_ANDROID))
     }
 
-    /** A long AV1 video on the chip behind another app: first with nothing of this app in sight, then with its small window. */
+    /** A long AV1 video on the chip behind another app: first with this app's small window, then with nothing of it in sight. An app can only come
+     * back to the front by itself while something of it is in sight, so the order matters. */
     fun longRun(length: Int) {
         val need = 3_000_000_000L
         val free = dir.usableSpace
         Report.line("FREE SPACE %.1f GB".format(Locale.ROOT, free / 1e9))
         check(free > need) { "this test needs 3 GB of free space" }
         val long = longClip(length)
-        for (isWindow in listOf(false, true)) {
+        for (isWindow in listOf(true, false)) {
             val place = if (isWindow) "behind, small window" else "behind"
             goBehind(isWindow)
-            Report.line("PART ${if (isWindow) 2 else 1}: the long video $place")
+            Report.line("PART ${if (isWindow) 1 else 2}: the long video $place")
             coolDown(length)
             one(place, long, Way.CHIP_CBR, isCompared = true, tellEvery = minOf(60, length))
-            comeBack()
+            if (isWindow) comeBack()
         }
     }
 
