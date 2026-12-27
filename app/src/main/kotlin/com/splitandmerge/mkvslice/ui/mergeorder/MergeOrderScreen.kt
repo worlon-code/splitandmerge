@@ -1,346 +1,198 @@
 package com.splitandmerge.mkvslice.ui.mergeorder
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import com.splitandmerge.mkvslice.ui.components.LoadingArc
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.splitandmerge.mkvslice.ui.components.NoticeBar
+import com.splitandmerge.mkvslice.ui.components.AppCard
+import com.splitandmerge.mkvslice.ui.components.AppTopBar
+import com.splitandmerge.mkvslice.ui.components.EmptyState
+import com.splitandmerge.mkvslice.ui.components.LoadingArc
+import com.splitandmerge.mkvslice.ui.components.MainButton
+import com.splitandmerge.mkvslice.ui.components.Note
+import com.splitandmerge.mkvslice.ui.components.PageWithButton
+import com.splitandmerge.mkvslice.ui.components.PieceBlocks
+import com.splitandmerge.mkvslice.ui.components.QuietButton
+import com.splitandmerge.mkvslice.ui.components.SectionTitle
+import com.splitandmerge.mkvslice.ui.components.SideButton
+import com.splitandmerge.mkvslice.ui.components.SidePane
+import com.splitandmerge.mkvslice.ui.components.StatsCard
+import com.splitandmerge.mkvslice.ui.components.Tone
+import com.splitandmerge.mkvslice.ui.filedetails.clock
+import com.splitandmerge.mkvslice.ui.progress.PieceState
+import com.splitandmerge.mkvslice.ui.theme.AppLook
+import com.splitandmerge.mkvslice.ui.theme.LocalAppLook
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The parts to merge, in their order. A tablet in the first look has what they add up to on the right. */
 @Composable
 fun MergeOrderScreen(
     viewModel: MergeOrderViewModel,
     onBack: () -> Unit,
-    onContinue: () -> Unit
+    onContinue: () -> Unit,
+    isTablet: Boolean = false
 ) {
     val state by viewModel.state.collectAsState()
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Merge Order", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            )
-        },
-        floatingActionButton = {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val filePicker = androidx.activity.compose.rememberLauncherForActivityResult(
-                contract = androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
-            ) { uris ->
-                if (uris.isNotEmpty()) {
-                    for (uri in uris) {
-                        try {
-                            context.contentResolver.takePersistableUriPermission(
-                                uri,
-                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            )
-                        } catch (e: SecurityException) {
-                            // ignore
-                        }
-                    }
-                    viewModel.addParts(uris.map { it.toString() })
-                }
-            }
-            FloatingActionButton(
-                onClick = {
-                    if (!state.verifying) {
-                        filePicker.launch(arrayOf("video/x-matroska", "video/mp4", "video/*", "application/json"))
-                    }
-                },
-                containerColor = if (state.verifying) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Part")
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Add Part")
-                }
+    val context = LocalContext.current
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        for (uri in uris) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: SecurityException) {
+                // It can still be read until the app closes
             }
         }
+        if (uris.isNotEmpty()) viewModel.addParts(uris.map { it.toString() })
+    }
+    val addParts = { filePicker.launch(arrayOf("video/x-matroska", "video/mp4", "video/*", "application/json")) }
+
+    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isEmpty = state.parts.isEmpty()
+    val canContinue = !state.verifying && !state.checking && state.isCompatible && !isEmpty
+
+    val list: @Composable () -> Unit = {
+        state.notice?.let { Note(it, tone = Tone.STRONG) }
+        state.error?.let { Note(it, title = "These files weren't added", tone = Tone.ERROR) }
+        if (isEmpty) {
+            if (!state.verifying) {
+                EmptyState(
+                    icon = Icons.AutoMirrored.Filled.MergeType,
+                    title = "No parts yet",
+                    text = "Add the parts of one video. They are put in the order of their numbers."
+                )
+            }
+        } else {
+            val canSort = !state.isByteMerge && state.parts.size > 1
+            if (!state.isByteMerge) {
+                SectionTitle(if (canSort) "Parts · drag to reorder" else "Parts") {
+                    if (canSort) QuietButton("Sort by name", viewModel::sortByName)
+                }
+            }
+            PartRows(state.parts, isOrderFixed = state.isByteMerge && state.isCompatible, viewModel::reorderParts, viewModel::removePart)
+        }
+        if (state.verifying) Checking("Adding the parts…")
+    }
+    val sum: @Composable () -> Unit = { if (!isEmpty) PartsSummary(state) }
+    val add: @Composable (Modifier) -> Unit = {
+        if (isEmpty) {
+            MainButton("Add parts", addParts, it, Icons.Default.Add, enabled = !state.verifying)
+        } else {
+            SideButton("Add parts", addParts, it, Icons.Default.Add, enabled = !state.verifying)
+        }
+    }
+    val next: @Composable (Modifier) -> Unit = {
+        MainButton("Next", onContinue, it, Icons.AutoMirrored.Filled.KeyboardArrowRight, enabled = canContinue)
+    }
+
+    Scaffold(
+        topBar = { AppTopBar("Merge parts", onBack = onBack) },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
-                .padding(24.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                state.notice?.let { notice ->
-                    NoticeBar(
-                        text = notice,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                    )
-                }
-
-                state.error?.let { errorMsg ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Warning,
-                                contentDescription = "Warning",
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = errorMsg,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 18.sp
-                            )
-                        }
-                    }
-                }
-
-                if (state.isByteMerge) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Movie,
-                                contentDescription = "Byte Merge Mode",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Byte Merge Mode",
-                                    fontSize = 14.sp,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                state.byteMergeStatusText?.let { status ->
-                                    Text(
-                                        text = status,
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (!state.isCompatible && !state.checking) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Warning,
-                                contentDescription = "Warning",
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = state.compatibilityError ?: "Codecs / resolution mismatch detected. Remove incompatible items (marked in red) to proceed.",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 18.sp
-                            )
-                        }
-                    }
-                }
-
-                if (state.verifying) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            LoadingArc(modifier = Modifier.size(48.dp))
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "Verifying parts...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else if (state.parts.isEmpty()) {
-                    Spacer(modifier = Modifier.height(48.dp))
-                    Text(
-                        text = "No files selected. Add some video parts to merge them.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-                        fontWeight = FontWeight.Medium
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        itemsIndexed(state.parts) { index, part ->
-                            val hasError = part.errorDetails != null
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 6.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (hasError) {
-                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    }
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Movie,
-                                            contentDescription = "Part",
-                                            tint = if (hasError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "${index + 1}. ${part.name}",
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 14.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                color = if (hasError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground
-                                            )
-                                            Text(
-                                                text = "Size: ${formatFileSize(part.sizeBytes)} • Duration: ${formatDuration(part.durationSec)}",
-                                                fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Row {
-                                            IconButton(
-                                                onClick = { viewModel.reorderParts(index, index - 1) },
-                                                enabled = index > 0
-                                            ) {
-                                                Icon(Icons.Default.ArrowUpward, contentDescription = "Move Up")
-                                            }
-                                            IconButton(
-                                                onClick = { viewModel.reorderParts(index, index + 1) },
-                                                enabled = index < state.parts.lastIndex
-                                            ) {
-                                                Icon(Icons.Default.ArrowDownward, contentDescription = "Move Down")
-                                            }
-                                            IconButton(onClick = { viewModel.removePart(part.id) }) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
-                                            }
-                                        }
-                                    }
-
-                                    if (hasError) {
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(
-                                            text = part.errorDetails ?: "",
-                                            color = MaterialTheme.colorScheme.error,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                }
-                            }
-                        }
+        when {
+            isTablet && !isAmber -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(padding).fillMaxSize()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, bottom = 16.dp)
+                ) { list() }
+                SidePane(Modifier.weight(1f)) {
+                    PageWithButton(margin = 0.dp, button = { next(Modifier.fillMaxWidth()) }) {
+                        sum()
+                        add(Modifier.fillMaxWidth())
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Button(
-                onClick = onContinue,
-                enabled = !state.verifying && !state.checking && state.isCompatible && state.parts.isNotEmpty(),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
+            else -> PageWithButton(
+                Modifier.padding(padding),
+                button = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        add(Modifier.weight(1f))
+                        next(Modifier.weight(1f))
+                    }
+                }
             ) {
-                Text(if (state.checking) "Checking the parts…" else "Continue to Merge Config", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                if (isAmber) sum()
+                list()
+                if (!isAmber) sum()
             }
         }
     }
 }
 
-private fun formatDuration(seconds: Double): String {
-    val mins = (seconds / 60).toInt()
-    val secs = (seconds % 60).toInt()
-    return String.format("%dm %ds", mins, secs)
+/** What the parts add up to, and whether they fit together. */
+@Composable
+private fun PartsSummary(state: MergeOrderState) {
+    val isExact = state.isByteMerge
+    if (!state.isCompatible && !state.checking) {
+        Note(
+            text = listOfNotNull(
+                state.compatibilityError ?: "They have a different codec or picture size.",
+                "Remove it to continue.".takeIf { state.parts.any { part -> part.errorDetails != null } }
+            ).joinToString("\n"),
+            title = problemTitle(state.compatibilityError, isExact),
+            tone = Tone.ERROR
+        )
+    }
+    val fits = when {
+        state.checking -> null
+        !state.isCompatible -> ""
+        isExact -> "Exact-byte parts: all ${state.parts.size} are here and belong together."
+        state.parts.size == 1 -> "Add the other parts too."
+        else -> "Same codec and tracks: ready to join."
+    }
+    val blocks: @Composable () -> Unit = {
+        PieceBlocks(
+            blocks = state.parts.mapIndexed { index, part -> "${index + 1}" to if (part.errorDetails == null) PieceState.DONE else PieceState.FAILED },
+            weights = state.parts.map { it.sizeBytes.toFloat() }
+        )
+        if (fits == null) Checking("Checking the parts…") else if (fits.isNotEmpty()) Text(fits, style = MaterialTheme.typography.bodySmall)
+    }
+    if (LocalAppLook.current == AppLook.AMBER) {
+        StatsCard(
+            listOfNotNull(
+                "${state.parts.size}" to if (state.parts.size == 1) "part" else "parts",
+                lengthOf(state.parts)?.let { clock(it) to "length" },
+                formatFileSize(state.parts.sumOf { it.sizeBytes }) to "size"
+            )
+        ) { blocks() }
+    } else {
+        AppCard(tone = Tone.CHOSEN, spacing = 10) {
+            Text(totalText(state.parts), style = MaterialTheme.typography.titleSmall)
+            blocks()
+        }
+    }
+}
+
+@Composable
+private fun Checking(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LoadingArc(modifier = Modifier.size(18.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall)
+    }
 }

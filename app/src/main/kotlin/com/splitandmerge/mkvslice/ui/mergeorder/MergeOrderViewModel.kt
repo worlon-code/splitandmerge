@@ -32,7 +32,11 @@ data class MergePart(
     val uriString: String,
     val sizeBytes: Long,
     val durationSec: Double,
-    val errorDetails: String? = null
+    /** What is wrong with this part, when the check can tell which one it is. */
+    val errorDetails: String? = null,
+    /** Null for exact-byte parts, which tell nothing about their tracks. */
+    val audioTracks: Int? = null,
+    val subtitleTracks: Int? = null
 )
 
 data class MergeOrderState(
@@ -74,7 +78,7 @@ class MergeOrderViewModel @Inject constructor(
             val written = jobDao.getPartsForJob(jobId).mapNotNull { it.sourceUri }.filter { it.isNotEmpty() }
             if (written.isEmpty()) {
                 _state.value = _state.value.copy(
-                    notice = "This split was made with an older version of the app. Add its parts yourself with Add Part."
+                    notice = "This split was made with an older version of the app. Add its parts yourself with Add parts."
                 )
             } else {
                 addParts(written)
@@ -96,6 +100,8 @@ class MergeOrderViewModel @Inject constructor(
         }
     }
 
+    fun sortByName() = validateList(_state.value.parts.sortedWith(compareBy(naturalOrder) { it.name }))
+
     /** Adds files at the end of the list, by name, and leaves out the ones that are already there. */
     fun addParts(uris: List<String>) {
         _state.value = _state.value.copy(verifying = true, error = null, notice = null)
@@ -113,11 +119,7 @@ class MergeOrderViewModel @Inject constructor(
 
                     // Skip ffprobe check for byte-split parts to avoid errors/slowdowns
                     val isByte = partModeDetector.detectMode(uriStr) == PartMode.MKVSLICE
-                    val duration = if (isByte) {
-                        0.0
-                    } else {
-                        ffprobeEngine.probe(uriStr).format.durationSeconds
-                    }
+                    val probe = if (isByte) null else ffprobeEngine.probe(uriStr)
 
                     MergePart(
                         id = java.util.UUID.randomUUID().toString(),
@@ -125,7 +127,9 @@ class MergeOrderViewModel @Inject constructor(
                         name = name,
                         uriString = uriStr,
                         sizeBytes = size,
-                        durationSec = duration
+                        durationSec = probe?.format?.durationSeconds ?: 0.0,
+                        audioTracks = probe?.streams?.count { it.codecType == "audio" },
+                        subtitleTracks = probe?.streams?.count { it.codecType == "subtitle" }
                     )
                 }.sortedWith(compareBy(naturalOrder) { it.name }) // the picker hands them over in any order
 
@@ -153,7 +157,7 @@ class MergeOrderViewModel @Inject constructor(
     }
 
     private fun validateList(changedList: List<MergePart>) {
-        val list = changedList.mapIndexed { index, part -> part.copy(index = index) }
+        val list = changedList.mapIndexed { index, part -> part.copy(index = index, errorDetails = null) }
         // The check reads every file, so it is slow. The list changes at once, or the next move would
         // start from the old one, and a check of an older list must not put that list back.
         checkingJob?.cancel()
@@ -179,8 +183,10 @@ class MergeOrderViewModel @Inject constructor(
                 val preFlight = preFlightEvaluator.evaluate(partUris)
                 when (preFlight) {
                     is PreFlightResult.Ok -> {
+                        // These parts are joined in the order of their own numbers, so they are shown in it
+                        val place = preFlight.sortedUris.withIndex().associate { it.value to it.index }
                         _state.value = _state.value.copy(
-                            parts = list,
+                            parts = list.sortedBy { place[it.uriString] ?: 0 }.mapIndexed { index, part -> part.copy(index = index) },
                             isCompatible = true,
                             compatibilityError = null,
                             isLoading = false,
@@ -216,8 +222,9 @@ class MergeOrderViewModel @Inject constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    val wrong = wrongPartIn(e.message)
                     _state.value = _state.value.copy(
-                        parts = list,
+                        parts = list.map { if (it.index + 1 == wrong) it.copy(errorDetails = "Not like part 1") else it },
                         isCompatible = false,
                         compatibilityError = e.message,
                         isLoading = false,

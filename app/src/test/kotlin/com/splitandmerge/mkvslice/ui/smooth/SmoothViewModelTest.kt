@@ -202,9 +202,11 @@ class SmoothViewModelTest {
         assertEquals("Start 2 videos", button(slow, slow))
         assertEquals("No video chosen", button(slow.copy(isChosen = false)))
         assertEquals("Looking at the videos… 1 of 2", button(slow, VideoToSmooth("2", "B.mkv")))
-        assertTrue(videoText(slow).startsWith("Needs it: jump points are up to 20 seconds apart."))
-        assertTrue(videoText(slow.copy(need = SmoothNeed.SMOOTH, gapSeconds = 1.0)).startsWith("Already smooth"))
-        assertEquals("Left out. It is in 3D.", videoText(VideoToSmooth("3", "C.mkv", SmoothNeed.IMPOSSIBLE, problem = "It is in 3D.")))
+        assertTrue(videoText(slow).startsWith("Jumps up to 20 s apart"))
+        assertTrue(videoText(slow.copy(need = SmoothNeed.SMOOTH, gapSeconds = 1.0)).startsWith("Jumps at most"))
+        assertEquals(listOf(0.0, 20.0, 40.0, 60.0), jumpPlaces(20.0))
+        assertEquals(listOf(0.0), jumpPlaces(90.0))
+        assertEquals("It is in 3D.", videoText(VideoToSmooth("3", "C.mkv", SmoothNeed.IMPOSSIBLE, problem = "It is in 3D.")))
         assertTrue(workText(SmoothState(videos = listOf(slow, slow))).startsWith("This phone needs about 4 minutes for this."))
     }
 }

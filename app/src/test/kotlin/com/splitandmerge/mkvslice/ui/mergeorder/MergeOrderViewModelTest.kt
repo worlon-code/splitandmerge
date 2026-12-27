@@ -192,7 +192,41 @@ class MergeOrderViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(0, viewModel.state.value.parts.size)
-        assertTrue(viewModel.state.value.notice!!.contains("Add Part"))
+        assertTrue(viewModel.state.value.notice!!.contains("Add parts"))
+    }
+
+    @Test
+    fun test_sortByName_putsTheNumbersInOrder() = runTest {
+        probeWorks()
+        val viewModel = newViewModel()
+        viewModel.addParts(listOf("content://x/part1.mkv", "content://x/part2.mkv", "content://x/part10.mkv"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.reorderParts(2, 0)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("part10.mkv", viewModel.state.value.parts[0].name)
+
+        viewModel.sortByName()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("part1.mkv", "part2.mkv", "part10.mkv"), viewModel.state.value.parts.map { it.name })
+    }
+
+    @Test
+    fun test_thePartThatDoesNotFit_isMarkedUntilItIsRemoved() = runTest {
+        probeWorks()
+        coEvery { mockMergeValidator.validate(match { it.size == 3 }) } throws
+            IllegalStateException("Stream 0 codec mismatch. Part 1 uses 'hevc', Part 2 uses 'h264'.")
+        val viewModel = newViewModel()
+
+        viewModel.addParts(listOf("content://x/part1.mkv", "content://x/part2.mkv", "content://x/part3.mkv"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.state.value.isCompatible)
+        assertEquals(listOf(false, true, false), viewModel.state.value.parts.map { it.errorDetails != null })
+
+        viewModel.removePart(viewModel.state.value.parts[1].id)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.state.value.isCompatible)
+        assertTrue(viewModel.state.value.parts.all { it.errorDetails == null })
     }
 
     /** Checking the parts takes seconds with large files, and nobody waits for it between two taps. */

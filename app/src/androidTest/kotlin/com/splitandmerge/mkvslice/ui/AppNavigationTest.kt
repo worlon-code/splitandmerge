@@ -42,8 +42,8 @@ class AppNavigationTest {
 
         // 2. Merge, and back to the library
         composeTestRule.onNodeWithText("Merge").performClick()
-        waitForText("Merge Order")
-        composeTestRule.onNodeWithText("Add Part").assertIsDisplayed()
+        waitForText("Merge parts")
+        composeTestRule.onNodeWithText("Add parts").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         waitForText("Recent")
 

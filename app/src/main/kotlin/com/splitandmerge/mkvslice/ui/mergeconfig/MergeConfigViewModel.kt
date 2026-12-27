@@ -68,7 +68,7 @@ class MergeConfigViewModel @Inject constructor(
                 val uri = Uri.parse(firstUriStr)
                 val docFile = androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)
                 if (docFile != null && docFile.name != null) {
-                    baseName = titleCleaner.cleanTitle(docFile.name!!)
+                    baseName = titleCleaner.cleanTitle(withoutPartNumber(docFile.name!!))
                 }
             } catch (e: Exception) {
                 // Ignore
@@ -189,3 +189,7 @@ class MergeConfigViewModel @Inject constructor(
         }
     }
 }
+
+/** "Film.part001.mkv" is a part of "Film.mkv". A film that is called "Part 2" keeps its name. */
+internal fun withoutPartNumber(filename: String): String =
+    filename.replace(Regex("[\\s._-]+part\\d{3,}(?=\\.[^.]+$|$)", RegexOption.IGNORE_CASE), "")

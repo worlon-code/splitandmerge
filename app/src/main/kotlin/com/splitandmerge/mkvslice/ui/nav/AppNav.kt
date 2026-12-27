@@ -223,7 +223,8 @@ fun AppNav(
                 viewModel = hiltViewModel(),
                 onBack = { nav.popBackStack() },
                 // The library shows the queue
-                onStarted = { nav.popBackStack(Routes.LIBRARY, inclusive = false) }
+                onStarted = { nav.popBackStack(Routes.LIBRARY, inclusive = false) },
+                isTablet = isTablet
             )
         }
 
@@ -287,7 +288,8 @@ fun AppNav(
             com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderScreen(
                 viewModel = mergeOrderViewModel,
                 onBack = { nav.popBackStack() },
-                onContinue = { nav.navigate(Routes.mergeConfig(mergeOrderViewModel.getPartsUris())) }
+                onContinue = { nav.navigate(Routes.mergeConfig(mergeOrderViewModel.getPartsUris())) },
+                isTablet = isTablet
             )
         }
 
@@ -302,6 +304,14 @@ fun AppNav(
             androidx.compose.runtime.LaunchedEffect(uris) {
                 mergeConfigViewModel.initMock(uris)
             }
+            // The page before has looked at the parts already. Without it, the page shows only their number.
+            val parts = androidx.compose.runtime.remember(uris) {
+                navController.previousBackStackEntry?.takeIf { it.destination.route == Routes.MERGE_ORDER }?.let { before ->
+                    runCatching {
+                        androidx.lifecycle.ViewModelProvider(before)[com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderViewModel::class.java].state.value.parts
+                    }.getOrNull()
+                }.orEmpty()
+            }
             
             com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigScreen(
                 viewModel = mergeConfigViewModel,
@@ -310,7 +320,9 @@ fun AppNav(
                     nav.navigate(Routes.jobProgress(jobId)) {
                         popUpTo(Routes.LIBRARY) { inclusive = false }
                     }
-                }
+                },
+                isTablet = isTablet,
+                parts = parts
             )
         }
 

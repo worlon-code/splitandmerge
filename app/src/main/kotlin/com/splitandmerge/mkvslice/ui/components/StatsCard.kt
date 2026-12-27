@@ -45,13 +45,20 @@ fun StatsCard(stats: List<Pair<String, String>>, modifier: Modifier = Modifier, 
     }
 }
 
-/** A row of blocks that fill up: finished ones are full, the one being made has moving stripes. */
+/**
+ * A row of blocks that fill up: finished ones are full, the one being made has moving stripes. With
+ * [weights] they are as wide as the parts are large.
+ */
 @Composable
-fun PieceBlocks(blocks: List<Pair<String, PieceState>>, modifier: Modifier = Modifier) {
+fun PieceBlocks(blocks: List<Pair<String, PieceState>>, modifier: Modifier = Modifier, weights: List<Float> = emptyList()) {
     // With many parts there is no room for their numbers
     val hasLabels = blocks.size <= 12
     Row(horizontalArrangement = Arrangement.spacedBy(if (hasLabels) 3.dp else 1.dp), modifier = modifier.fillMaxWidth()) {
-        blocks.forEach { (label, state) -> Block(if (hasLabels) label else "", state, Modifier.weight(1f)) }
+        // A small part still has room for its number
+        val least = (weights.maxOrNull() ?: 1f).coerceAtLeast(1f) * 0.15f
+        blocks.forEachIndexed { index, (label, state) ->
+            Block(if (hasLabels) label else "", state, Modifier.weight((weights.getOrNull(index) ?: 1f).coerceAtLeast(least)))
+        }
     }
 }
 

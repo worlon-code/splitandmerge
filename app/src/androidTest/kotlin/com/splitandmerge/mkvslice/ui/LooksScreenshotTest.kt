@@ -31,6 +31,8 @@ import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.SplitMode
+import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
+import com.splitandmerge.mkvslice.domain.smooth.SmoothSize
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.engine.StreamInfo
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
@@ -46,18 +48,13 @@ import com.splitandmerge.mkvslice.ui.library.LibraryScreen
 import com.splitandmerge.mkvslice.ui.library.LibraryScreenTablet
 import com.splitandmerge.mkvslice.ui.library.LibraryState
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
-import com.splitandmerge.mkvslice.ui.splitconfig.SizeUnit
-import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
-import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigState
-import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
-import com.splitandmerge.mkvslice.ui.splitconfig.SplitReview
-import com.splitandmerge.mkvslice.ui.splitconfig.TrackList
-import com.splitandmerge.mkvslice.ui.splitmany.SplitManyScreen
-import com.splitandmerge.mkvslice.ui.splitmany.SplitManyState
-import com.splitandmerge.mkvslice.ui.splitmany.SplitManyViewModel
-import com.splitandmerge.mkvslice.ui.splitmany.VideoCheck
-import com.splitandmerge.mkvslice.ui.splitmany.VideoToSplit
-import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
+import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigScreen
+import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigState
+import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigViewModel
+import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderScreen
+import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderState
+import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderViewModel
+import com.splitandmerge.mkvslice.ui.mergeorder.MergePart
 import com.splitandmerge.mkvslice.ui.progress.JobProgressScreen
 import com.splitandmerge.mkvslice.ui.progress.JobProgressViewModel
 import com.splitandmerge.mkvslice.ui.progress.Piece
@@ -71,13 +68,29 @@ import com.splitandmerge.mkvslice.ui.result.OutputFile
 import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
 import com.splitandmerge.mkvslice.ui.result.SplitResultUiState
 import com.splitandmerge.mkvslice.ui.result.SplitResultViewModel
+import com.splitandmerge.mkvslice.ui.smooth.SmoothNeed
+import com.splitandmerge.mkvslice.ui.smooth.SmoothScreen
+import com.splitandmerge.mkvslice.ui.smooth.SmoothState
+import com.splitandmerge.mkvslice.ui.smooth.SmoothViewModel
+import com.splitandmerge.mkvslice.ui.smooth.VideoToSmooth
+import com.splitandmerge.mkvslice.ui.splitconfig.SizeUnit
+import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
+import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigState
+import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
+import com.splitandmerge.mkvslice.ui.splitconfig.SplitReview
+import com.splitandmerge.mkvslice.ui.splitconfig.TrackList
+import com.splitandmerge.mkvslice.ui.splitmany.SplitManyScreen
+import com.splitandmerge.mkvslice.ui.splitmany.SplitManyState
+import com.splitandmerge.mkvslice.ui.splitmany.SplitManyViewModel
+import com.splitandmerge.mkvslice.ui.splitmany.VideoCheck
+import com.splitandmerge.mkvslice.ui.splitmany.VideoToSplit
 import io.mockk.every
 import io.mockk.mockk
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Rule
 import org.junit.Test
-import java.io.File
 
 /** Draws screens in both looks, light and dark, at the size of a phone and of a tablet. */
 class LooksScreenshotTest {
@@ -402,4 +415,81 @@ class LooksScreenshotTest {
 
     @Test
     fun smoothResultOnATablet() = newVideo("smooth_result", tablet, smooth)
+
+    private val movies = "content://com.android.externalstorage.documents/tree/primary%3AMovies"
+
+    private val mergeParts = listOf(
+        MergePart("1", "content://a/1", "Sample.Show.S01E01.part001.mkv", 0, 565_000_000L, 724.0, audioTracks = 2, subtitleTracks = 2),
+        MergePart("2", "content://a/2", "Sample.Show.S01E01.part002.mkv", 1, 702_000_000L, 910.0, audioTracks = 2, subtitleTracks = 2),
+        MergePart("3", "content://a/3", "Sample.Show.S01E01.part003.mkv", 2, 850_000_000L, 1102.0, audioTracks = 2, subtitleTracks = 2)
+    )
+
+    private fun mergeOrder(name: String, size: Size, state: MergeOrderState) {
+        val viewModel = mockk<MergeOrderViewModel>(relaxed = true) { every { this@mockk.state } returns MutableStateFlow(state) }
+        draw(name, size) { MergeOrderScreen(viewModel, {}, {}, size.isTablet) }
+    }
+
+    @Test
+    fun mergePartsOnAPhone() = mergeOrder("merge_parts", phone, MergeOrderState(parts = mergeParts))
+
+    @Test
+    fun mergePartsOnATablet() = mergeOrder("merge_parts", tablet, MergeOrderState(parts = mergeParts))
+
+    private val exactParts = MergeOrderState(
+        parts = mergeParts.mapIndexed { i, part -> part.copy(name = "Sample Movie.part00${i + 1}.mkv", durationSec = 0.0, audioTracks = null) },
+        isByteMerge = true
+    )
+
+    @Test
+    fun mergeExactPartsOnAPhone() = mergeOrder("merge_exact", phone, exactParts)
+
+    private val wrongPart = MergeOrderState(
+        parts = mergeParts.map { if (it.id == "2") it.copy(name = "Another sample.mkv", errorDetails = "Not like part 1") else it },
+        isCompatible = false,
+        compatibilityError = "Stream 0 codec mismatch. Part 1 uses 'hevc', Part 2 uses 'h264'."
+    )
+
+    @Test
+    fun mergeWrongPartOnAPhone() = mergeOrder("merge_wrong", phone, wrongPart)
+
+    @Test
+    fun mergeEmptyOnAPhone() = mergeOrder("merge_empty", phone, MergeOrderState())
+
+    private fun mergeName(size: Size) {
+        val viewModel = mockk<MergeConfigViewModel>(relaxed = true) {
+            every { state } returns MutableStateFlow(MergeConfigState(partsUris = "a,b,c", outputBaseName = "Sample Show S01E01", outputFolder = movies))
+            every { validationResult } returns MutableStateFlow(null)
+        }
+        draw("merge_name", size) { MergeConfigScreen(viewModel, {}, {}, size.isTablet, mergeParts) }
+    }
+
+    @Test
+    fun mergeNameOnAPhone() = mergeName(phone)
+
+    @Test
+    fun mergeNameOnATablet() = mergeName(tablet)
+
+    private val smoothVideos = SmoothState(
+        videos = listOf(
+            VideoToSmooth("1", "Sample Trip.mkv", SmoothNeed.NEEDED, true, 30.0, sizeBytes = 3_000_000_000L, workSeconds = 1700, resultBytes = mapOf(SmoothSize.SAME to 3_000_000_000L)),
+            VideoToSmooth("2", "Sample Walk.mp4", SmoothNeed.NEEDED, true, 20.0, sizeBytes = 1_200_000_000L, workSeconds = 800, resultBytes = mapOf(SmoothSize.SAME to 1_200_000_000L)),
+            VideoToSmooth("3", "Sample Nature.mkv", SmoothNeed.SMOOTH, gapSeconds = 1.0, sizeBytes = 900_000_000L),
+            VideoToSmooth("4", "Sample broken file.mkv", SmoothNeed.IMPOSSIBLE, problem = "This file can't be read.")
+        ),
+        outputFolder = movies
+    )
+
+    private fun smoothSeeking(name: String, size: Size, state: SmoothState) {
+        val viewModel = mockk<SmoothViewModel>(relaxed = true) { every { this@mockk.state } returns MutableStateFlow(state) }
+        draw(name, size) { SmoothScreen(viewModel, {}, {}, size.isTablet) }
+    }
+
+    @Test
+    fun smoothSeekingOnAPhone() = smoothSeeking("smooth", phone, smoothVideos)
+
+    @Test
+    fun smoothSeekingOnATablet() = smoothSeeking("smooth", tablet, smoothVideos)
+
+    @Test
+    fun smoothSeekingEmptyOnAPhone() = smoothSeeking("smooth_empty", phone, SmoothState())
 }

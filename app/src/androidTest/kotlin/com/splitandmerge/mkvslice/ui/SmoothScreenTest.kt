@@ -6,13 +6,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.splitandmerge.mkvslice.domain.smooth.SmoothSize
 import com.splitandmerge.mkvslice.ui.smooth.SmoothNeed
@@ -52,14 +50,13 @@ class SmoothScreenTest {
     }
 
     private fun scrollTo(text: String) {
-        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text, substring = true))
-        composeTestRule.onNodeWithText(text, substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun everythingIsWithinReachOnAPhoneHeldSideways() {
         show()
-        for (text in listOf("Pick videos", "Slow.mkv", "Already smooth", "It is in HDR", "Same size")) scrollTo(text)
+        for (text in listOf("Add videos", "Slow.mkv", "Already smooth", "It is in HDR", "Same size")) scrollTo(text)
         composeTestRule.onNodeWithText("Start 1 video").assertIsDisplayed().assertIsEnabled().performClick()
         verify(exactly = 1) { viewModel.start(false) }
     }
