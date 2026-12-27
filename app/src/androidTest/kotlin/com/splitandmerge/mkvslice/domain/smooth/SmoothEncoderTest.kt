@@ -160,9 +160,13 @@ class SmoothEncoderTest {
         smoothEncoder.chipEncoder.decoderFor = { mimeType, _ -> decoderOfAnyKind(mimeType) }
         val av1 = asset("fixture_av1.mp4")
         val trial = SmoothTrial(context, probeEngine) {}
+        suspend fun make(vararg arguments: String) {
+            val session = trial.ffmpeg(*arguments)
+            assertEquals(session.allLogsAsString.takeLast(1500), 0, session.returnCode?.value)
+        }
         // An older emulator has nothing for AV1
         val h264 = File(context.cacheDir, "film.ts")
-        trial.ffmpeg(
+        make(
             "-y", "-c:v", "libdav1d", "-i", av1.path, "-map", "0:v", "-c:v", "h264_mediacodec", "-b:v", "1M", "-g", "250",
             "-bf", "0", "-pix_fmt", "nv12", h264.path
         )
@@ -170,13 +174,13 @@ class SmoothEncoderTest {
         // The picture starts after the sound in one of them, and the whole file starts late in the other
         for ((film, name, options) in films.flatMap {
             listOf(
-                Triple(it, "late picture ${it.extension}.mp4", listOf("-itsoffset", "0.5")),
-                Triple(it, "late file ${it.extension}.mkv", listOf("-itsoffset", "0.7"))
+                Triple(it, "late_picture_${it.extension}.mp4", listOf("-itsoffset", "0.5")),
+                Triple(it, "late_file_${it.extension}.mkv", listOf("-itsoffset", "0.7"))
             )
         }) {
             val source = File(context.cacheDir, name)
             val sound = if (name.endsWith(".mkv")) listOf("-itsoffset", "0.7") else emptyList()
-            trial.ffmpeg(
+            make(
                 *(listOf("-y") + options + listOf("-i", film.path) + sound +
                     listOf("-f", "lavfi", "-i", "sine=duration=22", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", source.path))
                     .toTypedArray()
