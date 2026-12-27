@@ -42,6 +42,7 @@ import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.domain.rename.RenameDecision
 import com.splitandmerge.mkvslice.theme.LocalAppLook
+import com.splitandmerge.mkvslice.ui.cleanup.ruleTitle
 import com.splitandmerge.mkvslice.ui.components.AppCard
 import com.splitandmerge.mkvslice.ui.components.AppSheet
 import com.splitandmerge.mkvslice.ui.components.BarRow
@@ -197,7 +198,7 @@ internal fun RuleChips(patterns: List<CleanupPatternEntity>, chosen: Set<String>
                 FilterChip(
                     selected = rule.id in chosen,
                     onClick = { onToggle(rule.id) },
-                    label = { Text(rule.label.ifEmpty { rule.regex }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    label = { Text(ruleTitle(rule), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
             }
             FilterChip(

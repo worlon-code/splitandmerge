@@ -26,8 +26,8 @@ data class RestoreOutcome(
 
 data class CleanupState(
     val patterns: List<CleanupPatternEntity> = emptyList(),
-    val sampleInput: String = "www.5movierulz.download - Bahubali (2025) True.mkv",
-    val sampleOutput: String = "Bahubali (2025)",
+    val sampleInput: String = "www.example.site - Sample Film (2025) 1080p.mkv",
+    val sampleOutput: String = "Sample Film (2025)",
     val snackbarMessage: String? = null,
     val restoreOutcome: RestoreOutcome? = null
 )
@@ -160,9 +160,9 @@ class CleanupPatternsViewModel @Inject constructor(
                         out.write(jsonString.toByteArray(Charsets.UTF_8))
                     }
                 }
-                _state.value = _state.value.copy(snackbarMessage = "Backup exported successfully")
+                _state.value = _state.value.copy(snackbarMessage = "Rules saved")
             } catch (e: Exception) {
-                _state.value = _state.value.copy(snackbarMessage = "Export failed: ${e.message}")
+                _state.value = _state.value.copy(snackbarMessage = "The rules could not be saved: ${e.message}")
             }
         }
     }
@@ -177,7 +177,7 @@ class CleanupPatternsViewModel @Inject constructor(
                 }
                 val backupFile = json.decodeFromString<CleanupBackupFile>(jsonString)
                 if (backupFile.version != 1) {
-                    _state.value = _state.value.copy(snackbarMessage = "Unsupported backup version: ${backupFile.version}")
+                    _state.value = _state.value.copy(snackbarMessage = "This file was made by another version of the app, and can't be read")
                     return@launch
                 }
 
@@ -216,11 +216,12 @@ class CleanupPatternsViewModel @Inject constructor(
                     restoreOutcome = RestoreOutcome(
                         addedCount = toAdd.size,
                         ignoredPatterns = ignored
-                    ),
-                    snackbarMessage = "Restore completed successfully"
+                    )
                 )
+            } catch (e: IllegalArgumentException) {
+                _state.value = _state.value.copy(snackbarMessage = "This file holds no rules that the app can read")
             } catch (e: Exception) {
-                _state.value = _state.value.copy(snackbarMessage = "Restore failed: ${e.message}")
+                _state.value = _state.value.copy(snackbarMessage = "The rules could not be loaded: ${e.message}")
             }
         }
     }

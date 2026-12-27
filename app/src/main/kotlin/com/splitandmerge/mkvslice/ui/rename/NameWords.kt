@@ -3,6 +3,7 @@ package com.splitandmerge.mkvslice.ui.rename
 import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.domain.rename.RenameDecision
 import com.splitandmerge.mkvslice.domain.rename.RenameStatus
+import com.splitandmerge.mkvslice.ui.cleanup.ruleTitle
 import com.splitandmerge.mkvslice.ui.components.Tone
 
 /** What a row of the preview says about its file. */
@@ -82,7 +83,7 @@ fun getRegexChainSteps(
         } catch (e: Exception) {
             continue // A rule that isn't a valid pattern does nothing
         }
-        steps.add(RegexStep(rule.label.ifEmpty { rule.regex }, rule.regex, current, next, current != next))
+        steps.add(RegexStep(ruleTitle(rule), rule.regex, current, next, current != next))
         current = next
     }
     return steps

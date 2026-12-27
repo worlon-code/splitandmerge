@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.data.settings.AppLook
+import com.splitandmerge.mkvslice.data.update.UpdateState
+import com.splitandmerge.mkvslice.domain.cleanup.DEFAULT_CLEANUP_PATTERNS
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.TrackInfo
 import com.splitandmerge.mkvslice.domain.model.Job
@@ -46,6 +48,11 @@ import com.splitandmerge.mkvslice.domain.smooth.SmoothSize
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.engine.StreamInfo
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
+import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreen
+import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsViewModel
+import com.splitandmerge.mkvslice.ui.cleanup.CleanupState
+import com.splitandmerge.mkvslice.ui.cleanup.TestPart
+import com.splitandmerge.mkvslice.ui.cleanup.nameSteps
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksFlowScreen
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksUiState
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksViewModel
@@ -55,6 +62,7 @@ import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsScreen
 import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsUiState
 import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsViewModel
 import com.splitandmerge.mkvslice.ui.filedetails.trackOf
+import com.splitandmerge.mkvslice.ui.help.HelpScreen
 import com.splitandmerge.mkvslice.ui.library.JobActions
 import com.splitandmerge.mkvslice.ui.library.JobDetails
 import com.splitandmerge.mkvslice.ui.library.JobsScreen
@@ -62,6 +70,11 @@ import com.splitandmerge.mkvslice.ui.library.LibraryScreen
 import com.splitandmerge.mkvslice.ui.library.LibraryScreenTablet
 import com.splitandmerge.mkvslice.ui.library.LibraryState
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
+import com.splitandmerge.mkvslice.ui.logs.LogFile
+import com.splitandmerge.mkvslice.ui.logs.LogLine
+import com.splitandmerge.mkvslice.ui.logs.LogViewerScreen
+import com.splitandmerge.mkvslice.ui.logs.LogViewerState
+import com.splitandmerge.mkvslice.ui.logs.LogViewerViewModel
 import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigScreen
 import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigState
 import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigViewModel
@@ -69,6 +82,9 @@ import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderScreen
 import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderState
 import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderViewModel
 import com.splitandmerge.mkvslice.ui.mergeorder.MergePart
+import com.splitandmerge.mkvslice.ui.oss.LicenseNotice
+import com.splitandmerge.mkvslice.ui.oss.OssNoticesPage
+import com.splitandmerge.mkvslice.ui.oss.OssNoticesUiState
 import com.splitandmerge.mkvslice.ui.progress.JobProgressScreen
 import com.splitandmerge.mkvslice.ui.progress.JobProgressViewModel
 import com.splitandmerge.mkvslice.ui.progress.Piece
@@ -91,6 +107,11 @@ import com.splitandmerge.mkvslice.ui.result.OutputFile
 import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
 import com.splitandmerge.mkvslice.ui.result.SplitResultUiState
 import com.splitandmerge.mkvslice.ui.result.SplitResultViewModel
+import com.splitandmerge.mkvslice.ui.settings.SettingsLinks
+import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
+import com.splitandmerge.mkvslice.ui.settings.SettingsState
+import com.splitandmerge.mkvslice.ui.settings.SettingsViewModel
+import com.splitandmerge.mkvslice.ui.settings.UpdatesScreen
 import com.splitandmerge.mkvslice.ui.smooth.SmoothNeed
 import com.splitandmerge.mkvslice.ui.smooth.SmoothScreen
 import com.splitandmerge.mkvslice.ui.smooth.SmoothState
@@ -681,4 +702,109 @@ class LooksScreenshotTest {
             }
         }
     }
+
+    // ---------------------------------------------------------------- Settings and its pages
+
+    private val newVersion = UpdateState.Available(
+        99, "0.1.0", listOf("Two designs to choose from", "Progress has its own look in both"), "https://example.com/app.apk", "0", 48_000_000L
+    )
+
+    private fun settings(update: UpdateState = UpdateState.Idle) = mockk<SettingsViewModel>(relaxed = true) {
+        every { state } returns MutableStateFlow(SettingsState(currentVersion = "0.0.18"))
+        every { updateState } returns MutableStateFlow(update)
+        every { isIgnoringBatteryOptimizations } returns MutableStateFlow(false)
+        every { validationResult } returns MutableStateFlow(null)
+    }
+
+    @Test
+    fun settingsOnAPhone() = draw("settings", phone) { SettingsScreen(settings(), SettingsLinks()) {} }
+
+    @Test
+    fun settingsOnATablet() = draw("settings", tablet) { SettingsScreen(settings(), SettingsLinks()) {} }
+
+    @Test
+    fun updateReadyOnAPhone() = draw("update", phone) { UpdatesScreen(settings(newVersion)) {} }
+
+    @Test
+    fun updateLoadingOnAPhone() = draw("update_loading", phone) { UpdatesScreen(settings(UpdateState.Downloading(0.42f))) {} }
+
+    @Test
+    fun updateReadyOnATablet() = draw("update", tablet) { UpdatesScreen(settings(newVersion)) {} }
+
+    private val sampleName = "www.example.site - Sample Film (2025) 1080p.mkv"
+
+    private fun cleanup() = mockk<CleanupPatternsViewModel>(relaxed = true) {
+        val ownRule = CleanupPatternEntity("own", "Team name", "(?i)\\bsample team\\b", "", true, false, 99, 0L)
+        every { state } returns MutableStateFlow(
+            CleanupState(DEFAULT_CLEANUP_PATTERNS + ownRule, sampleName, cleanName(sampleName))
+        )
+    }
+
+    private fun cleanName(name: String) =
+        nameSteps(name, DEFAULT_CLEANUP_PATTERNS).last().name
+
+    @Test
+    fun cleanupRulesOnAPhone() = draw("rules", phone) { CleanupPatternsScreen(cleanup()) {} }
+
+    @Test
+    fun cleanupRulesOnATablet() = draw("rules", tablet) { CleanupPatternsScreen(cleanup()) {} }
+
+    @Test
+    fun cleanupTestOnAPhone() = draw("rules_test", phone) {
+        Surface {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                TestPart(cleanup(), cleanup().state.value)
+            }
+        }
+    }
+
+    private fun logs(isLong: Boolean, isEmpty: Boolean = false): LogViewerViewModel {
+        val files = listOf(
+            LogFile("today.txt", if (isLong) 2_200_000 else 527, System.currentTimeMillis()),
+            LogFile("yesterday.txt", 341, System.currentTimeMillis() - 24 * 3_600_000L)
+        )
+        val lines = listOf("App started", "Cache cleared, 2 files", "Split started, 3 parts", "Split done").mapIndexed { index, text ->
+            LogLine(index + 1, "2026-01-05T20:14:0$index.120+01:00  I/Jobs: $text")
+        }
+        return mockk(relaxed = true) {
+            every { state } returns MutableStateFlow(
+                if (isEmpty) LogViewerState() else LogViewerState(files, files[0], lines, truncated = isLong)
+            )
+            every { shareEvents } returns emptyFlow()
+        }
+    }
+
+    @Test
+    fun logsOnAPhone() = draw("logs", phone) { LogViewerScreen(logs(isLong = false)) {} }
+
+    @Test
+    fun longLogOnAPhone() = draw("logs_long", phone) { LogViewerScreen(logs(isLong = true)) {} }
+
+    @Test
+    fun noLogsOnAPhone() = draw("logs_none", phone) { LogViewerScreen(logs(isLong = false, isEmpty = true)) {} }
+
+    @Test
+    fun logsOnATablet() = draw("logs", tablet) { LogViewerScreen(logs(isLong = false)) {} }
+
+    private val notices = listOf(
+        LicenseNotice("Jetpack Compose", "Google", "Apache-2.0", "https://example.com"),
+        LicenseNotice("FFmpegKit", "ARTHENICA", "LGPL-3.0-or-later", "https://example.com"),
+        LicenseNotice("Timber", "Jake Wharton", "Apache-2.0", "https://example.com")
+    )
+
+    @Test
+    fun licencesOnAPhone() = draw("licences", phone) { OssNoticesPage(OssNoticesUiState(false, notices), {}, {}, {}) }
+
+    @Test
+    fun licencesFailedOnAPhone() =
+        draw("licences_failed", phone) { OssNoticesPage(OssNoticesUiState(false, error = "The file is missing"), {}, {}, {}) }
+
+    @Test
+    fun licencesOnATablet() = draw("licences", tablet) { OssNoticesPage(OssNoticesUiState(false, notices), {}, {}, {}) }
+
+    @Test
+    fun helpOnAPhone() = draw("help", phone) { HelpScreen {} }
+
+    @Test
+    fun helpOnATablet() = draw("help", tablet) { HelpScreen {} }
 }

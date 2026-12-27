@@ -31,10 +31,7 @@ data class SettingsState(
     val defaultOutputFolder: String = "",
     val improveReliability: Boolean = true,
     val keepScreenOn: Boolean = false,
-    val currentVersion: String = BuildConfig.VERSION_NAME,
-    val updateAvailable: Boolean = false,
-    val checkingForUpdates: Boolean = false,
-    val updateMessage: String = "App is up to date"
+    val currentVersion: String = BuildConfig.VERSION_NAME
 )
 
 @HiltViewModel
@@ -65,35 +62,6 @@ class SettingsViewModel @Inject constructor(
                     defaultOutputFolder = repoState.defaultOutputFolderUri,
                     improveReliability = repoState.improveReliability,
                     keepScreenOn = repoState.keepScreenOn
-                )
-            }
-        }
-        viewModelScope.launch {
-            updateRepository.state.collectLatest { updateState ->
-                val checking = updateState is UpdateState.Checking
-                val available = updateState is UpdateState.Available
-                
-                val message = when (updateState) {
-                    is UpdateState.Idle -> ""
-                    is UpdateState.Checking -> "Checking…"
-                    is UpdateState.UpToDate -> "You have the latest version (v${BuildConfig.VERSION_NAME})."
-                    is UpdateState.Available -> "Update v${updateState.versionName} available."
-                    is UpdateState.Downloading -> {
-                        val pct = (updateState.progress * 100).toInt()
-                        "Downloading… $pct%"
-                    }
-                    is UpdateState.Verifying -> "Verifying…"
-                    is UpdateState.NeedsInstallPermission -> "Install permission required."
-                    is UpdateState.ReadyToInstall -> "Ready to install."
-                    is UpdateState.Installing -> "Installing update…"
-                    is UpdateState.Installed -> "Installation complete."
-                    is UpdateState.Error -> updateState.reason
-                }
-
-                _state.value = _state.value.copy(
-                    checkingForUpdates = checking,
-                    updateAvailable = available,
-                    updateMessage = message
                 )
             }
         }

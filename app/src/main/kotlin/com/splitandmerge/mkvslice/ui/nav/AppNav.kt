@@ -13,7 +13,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreen
-import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreenTablet
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsViewModel
 import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsScreen
 import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsViewModel
@@ -31,8 +30,10 @@ import com.splitandmerge.mkvslice.ui.progress.JobProgressViewModel
 import com.splitandmerge.mkvslice.ui.result.MergeResultScreen
 import com.splitandmerge.mkvslice.ui.result.MergeResultViewModel
 import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
+import com.splitandmerge.mkvslice.ui.settings.SettingsLinks
 import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsViewModel
+import com.splitandmerge.mkvslice.ui.settings.UpdatesScreen
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
 import com.splitandmerge.mkvslice.ui.smooth.SmoothScreen
 import com.splitandmerge.mkvslice.ui.splitmany.SplitManyScreen
@@ -141,7 +142,7 @@ fun AppNav(
                     when (tab) {
                         MainTab.HOME -> nav.popBackStack(Routes.LIBRARY, inclusive = false)
                         MainTab.JOBS -> {}
-                        MainTab.SETTINGS -> nav.navigate(Routes.SETTINGS)
+                        MainTab.SETTINGS -> nav.navigate(Routes.SETTINGS) { popUpTo(Routes.LIBRARY) }
                     }
                 },
                 onNavigateToJobDetail = { nav.navigate(Routes.jobProgress(it)) },
@@ -345,13 +346,27 @@ fun AppNav(
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             SettingsScreen(
                 viewModel = settingsViewModel,
-                onBack = { nav.popBackStack() },
-                onNavigateToCleanupPatterns = { nav.navigate(Routes.CLEANUP_PATTERNS) },
-                onNavigateToOssNotices = { nav.navigate(Routes.OSS_NOTICES) },
-                onNavigateToLogs = { nav.navigate(Routes.LOGS) },
-                onNavigateToRenameVideos = { nav.navigate(Routes.RENAME_VIDEOS) },
-                onNavigateToHelp = { nav.navigate(Routes.HELP) }
+                links = SettingsLinks(
+                    onCleanupRules = { nav.navigate(Routes.CLEANUP_PATTERNS) },
+                    onRenameVideos = { nav.navigate(Routes.RENAME_VIDEOS) },
+                    onHelp = { nav.navigate(Routes.HELP) },
+                    onLogs = { nav.navigate(Routes.LOGS) },
+                    onLicences = { nav.navigate(Routes.OSS_NOTICES) },
+                    onUpdates = { nav.navigate(Routes.UPDATES) }
+                ),
+                onSelectTab = { tab ->
+                    when (tab) {
+                        MainTab.HOME -> nav.popBackStack(Routes.LIBRARY, inclusive = false)
+                        MainTab.JOBS -> nav.navigate(Routes.JOBS) { popUpTo(Routes.LIBRARY) }
+                        MainTab.SETTINGS -> {}
+                    }
+                }
             )
+        }
+
+        composable(Routes.UPDATES) { entry ->
+            val nav = ScreenNav(navController, entry)
+            UpdatesScreen(viewModel = hiltViewModel(), onBack = { nav.popBackStack() })
         }
 
         composable(Routes.HELP) { entry ->
@@ -382,17 +397,7 @@ fun AppNav(
         composable(Routes.CLEANUP_PATTERNS) { entry ->
             val nav = ScreenNav(navController, entry)
             val cleanupViewModel: CleanupPatternsViewModel = hiltViewModel()
-            if (isTablet) {
-                CleanupPatternsScreenTablet(
-                    viewModel = cleanupViewModel,
-                    onBack = { nav.popBackStack() }
-                )
-            } else {
-                CleanupPatternsScreen(
-                    viewModel = cleanupViewModel,
-                    onBack = { nav.popBackStack() }
-                )
-            }
+            CleanupPatternsScreen(viewModel = cleanupViewModel, onBack = { nav.popBackStack() })
         }
 
         composable(Routes.OSS_NOTICES) { entry ->

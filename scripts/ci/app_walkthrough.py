@@ -453,9 +453,10 @@ def settings_and_sub_screens():
     t = screen("04_settings", scrolls=3)
     check("settings hides raw storage links", not any("content://" in x or "%3A" in x for x in t),
           "; ".join(x for x in t if "content://" in x or "%3A" in x)[:160])
-    for label, name in (("Title Cleanup Patterns", "05_cleanup_patterns"), ("View diagnostic logs", "06_logs"),
-                        ("Open Source Notices", "07_oss_notices"), ("How to Use / Help", "08_help"),
-                        ("Rename Videos", "09_rename_home")):
+    for label, name in (("Cleanup rules", "05_cleanup_patterns"), ("Diagnostic logs", "06_logs"),
+                        ("Open source licences", "07_oss_notices"), ("How to use", "08_help"),
+                        ("Check for updates", "08_updates"),
+                        ("Rename videos", "09_rename_home")):
         try:
             start()
             tap("Settings")
@@ -754,7 +755,7 @@ def rename_videos():
         if turn == 1:
             start()
             tap("Settings")
-            tap("Rename Videos", 3, scrolls=6)
+            tap("Rename videos", 3, scrolls=6)
             time.sleep(1)
         t = screen(f"50_rename_{turn}_home", scrolls=1)
         tap("Pick a folder")
@@ -1388,7 +1389,7 @@ def tablet():
     try:
         start()
         seen += screen("70_tablet_library")
-        for label, name in (("Title Cleanup Patterns", "71_tablet_cleanup"), ("Rename Videos", "72_tablet_rename")):
+        for label, name in (("Cleanup rules", "71_tablet_cleanup"), ("Rename videos", "72_tablet_rename")):
             start()
             tap("Settings")
             tap(label, 3, scrolls=4)
@@ -1409,7 +1410,7 @@ def tablet():
             check(f"tablet: the button '{button}' opens a video", "How to split" in t, str(t)[:200])
         seen += t
         seen += screen("75_tablet_split_config")
-        for label, name in ((None, "library"), ("Title Cleanup Patterns", "cleanup"), ("Rename Videos", "rename")):
+        for label, name in ((None, "library"), ("Cleanup rules", "cleanup"), ("Rename videos", "rename")):
             start()
             if label:
                 tap("Settings")

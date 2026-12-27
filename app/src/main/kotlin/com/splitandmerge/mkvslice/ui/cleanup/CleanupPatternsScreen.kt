@@ -1,546 +1,165 @@
 package com.splitandmerge.mkvslice.ui.cleanup
 
-import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.HorizontalDivider
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.unit.dp
+import com.splitandmerge.mkvslice.data.settings.AppLook
+import com.splitandmerge.mkvslice.theme.LocalAppLook
+import com.splitandmerge.mkvslice.ui.components.AppTopBar
+import com.splitandmerge.mkvslice.ui.components.MainButton
+import com.splitandmerge.mkvslice.ui.components.PageWithButton
+import com.splitandmerge.mkvslice.ui.components.QuietButton
+import com.splitandmerge.mkvslice.ui.components.SidePane
+import kotlinx.coroutines.launch
 
+/** The id that stands for a rule that is still to be made. */
+private const val NEW_RULE = "new"
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The rules that clean up file names, with a name to try them on. */
 @Composable
-fun CleanupPatternsScreen(
-    viewModel: CleanupPatternsViewModel,
-    onBack: () -> Unit
-) {
+fun CleanupPatternsScreen(viewModel: CleanupPatternsViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
-    var showAddDialog by rememberSaveable { mutableStateOf(false) }
-    var editingPattern by remember { mutableStateOf<CleanupPatternEntity?>(null) }
-    var showMenu by remember { mutableStateOf(false) }
-    var showResetDialog by remember { mutableStateOf(false) }
+    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+    val isAmber = LocalAppLook.current == AppLook.AMBER
+    var openRule by rememberSaveable { mutableStateOf<String?>(null) }
+    var isResetting by rememberSaveable { mutableStateOf(false) }
+    var isTesting by rememberSaveable { mutableStateOf(false) }
+    val showsTest = isTesting && !isTablet
+    val messages = remember { SnackbarHostState() }
+    val (save, load) = rememberRuleFiles(viewModel, messages)
 
-    if (showResetDialog) {
-        ResetPatternsDialog(
-            onConfirm = {
-                viewModel.resetToDefaults()
-                showResetDialog = false
-            },
-            onDismiss = { showResetDialog = false }
-        )
-    }
-
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    val backupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            try {
-                val outputStream = context.contentResolver.openOutputStream(uri)
-                if (outputStream != null) {
-                    viewModel.exportBackup(outputStream)
-                } else {
-                    scope.launch { snackbarHostState.showSnackbar("Failed to open output stream") }
-                }
-            } catch (e: Exception) {
-                scope.launch { snackbarHostState.showSnackbar("Export failed: ${e.message}") }
-            }
-        }
-    }
-
-    val restoreLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            try {
-                val inputStream = context.contentResolver.openInputStream(uri)
-                if (inputStream != null) {
-                    viewModel.importRestore(inputStream)
-                } else {
-                    scope.launch { snackbarHostState.showSnackbar("Failed to open input stream") }
-                }
-            } catch (e: Exception) {
-                scope.launch { snackbarHostState.showSnackbar("Restore failed: ${e.message}") }
-            }
-        }
-    }
-
+    BackHandler(enabled = showsTest) { isTesting = false }
     LaunchedEffect(state.snackbarMessage) {
-        state.snackbarMessage?.let { msg ->
-            snackbarHostState.showSnackbar(msg)
+        state.snackbarMessage?.let {
+            messages.showSnackbar(it)
             viewModel.clearSnackbarMessage()
         }
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(messages) },
         topBar = {
-            TopAppBar(
-                title = { Text("Title Cleanup Patterns", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More Actions")
-                        }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Backup Patterns") },
-                                onClick = {
-                                    showMenu = false
-                                    backupLauncher.launch("mkvslice-cleanup-patterns.json")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Restore Patterns") },
-                                onClick = {
-                                    showMenu = false
-                                    restoreLauncher.launch(arrayOf("application/json"))
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Reset Built-in Patterns") },
-                                onClick = {
-                                    showMenu = false
-                                    showResetDialog = true
-                                }
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+            AppTopBar(
+                if (showsTest) "Test a name" else "Cleanup rules",
+                onBack = { if (showsTest) isTesting = false else onBack() },
+                actions = { if (!showsTest) RulesMenu(save, load) { isResetting = true } }
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Pattern")
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Add Pattern")
-                }
-            }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
-        ) {
-            // Live Preview Sandbox Card
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Live Preview Sandbox",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    OutlinedTextField(
-                        value = state.sampleInput,
-                        onValueChange = { viewModel.updateSampleInput(it) },
-                        label = { Text("Sample Filename") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text("Cleaned Output Filename:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = if (state.sampleOutput.isEmpty()) "[Empty filename]" else state.sampleOutput,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-            }
-
-            // Patterns List
-            Text(
-                text = "Regex Rules",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp)
-            )
-
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 16.dp)
-            ) {
-                items(state.patterns) { pattern ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(12.dp)
+        val rules: @Composable () -> Unit = {
+            RulesCards(viewModel, state.patterns, onEdit = { openRule = it }, onReset = { isResetting = true })
+        }
+        val page = Modifier.fillMaxSize().padding(padding)
+        when {
+            isTablet -> Row(page) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(0.52f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)
+                ) { TestPart(viewModel, state) }
+                SidePane(modifier = Modifier.weight(0.48f)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = pattern.label,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                )
-                                Text(
-                                    text = "Regex: ${pattern.regex}",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (pattern.replacement.isNotEmpty()) {
-                                    Text(
-                                        text = "Replace with: \"${pattern.replacement}\"",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (pattern.isBuiltIn) {
-                                    Text(
-                                        text = "Built-in Rule",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(top = 4.dp)
-                                    )
-                                }
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { editingPattern = pattern }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit Pattern")
-                                }
-                                Switch(
-                                    checked = pattern.enabled,
-                                    onCheckedChange = { viewModel.togglePattern(pattern.id, it) }
-                                )
-                                if (!pattern.isBuiltIn) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    IconButton(onClick = { viewModel.deletePattern(pattern.id) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Delete Pattern", tint = MaterialTheme.colorScheme.error)
-                                    }
-                                }
-                            }
-                        }
+                        rules()
+                        AddButton(isAmber) { openRule = NEW_RULE }
                     }
                 }
+            }
+            showsTest -> PageWithButton(modifier = page, button = {}) { TestPart(viewModel, state) }
+            isAmber -> PageWithButton(modifier = page, button = { AddButton(true) { openRule = NEW_RULE } }) {
+                SampleCard(state) { isTesting = true }
+                rules()
+            }
+            else -> PageWithButton(modifier = page, button = {}) {
+                TryItCard(viewModel, state)
+                QuietButton("Step by step", { isTesting = true })
+                rules()
+                AddButton(false) { openRule = NEW_RULE }
             }
         }
     }
 
-    if (showAddDialog) {
-        var labelText by rememberSaveable { mutableStateOf("") }
-        var regexText by rememberSaveable { mutableStateOf("") }
-        var replacementText by rememberSaveable { mutableStateOf("") }
-        var regexError by remember { mutableStateOf<String?>(null) }
-
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text("Add Custom Pattern") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = labelText,
-                        onValueChange = { labelText = it },
-                        label = { Text("Label Description") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = regexText,
-                        onValueChange = {
-                            regexText = it
-                            regexError = try {
-                                Regex(it)
-                                null
-                            } catch (e: Exception) {
-                                e.message ?: "Invalid regex"
-                            }
-                        },
-                        label = { Text("Regex Pattern") },
-                        isError = regexError != null,
-                        supportingText = { regexError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = replacementText,
-                        onValueChange = { replacementText = it },
-                        label = { Text("Replace with (Optional)") },
-                        placeholder = { Text("Leave empty to delete matched text") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+    openRule?.let { id ->
+        val rule = state.patterns.find { it.id == id }
+        // The rules can still be on their way after the phone was turned
+        if (rule != null || id == NEW_RULE) {
+            RuleEditor(
+                rule = rule,
+                onSave = { pattern, name, replacement ->
+                    if (rule == null) viewModel.addPattern(pattern, name, replacement) else viewModel.updatePattern(rule.id, pattern, name, replacement)
+                    openRule = null
+                },
+                onDismiss = { openRule = null }
+            )
+        }
+    }
+    if (isResetting) {
+        ResetRulesDialog(
+            onConfirm = {
+                viewModel.resetToDefaults()
+                isResetting = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (labelText.length > 0 && regexText.length > 0 && regexError == null) {
-                            viewModel.addPattern(regexText, labelText, replacementText)
-                            showAddDialog = false
-                        }
-                    },
-                    enabled = labelText.length > 0 && regexText.length > 0 && regexError == null
-                ) {
-                    Text("Add")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { isResetting = false }
         )
     }
-
-    val currentEditing = editingPattern
-    if (currentEditing != null) {
-        var labelText by remember(currentEditing.id) { mutableStateOf<String>(currentEditing.label) }
-        var regexText by remember(currentEditing.id) { mutableStateOf<String>(currentEditing.regex) }
-        var replacementText by remember(currentEditing.id) { mutableStateOf<String>(currentEditing.replacement) }
-        var regexError by remember { mutableStateOf<String?>(null) }
-
-        AlertDialog(
-            onDismissRequest = { editingPattern = null },
-            title = { Text("Edit Pattern") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = labelText,
-                        onValueChange = { labelText = it },
-                        label = { Text("Label Description") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = regexText,
-                        onValueChange = {
-                            regexText = it
-                            regexError = try {
-                                Regex(it)
-                                null
-                            } catch (e: Exception) {
-                                e.message ?: "Invalid regex"
-                            }
-                        },
-                        label = { Text("Regex Pattern") },
-                        isError = regexError != null,
-                        supportingText = { regexError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = replacementText,
-                        onValueChange = { replacementText = it },
-                        label = { Text("Replace with (Optional)") },
-                        placeholder = { Text("Leave empty to delete matched text") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (labelText.length > 0 && regexText.length > 0 && regexError == null) {
-                            viewModel.updatePattern(currentEditing.id, regexText, labelText, replacementText)
-                            editingPattern = null
-                        }
-                    },
-                    enabled = labelText.length > 0 && regexText.length > 0 && regexError == null
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingPattern = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    state.restoreOutcome?.let { outcome ->
-        RestoreOutcomeDialog(
-            outcome = outcome,
-            onDismiss = { viewModel.clearRestoreOutcome() }
-        )
-    }
+    state.restoreOutcome?.let { RulesLoadedDialog(it, viewModel::clearRestoreOutcome) }
 }
 
 @Composable
-fun RestoreOutcomeDialog(
-    outcome: RestoreOutcome,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Restore Patterns Summary", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = "Added patterns: ${outcome.addedCount}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Ignored duplicates: ${outcome.ignoredPatterns.size}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                
-                if (outcome.ignoredPatterns.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "Ignored Details (Already Exists):",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(8.dp)
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                            Text(
-                                text = "Imported Label",
-                                modifier = Modifier.weight(1f),
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Existing Match",
-                                modifier = Modifier.weight(1f),
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        
-                        outcome.ignoredPatterns.forEach { (backupLabel, matchedLabel) ->
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = backupLabel,
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = matchedLabel,
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    }
-                } else if (outcome.addedCount == 0 && outcome.ignoredPatterns.isEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "No patterns found in the backup file.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("OK")
-            }
+private fun AddButton(isAmber: Boolean, onClick: () -> Unit) {
+    if (isAmber) {
+        MainButton("Add a rule", onClick, Modifier.fillMaxWidth(), icon = Icons.Default.Add)
+    } else {
+        QuietButton("Add your own", onClick, icon = Icons.Default.Add)
+    }
+}
+
+/** Asks where to save the rules, and which file to load them from. */
+@Composable
+private fun rememberRuleFiles(viewModel: CleanupPatternsViewModel, messages: SnackbarHostState): Pair<() -> Unit, () -> Unit> {
+    val resolver = LocalContext.current.contentResolver
+    val scope = rememberCoroutineScope()
+    fun open(what: String, action: () -> Unit?) {
+        val isOpen = try {
+            action() != null
+        } catch (e: Exception) {
+            false
         }
-    )
+        if (!isOpen) scope.launch { messages.showSnackbar(what) }
+    }
+
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) open("The rules could not be saved there") { resolver.openOutputStream(uri)?.let(viewModel::exportBackup) }
+    }
+    val loader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) open("That file could not be opened") { resolver.openInputStream(uri)?.let(viewModel::importRestore) }
+    }
+    return Pair({ saver.launch("mkvslice-cleanup-patterns.json") }, { loader.launch(arrayOf("application/json")) })
 }

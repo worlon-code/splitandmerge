@@ -25,6 +25,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
+import com.splitandmerge.mkvslice.ui.cleanup.patternText
+import com.splitandmerge.mkvslice.ui.cleanup.ruleTitle
 import com.splitandmerge.mkvslice.ui.components.AppCard
 import com.splitandmerge.mkvslice.ui.components.MainButton
 import com.splitandmerge.mkvslice.ui.components.QuietButton
@@ -75,12 +77,11 @@ internal fun RulesList(
             SwitchRow("All rules", areAllOn, { onToggleAll(!areAllOn) })
             RowDivider()
             patterns.sortedBy { it.orderIndex }.forEach { rule ->
-                val pattern = if (rule.replacement.isEmpty()) rule.regex else "${rule.regex} → \"${rule.replacement}\""
                 SwitchRow(
-                    rule.label.ifEmpty { rule.regex },
+                    ruleTitle(rule),
                     checked = rule.id in chosen,
                     onChange = { onToggle(rule.id) },
-                    hint = pattern.takeIf { showsPatterns }
+                    hint = patternText(rule).takeIf { showsPatterns }
                 )
             }
         }

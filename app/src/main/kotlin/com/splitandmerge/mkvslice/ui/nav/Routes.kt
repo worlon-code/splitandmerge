@@ -15,6 +15,7 @@ object Routes {
     const val MERGE_CONFIG = "merge_config?uris={uris}"
     const val MERGE_RESULT = "merge_result/{jobId}"
     const val SETTINGS = "settings"
+    const val UPDATES = "updates"
     const val CLEANUP_PATTERNS = "cleanup_patterns"
     const val OSS_NOTICES = "oss_notices"
     const val LOGS = "logs"

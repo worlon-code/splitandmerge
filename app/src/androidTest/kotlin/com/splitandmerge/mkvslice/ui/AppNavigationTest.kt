@@ -49,8 +49,8 @@ class AppNavigationTest {
 
         // 3. Settings, with the parts of it that come from the view model
         composeTestRule.onNodeWithText("Settings").performClick()
-        waitForText("Title Cleanup Patterns")
-        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        waitForText("Cleanup rules")
+        composeTestRule.onNodeWithText("Home").performClick()
         waitForText("Recent")
     }
 

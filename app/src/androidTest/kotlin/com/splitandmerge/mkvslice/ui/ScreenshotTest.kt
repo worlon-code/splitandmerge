@@ -29,7 +29,6 @@ import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.data.update.UpdateRepository
 import com.splitandmerge.mkvslice.data.update.UpdateState
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreen
-import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreenTablet
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsViewModel
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupState
 import com.splitandmerge.mkvslice.ui.dialogs.CleanupPreviewSheet
@@ -53,6 +52,7 @@ import com.splitandmerge.mkvslice.ui.progress.JobProgressViewModel
 import com.splitandmerge.mkvslice.ui.result.MergeResultScreen
 import com.splitandmerge.mkvslice.ui.result.MergeResultViewModel
 import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
+import com.splitandmerge.mkvslice.ui.settings.SettingsLinks
 import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsViewModel
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
@@ -334,12 +334,8 @@ class ScreenshotTest {
             VideoSplitterTheme(darkTheme = false) {
                 SettingsScreen(
                     viewModel = mockSettingsViewModel,
-                    onBack = {},
-                    onNavigateToCleanupPatterns = {},
-                    onNavigateToOssNotices = {},
-                    onNavigateToLogs = {},
-                    onNavigateToRenameVideos = {},
-                    onNavigateToHelp = {}
+                    links = SettingsLinks(),
+                    onSelectTab = {}
                 )
             }
         }
@@ -735,12 +731,8 @@ class ScreenshotTest {
                 VideoSplitterTheme(darkTheme = false) {
                     SettingsScreen(
                         viewModel = mockSettingsVM,
-                        onBack = {},
-                        onNavigateToCleanupPatterns = {},
-                        onNavigateToOssNotices = {},
-                        onNavigateToLogs = {},
-                        onNavigateToRenameVideos = {},
-                        onNavigateToHelp = {}
+                        links = SettingsLinks(),
+                        onSelectTab = {}
                     )
                 }
             }
