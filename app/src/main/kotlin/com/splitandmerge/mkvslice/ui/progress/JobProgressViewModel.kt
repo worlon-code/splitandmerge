@@ -77,6 +77,8 @@ class JobProgressViewModel @Inject constructor(
 
                     val statusMessage = when (resolvedHint) {
                         JobPhaseHint.Analyzing -> "Analyzing video structure"
+                        // Only a smooth seeking job checks, and it has its own words
+                        JobPhaseHint.Checking -> null
                         JobPhaseHint.Finalizing -> "Finalizing"
                         null -> null
                     }
@@ -158,6 +160,7 @@ internal fun currentPart(parts: List<PartEntity>, totalParts: Int): Int {
 /** What a smooth seeking job is doing. */
 internal fun smoothLabel(hint: JobPhaseHint?): String = when (hint) {
     JobPhaseHint.Analyzing -> "Looking at the video"
+    JobPhaseHint.Checking -> "Checking the fastest way on this phone"
     JobPhaseHint.Finalizing -> "Putting the tracks together"
     null -> "Re-encoding the picture"
 }

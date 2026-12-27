@@ -52,7 +52,8 @@ class SmoothEncoder @Inject constructor(
     private val ffmpegEngine: FfmpegEngine,
     private val jobProgressTracker: JobProgressTracker,
     private val outputFolderValidator: OutputFolderValidator,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val decoderTrial: DecoderTrial
 ) {
 
     suspend fun run(jobId: String) = withContext(Dispatchers.IO) {
@@ -68,15 +69,25 @@ class SmoothEncoder @Inject constructor(
 
             val probe = ffprobeEngine.probeForEncoding(job.sourceUri)
             val encoders = PhoneEncoder.all()
-            val decoder = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover }?.let { Av1Decoder.of(it) }
             SmoothCheck.problem(probe, encoders)?.let { throw SmoothException("This video can't be re-encoded here. $it") }
             val ways = EncoderChoice.ways(probe, SmoothSize.of(job.smoothSize), encoders)
             checkSpace(job, EncoderChoice.resultBytes(probe, ways))
             checkOtherTracks(job, probe, result)
             val oldKeyframes = ffprobeEngine.keyframes(job.sourceUri).map { it.time }
 
+            val decoder = decoderTrial.choose(
+                probe, ways.first(), FfmpegInput.pathOf(context, job.sourceUri), picture
+            ) { jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Checking) }
+
             jobProgressTracker.setPhaseHint(jobId, null)
-            encodePicture(job, probe, ways, decoder, picture)
+            try {
+                encodePicture(job, probe, ways, decoder, picture)
+            } catch (e: SmoothException) {
+                if (decoder != Av1Decoder.CHIP) throw e
+                Timber.w("The chip could not read this video, so dav1d does")
+                decoderTrial.chipFailed(probe, ways.first())
+                encodePicture(job, probe, ways, Av1Decoder.DAV1D, picture)
+            }
 
             jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Finalizing)
             covers = ffmpegEngine.extractAttachedFiles(

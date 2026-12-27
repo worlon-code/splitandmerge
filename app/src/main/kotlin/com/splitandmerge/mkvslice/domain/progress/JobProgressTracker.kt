@@ -9,6 +9,7 @@ import javax.inject.Singleton
 
 sealed class JobPhaseHint {
     data object Analyzing : JobPhaseHint()
+    data object Checking : JobPhaseHint()
     data object Finalizing : JobPhaseHint()
 }
 

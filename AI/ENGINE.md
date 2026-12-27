@@ -502,9 +502,13 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
 1. **Look** (`SmoothCheck`, `SeekCheck`): HDR, 10 bit, Dolby Vision, 3D, interlaced and odd sizes are refused with
    the reason. A second of the other tracks is copied to an MKV file first, so that a track that MKV can't hold
    stops the job at once and not after hours.
-- **AV1 sources** (`Av1Decoder`): FFmpeg's own `av1` decoder gives no picture without a graphics chip. So a decoder
-  goes before the input, with the track's own number: `av1_mediacodec` where the phone's chip decodes AV1 at that
-  size, else `libdav1d`, which is part of the app's FFmpeg. A chip decoder that fails while it works is not replaced.
+- **AV1 sources** (`Av1Decoder`, `DecoderTrial`): FFmpeg's own `av1` decoder gives no picture without a graphics
+  chip. So a decoder goes before the input, with the track's own number: `libdav1d`, which is part of the app's
+  FFmpeg, or `av1_mediacodec`, the phone's chip. Where the phone has a chip for AV1 and the video is 2 minutes or
+  longer, 10 seconds from its middle are encoded once with each, and the chip is used only if it takes at most 90%
+  of dav1d's time. The choice is remembered for that width, height, frame rate, pixel format, encoder and app
+  version. If the chosen chip fails in the job, the job starts again with dav1d. On a Galaxy S21 FE, 30 minutes of
+  1080p took 9 min 37 s with dav1d and 14 min 50 s with the chip.
   It must be `ffmpeg-kit-video` 2.3.0 or later: in 2.1.0, dav1d was more than 3 times slower. On a Xiaomi Pad 6,
   60 s of 1080p took 15 s to re-encode with `libdav1d` 2.3.0, 23 s with Android's decoder and 40 s with 2.1.0.
 - **Speed** (same tablet, 60 s of 1080p): H.264 sources take 14 s, and the encoder is the limit. Two jobs side by

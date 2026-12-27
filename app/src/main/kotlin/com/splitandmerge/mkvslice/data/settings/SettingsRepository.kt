@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import javax.inject.Inject
@@ -25,6 +26,10 @@ interface SettingsRepository {
     suspend fun setDefaultOutputFolderUri(uri: String)
     suspend fun setLastOfferedVersionCode(versionCode: Int)
     suspend fun setSmoothPixelsPerSecond(pixels: Long) = Unit
+
+    /** The AV1 decoder that a trial found fastest for videos of this [kind], if there was one. */
+    suspend fun getAv1Decoder(kind: String): String? = null
+    suspend fun setAv1Decoder(kind: String, decoder: String) = Unit
 }
 
 @Singleton
@@ -118,4 +123,15 @@ class DataStoreSettingsRepository @Inject constructor(
             preferences[PreferencesKeys.SMOOTH_PIXELS_PER_SECOND] = pixels
         }
     }
+
+    override suspend fun getAv1Decoder(kind: String): String? =
+        dataStore.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.first()[av1DecoderKey(kind)]
+
+    override suspend fun setAv1Decoder(kind: String, decoder: String) {
+        dataStore.edit { preferences ->
+            preferences[av1DecoderKey(kind)] = decoder
+        }
+    }
+
+    private fun av1DecoderKey(kind: String) = stringPreferencesKey("av1_decoder_$kind")
 }

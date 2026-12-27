@@ -67,7 +67,7 @@ fun JobProgressScreen(
     onCancelOrBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
-    val isAnalyzing = state.phaseHint == JobPhaseHint.Analyzing
+    val isAnalyzing = state.phaseHint == JobPhaseHint.Analyzing || state.phaseHint == JobPhaseHint.Checking
     val animatedProgress by animateFloatAsState(targetValue = state.pct / 100f, label = "ProgressAnim")
     val snackbarHostState = remember { SnackbarHostState() }
 

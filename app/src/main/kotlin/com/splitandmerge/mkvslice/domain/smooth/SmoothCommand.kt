@@ -23,13 +23,17 @@ object SmoothCommand {
     /** The shortest distance the phone's encoder takes: Android counts it in whole seconds. */
     const val KEYFRAME_SECONDS = 1
 
+    /** A piece of a video, both in seconds. */
+    data class Part(val start: Double, val length: Int)
+
     /**
      * The first of two steps. An MKV file needs the encoder's settings before the first picture, and
      * FFmpeg gets them by encoding a test picture first. Android's encoder can hang after that. A
      * transport stream doesn't ask for it, so the picture goes into one of those, and [join] puts it
      * together with the rest.
      *
-     * [decoder] is FFmpeg's name of the decoder to use, or null to let it choose.
+     * [decoder] is FFmpeg's name of the decoder to use, or null to let it choose. A [part] is for a trial:
+     * only that piece is encoded.
      */
     fun encodePicture(
         source: String,
@@ -38,12 +42,18 @@ object SmoothCommand {
         codec: SmoothCodec,
         videoBitsPerSecond: Long,
         decoder: String? = null,
-        profile: String? = null
+        profile: String? = null,
+        part: Part? = null
     ): List<String> = buildList {
         add("-hide_banner"); add("-y")
         // By the track's own number, because a cover picture can come first
         decoder?.let { add("-c:${mainVideo(streams).index}"); add(it) }
-        add("-copyts")
+        if (part == null) {
+            add("-copyts")
+        } else {
+            add("-ss"); add("%.3f".format(Locale.ROOT, part.start))
+            add("-t"); add(part.length.toString())
+        }
         add("-i"); add(source)
         add("-map"); add("0:${mainVideo(streams).index}")
         addAll(picture(streams, codec, videoBitsPerSecond, profile))

@@ -7,6 +7,9 @@
 
 ## [Unreleased]
 
+⚡ IMPROVEMENTS
+- Smooth seeking is faster for AV1 videos on some phones. A phone with an AV1 chip now tries both ways of reading the video for a few seconds and uses the faster one.
+
 ---
 
 ## [0.0.17] — 2026-12-27
