@@ -180,6 +180,7 @@ class SafLifecycleTest {
             }
         }
 
+        override suspend fun deleteFinished() = Unit
         override suspend fun deleteById(id: String) {
             jobs.remove(id)
         }
@@ -197,6 +198,7 @@ class SafLifecycleTest {
         }
 
         override fun observeFinishedParts(): kotlinx.coroutines.flow.Flow<List<com.splitandmerge.mkvslice.data.db.FinishedPartCount>> =
+        override fun observeJobFiles() = kotlinx.coroutines.flow.flowOf(emptyList<com.splitandmerge.mkvslice.data.db.JobFiles>())
             kotlinx.coroutines.flow.flowOf(emptyList())
 
         override suspend fun deleteParts(ids: List<String>) {
