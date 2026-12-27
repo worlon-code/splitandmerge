@@ -138,6 +138,8 @@ class SmoothEncoderTest {
         val made = File(outDir, "Film (smooth).mkv")
         val after = probeEngine.probe(made.path)
         assertTrue("still ${after.streams.first().codecName}", after.streams.first().codecName in setOf("h264", "hevc"))
+        val details = SmoothDetails.rows(jobDao.getById(id)!!.jobDetails).toMap()
+        assertEquals("$details", listOf("Video", "Read with", "Why", "Written with", "Time taken"), details.keys.toList())
         assertEquals(660, pictures(made))
         assertEquals("320x180, red on the left, blue on the right", look(made))
         val gap = longestGapOf(probeEngine, made.path, after)

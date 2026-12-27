@@ -132,6 +132,10 @@ class SafLifecycleTest {
         private val jobs = mutableMapOf<String, com.splitandmerge.mkvslice.data.db.entity.JobEntity>()
         private val parts = mutableListOf<com.splitandmerge.mkvslice.data.db.entity.PartEntity>()
 
+        override suspend fun setDetails(id: String, details: String?) {
+            jobs[id]?.let { jobs[id] = it.copy(jobDetails = details) }
+        }
+
         override fun observeAll(): kotlinx.coroutines.flow.Flow<List<com.splitandmerge.mkvslice.data.db.entity.JobEntity>> =
             kotlinx.coroutines.flow.flowOf(jobs.values.toList())
 

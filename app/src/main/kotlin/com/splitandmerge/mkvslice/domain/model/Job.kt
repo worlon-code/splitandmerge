@@ -33,5 +33,7 @@ data class Job(
     val progress: Float = 0f,
     val totalParts: Int? = null,
     /** Parts of an interrupted split that don't have to be made again. */
-    val finishedParts: Int = 0
+    val finishedParts: Int = 0,
+    /** How a smooth seeking job was done, as SmoothDetails writes it. */
+    val details: String? = null
 )

@@ -2,6 +2,8 @@ package com.splitandmerge.mkvslice.domain.smooth
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
 import androidx.documentfile.provider.DocumentFile
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
@@ -52,7 +54,8 @@ class SmoothEncoder @Inject constructor(
     private val ffmpegEngine: FfmpegEngine,
     private val jobProgressTracker: JobProgressTracker,
     private val outputFolderValidator: OutputFolderValidator,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val decoderTrial: DecoderTrial
 ) {
 
     suspend fun run(jobId: String) = withContext(Dispatchers.IO) {
@@ -62,21 +65,41 @@ class SmoothEncoder @Inject constructor(
         val picture = File(context.cacheDir, "smooth_picture.ts")
         val result = File(context.cacheDir, "smooth_result.mkv")
         var covers = emptyList<AttachedFile>()
+        val began = System.nanoTime()
+        val heatAtStart = heat()
         try {
             jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Analyzing)
             jobDao.updateProgress(jobId, JobStatus.RUNNING, 0, null, null, null, System.currentTimeMillis())
 
             val probe = ffprobeEngine.probeForEncoding(job.sourceUri)
             val encoders = PhoneEncoder.all()
-            val decoder = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover }?.let { Av1Decoder.of(it) }
+            logSource(probe)
             SmoothCheck.problem(probe, encoders)?.let { throw SmoothException("This video can't be re-encoded here. $it") }
             val ways = EncoderChoice.ways(probe, SmoothSize.of(job.smoothSize), encoders)
             checkSpace(job, EncoderChoice.resultBytes(probe, ways))
             checkOtherTracks(job, probe, result)
             val oldKeyframes = ffprobeEngine.keyframes(job.sourceUri).map { it.time }
 
+            var choice = decoderTrial.choose(
+                probe, ways.first(), FfmpegInput.pathOf(context, job.sourceUri), picture
+            ) { jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Checking) }
+
             jobProgressTracker.setPhaseHint(jobId, null)
-            encodePicture(job, probe, ways, decoder, picture)
+            val video = SmoothCommand.mainVideo(probe.streams)
+            var used = ways.first()
+            val keep: suspend (SmoothWay) -> Unit = { way ->
+                used = way
+                jobDao.setDetails(jobId, SmoothDetails.of(video, choice, way))
+            }
+            try {
+                encodePicture(job, probe, ways, choice.decoder, picture, keep)
+            } catch (e: SmoothException) {
+                if (choice.decoder != Av1Decoder.CHIP) throw e
+                Timber.w("The chip could not read this video, so dav1d does")
+                decoderTrial.chipFailed(probe, ways.first())
+                choice = DecoderChoice(Av1Decoder.DAV1D, DecoderChoice.Reason.CHIP_FAILED)
+                encodePicture(job, probe, ways, Av1Decoder.DAV1D, picture, keep)
+            }
 
             jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Finalizing)
             covers = ffmpegEngine.extractAttachedFiles(
@@ -89,7 +112,16 @@ class SmoothEncoder @Inject constructor(
             picture.delete()
             checkResult(result, probe, oldKeyframes)
 
+            // Saving can move the file, so its size is read first
+            val resultBytes = result.length()
             val saved = save(job, result)
+            val taken = (System.nanoTime() - began) / 1e9
+            Timber.i(
+                "Done in %.0f s, %.2f times real time, %d MB, heat %s at the start and %s at the end",
+                taken, probe.format.durationSeconds / taken, resultBytes / 1_000_000,
+                heatAtStart, heat()
+            )
+            jobDao.setDetails(jobId, SmoothDetails.of(video, choice, used, taken))
             // The file is complete, so the job is finished even if it is being cancelled
             withContext(NonCancellable) {
                 jobDao.setOutputUri(jobId, saved.toString())
@@ -121,7 +153,8 @@ class SmoothEncoder @Inject constructor(
      * encoder that refuses a video does so at once, and a failure hours later has another cause.
      */
     private suspend fun encodePicture(
-        job: JobEntity, probe: ProbeResult, ways: List<SmoothWay>, decoder: String?, picture: File
+        job: JobEntity, probe: ProbeResult, ways: List<SmoothWay>, decoder: String?, picture: File,
+        onAttempt: suspend (SmoothWay) -> Unit
     ) {
         var problem = ""
         for (way in ways) {
@@ -129,6 +162,7 @@ class SmoothEncoder @Inject constructor(
                 "Encoding the picture with %s at %d bits per second, reading it with %s",
                 way.codec, way.bitsPerSecond, decoder ?: "FFmpeg"
             )
+            onAttempt(way)
             val started = System.nanoTime()
             var reached = 0.0
             val command = SmoothCommand.encodePicture(
@@ -160,6 +194,7 @@ class SmoothEncoder @Inject constructor(
                 end.couldNotDecode && reached == 0.0 -> "The picture of this video can't be read on this phone."
                 else -> "The phone's encoder can't handle this video."
             }
+            Timber.w("That attempt failed after %.1f s of video, exit code %s: %s", reached, end?.exitCode, problem)
             if (reached > EARLY_SECONDS) break
         }
         throw SmoothException("$problem Your original video is unchanged.")
@@ -202,6 +237,22 @@ class SmoothEncoder @Inject constructor(
             parts = null,
             now = System.currentTimeMillis()
         )
+    }
+
+    private fun logSource(probe: ProbeResult) {
+        val video = probe.streams.firstOrNull { it.codecType == "video" && !it.isCover } ?: return
+        Timber.i(
+            "Source: %s %s, %sx%s, %s fps, %.0f s, %d MB",
+            video.codecName, video.pixelFormat, video.width, video.height, video.frameRate,
+            probe.format.durationSeconds, probe.format.sizeBytes / 1_000_000
+        )
+    }
+
+    /** How hot Android says the phone is, from 0 to 6, where it says. */
+    private fun heat(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        context.getSystemService(PowerManager::class.java)?.currentThermalStatus?.toString() ?: "unknown"
+    } else {
+        "unknown"
     }
 
     /** The next video gets a time that fits this phone. */

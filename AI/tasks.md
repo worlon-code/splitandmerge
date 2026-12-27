@@ -155,7 +155,8 @@ Tracked as GitHub issues, one per bug or feature. Plan:
 | T-141 | DONE, not released | Problems found on a Galaxy S25+ (K-026, K-074 to K-077). A Galaxy S21 FE confirmed them, except a 4K video with a wrong frame rate in its header ([#107](https://github.com/worlon-code/splitandmerge/issues/107)). | agent |
 | T-134 | DONE, not released | Split and merge round trip on the emulator (`SplitMergeRoundTripTest`) | agent |
 | T-138 | IN REVIEW | A separate section that re-encodes one video or a batch for smooth seeking ([#43](https://github.com/worlon-code/splitandmerge/issues/43)). [The plan](plans/2026-12-26-smooth-seeking.md): the trial worked on two phones, and the section is built on `feature/smooth-seeking`. Next: a try on the owner's phone and tablet. | agent |
-| T-142 | IN PROGRESS | AV1 videos in Smooth seeking (K-083), with dav1d. Tested on emulators and the tablet. Still to do: a real film in AV1, and a phone whose chip decodes AV1 | |
+| T-142 | IN PROGRESS | AV1 videos in Smooth seeking (K-083), with dav1d. Tested on emulators, the tablet and a phone whose chip decodes AV1. Still to do: a real film in AV1 | |
+| T-143 | DONE | AV1 reader picked by a short trial, Details card and fuller log for Smooth seeking (#114). In 0.0.18 | |
 | T-139 | LATER | Support more formats than MKV across the app ([#44](https://github.com/worlon-code/splitandmerge/issues/44)) | |
 | T-140 | DONE, not released | Split several videos with the same settings ([#47](https://github.com/worlon-code/splitandmerge/issues/47), [plan](plans/2026-12-26-split-several.md)) | agent |
 

@@ -33,6 +33,7 @@ data class JobEntity(
     val outputUri: String? = null,      // The merged file, once written, or the folder with a split's parts
     val leftOutTracks: String? = null,  // Tracks that a split leaves out, "2,5". Null keeps them all
     val smoothSize: String? = null,     // For SMOOTH: a SmoothSize, how large the new picture may be
+    val jobDetails: String? = null,     // For SMOOTH: how it was done, as SmoothDetails writes it
 )
 
 /**
@@ -47,6 +48,7 @@ fun JobEntity.queuedAgain(now: Long, resume: Boolean = false): JobEntity = copy(
     updatedAt = now,
     speedMbs = null,
     etaSeconds = null,
+    jobDetails = null,
     outputUri = if (resume) outputUri else null
 )
 

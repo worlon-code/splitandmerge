@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.merger.MergeFormatters
+import com.splitandmerge.mkvslice.ui.components.DetailsCard
 import com.splitandmerge.mkvslice.ui.components.SHORT_SCREEN
 import com.splitandmerge.mkvslice.ui.components.playVideo
 import com.splitandmerge.mkvslice.ui.components.shareVideo
@@ -224,6 +225,11 @@ fun MergeResultScreen(
                                 // Several videos wait for each other, and this counts that too
                                 if (!uiState.isSmooth) DetailRow(label = "Time Taken", value = elapsedStr)
                             }
+                        }
+
+                        if (uiState.details.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            DetailsCard(uiState.details)
                         }
 
                         if (isShort) MergeResultButtons(uiState.outputUri, onNavigateHome)

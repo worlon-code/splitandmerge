@@ -9,6 +9,17 @@
 
 ---
 
+## [0.0.18] — 2026-12-27
+
+🚀 NEW FEATURES
+- A Smooth seeking job shows how it is done in a Details card: the video, how it is read and why, the encoder, and the time taken.
+
+⚡ IMPROVEMENTS
+- Smooth seeking is faster for AV1 videos on some phones. A phone with an AV1 chip now tries both ways of reading the video for a few seconds and uses the faster one.
+- The log says more about every Smooth seeking job.
+
+---
+
 ## [0.0.17] — 2026-12-27
 
 🚀 NEW FEATURES

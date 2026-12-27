@@ -145,6 +145,7 @@ class LibraryViewModel @Inject constructor(
                     maxPartBytes = entity.targetCapBytes,
                     manifestPath = entity.manifestPath,
                     errorDetails = entity.errorMessage,
+                    details = entity.jobDetails,
                     progress = entity.progressPct / 100f,
                     totalParts = entity.totalParts,
                     // Without the folder, as in jobs from older versions, there is nothing to go on from

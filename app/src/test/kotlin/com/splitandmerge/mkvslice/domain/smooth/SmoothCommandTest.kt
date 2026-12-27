@@ -62,6 +62,18 @@ class SmoothCommandTest {
     }
 
     @Test
+    fun aPartOfTheVideoCanBeEncodedForATrial() {
+        val command = SmoothCommand.encodePicture(
+            "in.mp4", "p.ts", listOf(video), SmoothCodec.HEVC, 4_000_000, part = SmoothCommand.Part(300.0, 10)
+        )
+        assertEquals("300.000", command.after("-ss"))
+        assertEquals("10", command.after("-t"))
+        assertTrue(command.indexOf("-t") < command.indexOf("-i"))
+        assertFalse(command.contains("-copyts"))
+        assertTrue(encode().contains("-copyts"))
+    }
+
+    @Test
     fun everyTrackKeepsItsLanguageAndName() {
         fun join(video: StreamInfo) = SmoothCommand.join("p.ts", "in.mkv", "out.mkv", listOf(video, audio))
         val named = join(video.copy(language = "jpn", title = "Main", disposition = mapOf("default" to 1)))

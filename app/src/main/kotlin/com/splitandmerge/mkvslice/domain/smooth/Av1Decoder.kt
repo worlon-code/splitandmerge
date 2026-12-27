@@ -7,7 +7,8 @@ import com.splitandmerge.mkvslice.engine.StreamInfo
 
 /**
  * What decodes an AV1 picture. FFmpeg's own AV1 decoder does nothing without a graphics chip that helps, so it
- * is the phone's chip where that can, and else the dav1d that is part of the app's FFmpeg.
+ * is the dav1d that is part of the app's FFmpeg, or the phone's chip. Which of the two is faster differs from
+ * phone to phone, so [DecoderTrial] tries both where there is a chip.
  */
 object Av1Decoder {
 
@@ -15,20 +16,25 @@ object Av1Decoder {
     const val DAV1D = "libdav1d"
     private const val MIME_TYPE = "video/av01"
 
-    /** FFmpeg's name for the decoder of [video], or null when FFmpeg can choose by itself. */
-    fun of(video: StreamInfo): String? = when {
-        video.codecName != "av1" -> null
-        chipTakes(video.width ?: 0, video.height ?: 0) -> CHIP
+    /** The chip is only worth it when it takes this much of dav1d's time, or less. */
+    private const val CHIP_WINS_AT = 0.9
+
+    /** The faster one of the two, by the time each took for the same piece of video. Null is one that failed. */
+    fun faster(dav1dNanos: Long?, chipNanos: Long?): String = when {
+        chipNanos == null -> DAV1D
+        dav1dNanos == null -> CHIP
+        chipNanos <= dav1dNanos * CHIP_WINS_AT -> CHIP
         else -> DAV1D
     }
 
-    private fun chipTakes(width: Int, height: Int): Boolean =
+    /** The name of the phone's chip decoder for AV1 at this size, or null when it has none. */
+    fun chipName(width: Int, height: Int): String? =
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
             .filter { !it.isEncoder && MIME_TYPE in it.supportedTypes && !it.isProgram() }
-            .any { info ->
+            .firstOrNull { info ->
                 val sizes = info.getCapabilitiesForType(MIME_TYPE).videoCapabilities
                 sizes != null && takes(width, height) { w, h -> sizes.isSizeSupported(w, h) }
-            }
+            }?.name
 
     private fun MediaCodecInfo.isProgram(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isSoftwareOnly

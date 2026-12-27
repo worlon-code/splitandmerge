@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
+import com.splitandmerge.mkvslice.ui.components.DetailsCard
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,7 +68,7 @@ fun JobProgressScreen(
     onCancelOrBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
-    val isAnalyzing = state.phaseHint == JobPhaseHint.Analyzing
+    val isAnalyzing = state.phaseHint == JobPhaseHint.Analyzing || state.phaseHint == JobPhaseHint.Checking
     val animatedProgress by animateFloatAsState(targetValue = state.pct / 100f, label = "ProgressAnim")
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -297,38 +298,47 @@ fun JobProgressScreen(
                 }
             }
 
-            if (state.status == JobStatus.RUNNING || state.status == JobStatus.QUEUED) {
-                Button(
-                    onClick = {
-                        // A1: ViewModel fires the intent. Navigation is driven by DB observer above.
-                        // A2: arm the 5-second cancel-timeout watcher.
-                        viewModel.cancelJob()
-                        cancelPending = true
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                ) {
-                    Text("Cancel Job", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            // The details come below the button, so that it stays on the screen
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                if (state.status == JobStatus.RUNNING || state.status == JobStatus.QUEUED) {
+                    Button(
+                        onClick = {
+                            // A1: ViewModel fires the intent. Navigation is driven by DB observer above.
+                            // A2: arm the 5-second cancel-timeout watcher.
+                            viewModel.cancelJob()
+                            cancelPending = true
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                    ) {
+                        Text("Cancel Job", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(
+                        onClick = onCancelOrBack,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                    ) {
+                        Text("Go Back", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-            } else {
-                Button(
-                    onClick = onCancelOrBack,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                ) {
-                    Text("Go Back", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+
+                if (state.details.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    DetailsCard(state.details)
                 }
             }
         }
