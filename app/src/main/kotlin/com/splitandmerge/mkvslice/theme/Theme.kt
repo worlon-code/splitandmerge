@@ -8,6 +8,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -15,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.splitandmerge.mkvslice.data.settings.AppLook
 
-/** The look that was chosen in Settings, for the few places that differ in more than colour. */
-val LocalAppLook = staticCompositionLocalOf { AppLook.TEAL }
+/** The design that was chosen in Settings, for the places where the two differ. */
+val LocalAppLook = staticCompositionLocalOf { AppLook.CLASSIC }
 
 /** Whether the screen is dark now. On black, cards get a thin edge to be seen. */
 val LocalIsDark = staticCompositionLocalOf { false }
@@ -32,10 +33,11 @@ private val AppShapes = Shapes(
 @Composable
 fun VideoSplitterTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    look: AppLook = AppLook.TEAL,
+    look: AppLook = AppLook.CLASSIC,
+    color: Int? = null,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = colorSchemeFor(look, darkTheme)
+    val colorScheme = remember(look, darkTheme, color) { colorSchemeFor(look, darkTheme, color) }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

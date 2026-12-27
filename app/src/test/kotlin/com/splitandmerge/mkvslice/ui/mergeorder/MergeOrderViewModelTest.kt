@@ -215,7 +215,7 @@ class MergeOrderViewModelTest {
     fun test_thePartThatDoesNotFit_isMarkedUntilItIsRemoved() = runTest {
         probeWorks()
         coEvery { mockMergeValidator.validate(match { it.size == 3 }) } throws
-            IllegalStateException("Stream 0 codec mismatch. Part 1 uses 'hevc', Part 2 uses 'h264'.")
+            IllegalStateException("Track 0 (video) is HEVC in Part 1 and H264 in Part 2.")
         val viewModel = newViewModel()
 
         viewModel.addParts(listOf("content://x/part1.mkv", "content://x/part2.mkv", "content://x/part3.mkv"))

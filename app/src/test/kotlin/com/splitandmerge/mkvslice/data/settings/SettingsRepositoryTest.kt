@@ -5,6 +5,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +32,18 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.SYSTEM, initial.themeMode)
         assertEquals(9.0, initial.defaultCapGb, 0.0)
         assertTrue(initial.improveReliability)
+        assertEquals(AppLook.CLASSIC, initial.look)
+        assertNull(initial.color)
+        assertFalse(initial.isTourSeen)
+
+        // Design, colour and the tour, each on its own
+        repository.setColor(0xFF1A5FD0.toInt())
+        assertEquals(AppLook.CLASSIC, repository.settingsFlow.first().look)
+        repository.setLook(AppLook.BLOCKS)
+        repository.setTourSeen()
+        assertEquals(AppLook.BLOCKS, repository.settingsFlow.first().look)
+        assertEquals(0xFF1A5FD0.toInt(), repository.settingsFlow.first().color)
+        assertTrue(repository.settingsFlow.first().isTourSeen)
 
         // Write theme mode
         repository.setThemeMode(ThemeMode.DARK)

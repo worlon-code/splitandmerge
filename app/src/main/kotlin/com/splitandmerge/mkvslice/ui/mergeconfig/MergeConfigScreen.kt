@@ -59,7 +59,7 @@ fun MergeConfigScreen(
         if (uri != null) viewModel.updateOutputFolder(uri.toString())
     }
     val count = state.partsUris.split(",").count { it.isNotBlank() }
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
 
     val settings: @Composable () -> Unit = {
         OutlinedTextField(
@@ -73,13 +73,13 @@ fun MergeConfigScreen(
         )
         OutputFolderCard(state.outputFolder) { folderPicker.launch(null) }
     }
-    val summary: @Composable () -> Unit = { if (isAmber) FiguresSummary(count, parts) else FactsSummary(count, parts) }
+    val summary: @Composable () -> Unit = { if (isBlocks) FiguresSummary(count, parts) else FactsSummary(count, parts) }
     val start: @Composable () -> Unit = {
         if (state.outputFolder.isEmpty()) {
             Text("Choose where to save it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         MainButton(
-            text = if (isAmber && count > 1) "Join $count parts" else "Start merge",
+            text = if (isBlocks && count > 1) "Join $count parts" else "Start merge",
             onClick = { viewModel.submitMergeJob(onConfirm) },
             icon = Icons.AutoMirrored.Filled.MergeType,
             enabled = state.outputFolder.isNotEmpty() && state.outputBaseName.isNotEmpty(),
@@ -101,16 +101,16 @@ fun MergeConfigScreen(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
                         .padding(start = 16.dp, bottom = 16.dp)
-                ) { if (isAmber) summary() else settings() }
+                ) { if (isBlocks) summary() else settings() }
                 SidePane(Modifier.weight(1f)) {
-                    PageWithButton(margin = 0.dp, button = { start() }) { if (isAmber) settings() else summary() }
+                    PageWithButton(margin = 0.dp, button = { start() }) { if (isBlocks) settings() else summary() }
                 }
             }
         } else {
             PageWithButton(Modifier.padding(padding), button = { start() }) {
-                if (isAmber) summary()
+                if (isBlocks) summary()
                 settings()
-                if (!isAmber) summary()
+                if (!isBlocks) summary()
             }
         }
     }

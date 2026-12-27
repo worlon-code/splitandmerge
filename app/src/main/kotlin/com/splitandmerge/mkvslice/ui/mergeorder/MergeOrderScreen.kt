@@ -69,7 +69,7 @@ fun MergeOrderScreen(
     }
     val addParts = { filePicker.launch(arrayOf("video/x-matroska", "video/mp4", "video/*", "application/json")) }
 
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     val isEmpty = state.parts.isEmpty()
     val canContinue = !state.verifying && !state.checking && state.isCompatible && !isEmpty
 
@@ -112,7 +112,7 @@ fun MergeOrderScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         when {
-            isTablet && !isAmber -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(padding).fillMaxSize()) {
+            isTablet && !isBlocks -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(padding).fillMaxSize()) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
@@ -137,9 +137,9 @@ fun MergeOrderScreen(
                     }
                 }
             ) {
-                if (isAmber) sum()
+                if (isBlocks) sum()
                 list()
-                if (!isAmber) sum()
+                if (!isBlocks) sum()
             }
         }
     }
@@ -173,7 +173,7 @@ private fun PartsSummary(state: MergeOrderState) {
         )
         if (fits == null) Checking("Checking the parts…") else if (fits.isNotEmpty()) Text(fits, style = MaterialTheme.typography.bodySmall)
     }
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         StatsCard(
             listOfNotNull(
                 "${state.parts.size}" to if (state.parts.size == 1) "part" else "parts",

@@ -7,10 +7,10 @@ import androidx.compose.ui.graphics.Color
 import com.splitandmerge.mkvslice.data.settings.AppLook
 
 /**
- * The colours of one look in light or dark. The screens only use the names of the Material colour scheme,
- * so another look is another set of these.
+ * The colours of the app in light or dark. The screens only use the names of the Material colour scheme,
+ * so another colour is another set of these.
  */
-private class Palette(
+internal data class Palette(
     val background: Long,
     /** Cards. */
     val card: Long,
@@ -38,7 +38,7 @@ private class Palette(
     val onWarningContainer: Long
 )
 
-private val TealLight = Palette(
+internal val TealLight = Palette(
     background = 0xFFF7FAF8, card = 0xFFEEF3F1, cardStrong = 0xFFE4EBE8,
     text = 0xFF161D1B, textMuted = 0xFF4A5754, line = 0xFFC3CDCA, edge = 0xFF6F7977,
     primary = 0xFF006B5F, onPrimary = 0xFFFFFFFF, primaryContainer = 0xFF9FF2E2, onPrimaryContainer = 0xFF00201C,
@@ -47,7 +47,7 @@ private val TealLight = Palette(
     warning = 0xFF7A5900, warningContainer = 0xFFFFDFA6, onWarningContainer = 0xFF271900
 )
 
-private val TealDark = Palette(
+internal val TealDark = Palette(
     background = 0xFF000000, card = 0xFF121917, cardStrong = 0xFF1D2623,
     text = 0xFFE0E8E5, textMuted = 0xFFA9B6B2, line = 0xFF3A4643, edge = 0xFF889390,
     primary = 0xFF7FD8C8, onPrimary = 0xFF003730, primaryContainer = 0xFF005047, onPrimaryContainer = 0xFF9FF2E2,
@@ -56,7 +56,7 @@ private val TealDark = Palette(
     warning = 0xFFF5BF48, warningContainer = 0xFF574300, onWarningContainer = 0xFFFFDFA6
 )
 
-private val AmberLight = Palette(
+internal val AmberLight = Palette(
     background = 0xFFFAF9F6, card = 0xFFF0EDE6, cardStrong = 0xFFE6E1D6,
     text = 0xFF1D1B16, textMuted = 0xFF5C574A, line = 0xFFCFC8B8, edge = 0xFF7F7768,
     primary = 0xFF7A5900, onPrimary = 0xFFFFFFFF, primaryContainer = 0xFFFFDF9E, onPrimaryContainer = 0xFF261A00,
@@ -65,7 +65,7 @@ private val AmberLight = Palette(
     warning = 0xFF8C4A00, warningContainer = 0xFFFFDCC2, onWarningContainer = 0xFF2E1500
 )
 
-private val AmberDark = Palette(
+internal val AmberDark = Palette(
     background = 0xFF000000, card = 0xFF1A1C1F, cardStrong = 0xFF25282C,
     text = 0xFFE8E6E1, textMuted = 0xFFAAA79F, line = 0xFF3D4046, edge = 0xFF99958A,
     primary = 0xFFF5BF48, onPrimary = 0xFF402D00, primaryContainer = 0xFF5C4200, onPrimaryContainer = 0xFFFFDF9E,
@@ -74,7 +74,7 @@ private val AmberDark = Palette(
     warning = 0xFFFFB77C, warningContainer = 0xFF6A3B00, onWarningContainer = 0xFFFFDCC2
 )
 
-private fun Palette.scheme(isDark: Boolean): ColorScheme {
+internal fun Palette.scheme(isDark: Boolean): ColorScheme {
     val base = if (isDark) darkColorScheme() else lightColorScheme()
     return base.copy(
         primary = Color(primary),
@@ -116,11 +116,14 @@ private fun Palette.scheme(isDark: Boolean): ColorScheme {
     )
 }
 
-private val schemes = mapOf(
-    (AppLook.TEAL to false) to TealLight.scheme(isDark = false),
-    (AppLook.TEAL to true) to TealDark.scheme(isDark = true),
-    (AppLook.AMBER to false) to AmberLight.scheme(isDark = false),
-    (AppLook.AMBER to true) to AmberDark.scheme(isDark = true)
+/** Each design in the colour it was drawn in. */
+private val drawn = mapOf(
+    (AppLook.CLASSIC to false) to TealLight.scheme(isDark = false),
+    (AppLook.CLASSIC to true) to TealDark.scheme(isDark = true),
+    (AppLook.BLOCKS to false) to AmberLight.scheme(isDark = false),
+    (AppLook.BLOCKS to true) to AmberDark.scheme(isDark = true)
 )
 
-fun colorSchemeFor(look: AppLook, isDark: Boolean): ColorScheme = schemes.getValue(look to isDark)
+/** The colours of a design in the chosen [color], or in its own one when nothing was chosen. */
+fun colorSchemeFor(look: AppLook, isDark: Boolean, color: Int? = null): ColorScheme =
+    if (color == null || color == look.ownColor.seed) drawn.getValue(look to isDark) else paletteOf(look, color, isDark).scheme(isDark)

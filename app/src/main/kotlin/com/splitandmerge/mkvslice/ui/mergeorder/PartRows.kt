@@ -148,7 +148,7 @@ private fun PartRow(
             IconButton(onClick = onRemove) { Icon(Icons.Default.Close, contentDescription = "Remove ${part.name}") }
         }
     }
-    if (LocalAppLook.current == AppLook.AMBER && !isWrong) {
+    if (LocalAppLook.current == AppLook.BLOCKS && !isWrong) {
         // The row that is moved goes over the others, so it can't be see-through
         BarRow(modifier.background(MaterialTheme.colorScheme.background)) { row() }
     } else {

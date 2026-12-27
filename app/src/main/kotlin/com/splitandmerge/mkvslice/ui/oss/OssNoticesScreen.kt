@@ -56,8 +56,8 @@ fun OssNoticesScreen(onBack: () -> Unit, viewModel: OssNoticesViewModel = hiltVi
 
 @Composable
 internal fun OssNoticesPage(state: OssNoticesUiState, onBack: () -> Unit, onRetry: () -> Unit, onOpen: (String) -> Unit) {
-    val isAmber = LocalAppLook.current == AppLook.AMBER
-    Scaffold(topBar = { AppTopBar(if (isAmber) "Licences" else "Open source licences", onBack = onBack) }) { padding ->
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
+    Scaffold(topBar = { AppTopBar(if (isBlocks) "Licences" else "Open source licences", onBack = onBack) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             val error = state.error
             when {
@@ -71,7 +71,7 @@ internal fun OssNoticesPage(state: OssNoticesUiState, onBack: () -> Unit, onRetr
                     modifier = Modifier.widthIn(max = 720.dp)
                 ) {
                     item {
-                        if (isAmber) StatsCard(listOf("${state.notices.size}" to "libraries", "${state.notices.count(::isGpl)}" to "GPL"))
+                        if (isBlocks) StatsCard(listOf("${state.notices.size}" to "libraries", "${state.notices.count(::isGpl)}" to "GPL"))
                         Text(
                             "These libraries make the app possible. A tap opens the licence in your browser.",
                             style = MaterialTheme.typography.bodyMedium,

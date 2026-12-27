@@ -22,15 +22,19 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.data.settings.AppLook
+import com.splitandmerge.mkvslice.data.settings.SettingsState as StoredSettings
 import com.splitandmerge.mkvslice.data.update.UpdateState
 import com.splitandmerge.mkvslice.domain.cleanup.DEFAULT_CLEANUP_PATTERNS
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
@@ -47,6 +51,8 @@ import com.splitandmerge.mkvslice.domain.rename.RenameStatus
 import com.splitandmerge.mkvslice.domain.smooth.SmoothSize
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.engine.StreamInfo
+import com.splitandmerge.mkvslice.theme.AppColor
+import com.splitandmerge.mkvslice.theme.LocalAppLook
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreen
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsViewModel
@@ -112,6 +118,7 @@ import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsState
 import com.splitandmerge.mkvslice.ui.settings.SettingsViewModel
 import com.splitandmerge.mkvslice.ui.settings.UpdatesScreen
+import com.splitandmerge.mkvslice.ui.tour.TourScreen
 import com.splitandmerge.mkvslice.ui.smooth.SmoothNeed
 import com.splitandmerge.mkvslice.ui.smooth.SmoothScreen
 import com.splitandmerge.mkvslice.ui.smooth.SmoothState
@@ -149,38 +156,41 @@ class LooksScreenshotTest {
 
     private val phone = Size("phone", 392, 760)
     private val tablet = Size("tablet", 1280, 800)
+    private val uprightTablet = Size("upright", 800, 1280)
 
-    /** Pictures of [screen], one for each look, light and dark. */
-    private fun draw(name: String, size: Size, before: () -> Unit = {}, screen: @Composable () -> Unit) {
-        var look by mutableStateOf(AppLook.TEAL)
+    /** Pictures of [screen], one for each look, light and dark. A tablet is held sideways and upright. */
+    private fun draw(name: String, size: Size, color: Int? = null, before: () -> Unit = {}, screen: @Composable () -> Unit) {
+        var look by mutableStateOf(AppLook.CLASSIC)
         var isDark by mutableStateOf(false)
+        var page by mutableStateOf(size)
         composeTestRule.setContent {
             val pixels = LocalConfiguration.current.screenWidthDp * LocalDensity.current.density
             val config = Configuration(LocalConfiguration.current).apply {
-                screenWidthDp = size.width
-                screenHeightDp = size.height
+                screenWidthDp = page.width
+                screenHeightDp = page.height
             }
             CompositionLocalProvider(
                 LocalConfiguration provides config,
-                LocalDensity provides Density(pixels / size.width, 1f)
+                LocalDensity provides Density(pixels / page.width, 1f)
             ) {
-                VideoSplitterTheme(darkTheme = isDark, look = look) {
-                    Box(Modifier.requiredSize(size.width.dp, size.height.dp).testTag("page"), contentAlignment = Alignment.TopStart) {
-                        key(look, isDark) { screen() }
+                VideoSplitterTheme(darkTheme = isDark, look = look, color = color) {
+                    Box(Modifier.requiredSize(page.width.dp, page.height.dp).testTag("page"), contentAlignment = Alignment.TopStart) {
+                        key(look, isDark, page) { screen() }
                     }
                 }
             }
         }
         val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screenshots")
         folder.mkdirs()
-        for (nextLook in AppLook.entries) for (dark in listOf(false, true)) {
+        for (nextPage in if (size.isTablet) listOf(size, uprightTablet) else listOf(size)) for (nextLook in AppLook.entries) for (dark in listOf(false, true)) {
+            page = nextPage
             look = nextLook
             isDark = dark
             composeTestRule.waitForIdle()
             before()
             composeTestRule.waitForIdle()
             val picture = composeTestRule.onNodeWithTag("page").captureToImage().asAndroidBitmap()
-            File(folder, "look_${name}_${size.name}_${nextLook.name.lowercase()}_${if (dark) "dark" else "light"}.png")
+            File(folder, "look_${name}_${nextPage.name}_${nextLook.name.lowercase()}_${if (dark) "dark" else "light"}.png")
                 .outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
@@ -255,24 +265,25 @@ class LooksScreenshotTest {
     private val split = SplitConfigState(
         uri = "content://film", filename = "Sample Movie One (2024) 1080p.mkv", baseName = "Sample Movie One (2024)",
         fileSizeBytes = 15_246_000_000L, fileDurationSec = 7864.0, predictedPartCount = 3, predictedPartSizeGb = 4.7f,
-        isReading = false, videoLine = "14.20 GB · 2:11:04 · 1080p HEVC · 2 audio · 2 subtitles", tracks = tracks
+        isReading = false, videoLine = "14.20 GB · 2:11:04 · 1080p HEVC · 2 audio · 2 subtitles", tracks = tracks,
+        outputFolder = "content://com.android.externalstorage.documents/tree/primary%3AMovies"
     )
 
-    private fun splitScreen(name: String, size: Size, state: SplitConfigState, missing: String? = null, before: () -> Unit = {}) {
+    private fun splitScreen(name: String, size: Size, state: SplitConfigState, color: Int? = null, before: () -> Unit = {}) {
         val viewModel = mockk<SplitConfigViewModel>(relaxed = true) {
             every { this@mockk.state } returns MutableStateFlow(state)
             every { validationResult } returns MutableStateFlow(null)
-            every { isConfigValid() } returns (missing == null)
-            every { whatIsMissing() } returns missing
+            every { isConfigValid() } returns true
+            every { whatIsMissing() } returns null
             every { getByteSizeCapError() } returns null
         }
-        draw(name, size, before) {
+        draw(name, size, color, before) {
             SplitConfigScreen(viewModel, size.isTablet, {}, {}, { _, _ -> }, {}, {})
         }
     }
 
     @Test
-    fun splitOnAPhone() = splitScreen("split", phone, split, missing = "Choose a folder")
+    fun splitOnAPhone() = splitScreen("split", phone, split)
 
     @Test
     fun splitOnATablet() = splitScreen("split", tablet, split.copy(leftOut = setOf(2)))
@@ -354,9 +365,9 @@ class LooksScreenshotTest {
         speed = "118 MB/s", secondsLeft = 240, pieces = threeParts
     )
 
-    private fun progress(name: String, size: Size, state: ProgressState) {
+    private fun progress(name: String, size: Size, state: ProgressState, color: Int? = null) {
         val viewModel = mockk<JobProgressViewModel>(relaxed = true) { every { this@mockk.state } returns MutableStateFlow(state) }
-        draw(name, size) { JobProgressScreen(viewModel, "job", {}, {}, size.isTablet) }
+        draw(name, size, color) { JobProgressScreen(viewModel, "job", {}, {}, size.isTablet) }
     }
 
     @Test
@@ -491,7 +502,7 @@ class LooksScreenshotTest {
     private val wrongPart = MergeOrderState(
         parts = mergeParts.map { if (it.id == "2") it.copy(name = "Another sample.mkv", errorDetails = "Not like part 1") else it },
         isCompatible = false,
-        compatibilityError = "Stream 0 codec mismatch. Part 1 uses 'hevc', Part 2 uses 'h264'."
+        compatibilityError = "Track 0 (video) is HEVC in Part 1 and H264 in Part 2."
     )
 
     @Test
@@ -712,18 +723,97 @@ class LooksScreenshotTest {
         99, "0.1.0", listOf("Two designs to choose from", "Progress has its own look in both"), "https://example.com/app.apk", "0", 48_000_000L
     )
 
-    private fun settings(update: UpdateState = UpdateState.Idle) = mockk<SettingsViewModel>(relaxed = true) {
-        every { state } returns MutableStateFlow(SettingsState(currentVersion = "0.0.18"))
+    private fun settings(update: UpdateState = UpdateState.Idle, color: Int? = null, look: AppLook = AppLook.CLASSIC) = mockk<SettingsViewModel>(relaxed = true) {
+        every { state } returns MutableStateFlow(SettingsState(currentVersion = "0.0.18", color = color, look = look))
         every { updateState } returns MutableStateFlow(update)
         every { isIgnoringBatteryOptimizations } returns MutableStateFlow(false)
         every { validationResult } returns MutableStateFlow(null)
     }
 
     @Test
-    fun settingsOnAPhone() = draw("settings", phone) { SettingsScreen(settings(), SettingsLinks()) {} }
+    fun settingsOnAPhone() = draw("settings", phone) { SettingsScreen(settings(look = LocalAppLook.current), SettingsLinks()) {} }
 
     @Test
-    fun settingsOnATablet() = draw("settings", tablet) { SettingsScreen(settings(), SettingsLinks()) {} }
+    fun settingsOnATablet() = draw("settings", tablet) { SettingsScreen(settings(look = LocalAppLook.current), SettingsLinks()) {} }
+
+    // ---------------------------------------------------------------- Colours
+
+    private val blue = AppColor.BLUE.seed
+
+    @Test
+    fun blueHome() {
+        val viewModel = library()
+        draw("home_blue", phone, blue) { LibraryScreen(viewModel, {}, { _, _ -> }, {}, {}, {}, {}, {}) }
+    }
+
+    @Test
+    fun blueHomeOnATablet() {
+        val viewModel = library()
+        draw("home_blue", tablet, blue) { LibraryScreenTablet(viewModel, {}, { _, _ -> }, {}, {}, {}, {}, {}) }
+    }
+
+    @Test
+    fun blueSplit() = splitScreen("split_blue", phone, split, blue)
+
+    @Test
+    fun blueSplitOnATablet() = splitScreen("split_blue", tablet, split, blue)
+
+    @Test
+    fun blueProgress() = progress("progress_blue", phone, splitting, blue)
+
+    @Test
+    fun blueProgressOnATablet() = progress("progress_blue", tablet, splitting, blue)
+
+    @Test
+    fun blueSettings() = draw("settings_blue", phone, blue) { SettingsScreen(settings(color = blue, look = LocalAppLook.current), SettingsLinks()) {} }
+
+    @Test
+    fun blueSettingsOnATablet() = draw("settings_blue", tablet, blue) { SettingsScreen(settings(color = blue, look = LocalAppLook.current), SettingsLinks()) {} }
+
+    // Hard to get right: a bright yellow, and the red of an error. The list has a failed job in it.
+    @Test
+    fun brightYellow() {
+        val viewModel = library()
+        draw("jobs_yellow", phone, 0xFFFFE600.toInt()) { JobsScreen(viewModel, isTablet = false, {}, {}, {}, {}) }
+    }
+
+    @Test
+    fun redLikeAnError() {
+        val viewModel = library()
+        draw("jobs_red", phone, 0xFFD01010.toInt()) { JobsScreen(viewModel, isTablet = false, {}, {}, {}, {}) }
+    }
+
+    @Test
+    fun mixingAColour() {
+        composeTestRule.setContent {
+            VideoSplitterTheme(darkTheme = false, color = blue) { SettingsScreen(settings(color = blue), SettingsLinks()) {} }
+        }
+        composeTestRule.onNodeWithContentDescription("Mix your own colour").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        val picture = composeTestRule.onNode(isDialog()).captureToImage().asAndroidBitmap()
+        File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screenshots/look_mix_phone_classic_light.png")
+            .apply { parentFile?.mkdirs() }.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    // ---------------------------------------------------------------- Tour
+
+    private fun tour(size: Size, page: Int) = draw("tour_${page + 1}", size, before = {
+        repeat(page) { composeTestRule.onNodeWithText("Next").performClick() }
+    }) { Surface { TourScreen(StoredSettings(look = LocalAppLook.current), {}, {}, {}, {}) } }
+
+    @Test
+    fun tourWhatItDoes() = tour(phone, 0)
+
+    @Test
+    fun tourHowJobsRun() = tour(phone, 1)
+
+    @Test
+    fun tourHowItLooks() = tour(phone, 2)
+
+    @Test
+    fun tourOnATablet() = tour(tablet, 2)
+
+    // ---------------------------------------------------------------- Updates
 
     @Test
     fun updateReadyOnAPhone() = draw("update", phone) { UpdatesScreen(settings(newVersion)) {} }

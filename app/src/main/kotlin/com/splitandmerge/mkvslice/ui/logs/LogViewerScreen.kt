@@ -103,7 +103,7 @@ fun LogViewerScreen(viewModel: LogViewerViewModel, onBack: () -> Unit) {
                     Modifier.padding(padding)
                 )
             }
-            LocalAppLook.current == AppLook.AMBER -> Box(page, contentAlignment = Alignment.TopCenter) {
+            LocalAppLook.current == AppLook.BLOCKS -> Box(page, contentAlignment = Alignment.TopCenter) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp).padding(bottom = 12.dp)

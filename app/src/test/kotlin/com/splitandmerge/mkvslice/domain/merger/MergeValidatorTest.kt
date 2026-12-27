@@ -59,7 +59,7 @@ class MergeValidatorTest {
         val exception = assertThrows(IllegalStateException::class.java) {
             runBlocking { mergeValidator.validate(listOf(uri1, uri2)) }
         }
-        assertEquals("Stream count mismatch between parts. Part 1 has 2 streams, Part 2 has 1.", exception.message)
+        assertEquals("Part 1 has 2 tracks, Part 2 has 1.", exception.message)
     }
 
     @Test
@@ -80,6 +80,6 @@ class MergeValidatorTest {
         val exception = assertThrows(IllegalStateException::class.java) {
             runBlocking { mergeValidator.validate(listOf(uri1, uri2)) }
         }
-        assertEquals("Resolution mismatch in video stream 0. Part 1 is 1920x1080, Part 2 is 1280x720.", exception.message)
+        assertEquals("The picture is 1920 × 1080 in Part 1 and 1280 × 720 in Part 2.", exception.message)
     }
 }

@@ -70,7 +70,7 @@ fun TrackEditorScreen(
     var isForced by remember(fileState.uri, initialForcedSubtitle) { mutableStateOf(initialForcedSubtitle) }
     // Only a track that was chosen here can be made to show always
     val canForce = subtitles is SubChoice.Track
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
 
     BackHandler { onSaveDraft(audio, subtitles, isForced) }
 
@@ -79,7 +79,7 @@ fun TrackEditorScreen(
         button = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 SideButton("Cancel", onCancel, Modifier.weight(1f))
-                MainButton(if (isAmber) "Save" else "Save choice", { onConfirm(audio, subtitles, isForced && canForce) }, Modifier.weight(1f))
+                MainButton(if (isBlocks) "Save" else "Save choice", { onConfirm(audio, subtitles, isForced && canForce) }, Modifier.weight(1f))
             }
         }
     ) {

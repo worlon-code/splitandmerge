@@ -62,7 +62,7 @@ internal fun ApplyingPage(state: DefaultTracksUiState.Applying, files: List<File
     val done = if (state.isWaiting) 0 else batch.count { it.status != "PENDING" }
     val current = if (state.isWaiting) null else batch.firstOrNull { it.status == "PENDING" }
     val percent = (state.progressPct * 100).toInt().coerceIn(0, 100)
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     fun pieceOf(file: FileRowState) = when {
         file.uri == current?.uri -> PieceState.RUNNING
         state.isWaiting || file.status == "PENDING" -> PieceState.WAITING
@@ -71,12 +71,12 @@ internal fun ApplyingPage(state: DefaultTracksUiState.Applying, files: List<File
     }
 
     ListWithButton(
-        spacing = if (isAmber) 0.dp else 8.dp,
+        spacing = if (isBlocks) 0.dp else 8.dp,
         button = { SideButton("Cancel", onCancel, Modifier.fillMaxWidth()) }
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = if (isAmber) 8.dp else 0.dp)) {
-                if (isAmber) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = if (isBlocks) 8.dp else 0.dp)) {
+                if (isBlocks) {
                     StatsCard(listOf("$done / ${batch.size}" to "files", "$percent%" to "done")) {
                         if (batch.size <= MOST_BLOCKS) {
                             PieceBlocks(batch.mapIndexed { index, file -> "${index + 1}" to pieceOf(file) })
@@ -119,7 +119,7 @@ internal fun ApplyingPage(state: DefaultTracksUiState.Applying, files: List<File
                 icon = if (piece == PieceState.DONE && file.status == "UNCHANGED") Icons.Default.Info else iconOf(piece)
             ) {
                 if (piece == PieceState.RUNNING && own > 0) {
-                    if (isAmber) Text("$own%", style = MaterialTheme.typography.bodyMedium) else ProgressLine(own / 100f, Modifier.width(64.dp))
+                    if (isBlocks) Text("$own%", style = MaterialTheme.typography.bodyMedium) else ProgressLine(own / 100f, Modifier.width(64.dp))
                 }
             }
         }
@@ -155,7 +155,7 @@ private fun FileLine(name: String, text: String, piece: PieceState, icon: ImageV
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         BarRow(barColor = color) {
             words(Modifier.weight(1f))
             end()
@@ -177,11 +177,11 @@ private fun FileLine(name: String, text: String, piece: PieceState, icon: ImageV
 fun ResultsContent(jobId: String, viewModel: DefaultTracksViewModel, onDone: () -> Unit) {
     val files by viewModel.filesList.collectAsState()
     val summary = summarize(files)
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     val done: @Composable () -> Unit = { MainButton("Done", onDone, Modifier.fillMaxWidth()) }
     val figures: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = if (isAmber) 8.dp else 0.dp)) {
-            Figures(summary, batchOf(files), isAmber)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = if (isBlocks) 8.dp else 0.dp)) {
+            Figures(summary, batchOf(files), isBlocks)
             viewModel.scanNotice?.let { NoticeBar(it) }
         }
     }
@@ -193,7 +193,7 @@ fun ResultsContent(jobId: String, viewModel: DefaultTracksViewModel, onDone: () 
             FileLine(file.displayName, resultText(file), PieceState.DONE, if (isSame) Icons.Default.Info else Icons.Default.CheckCircle)
         }
     }
-    val spacing = if (isAmber) 0.dp else 8.dp
+    val spacing = if (isBlocks) 0.dp else 8.dp
 
     if (LocalConfiguration.current.screenWidthDp >= 600) {
         Row(modifier = Modifier.fillMaxSize()) {
@@ -214,9 +214,9 @@ private fun resultText(file: FileRowState): String {
 }
 
 @Composable
-private fun Figures(summary: DefaultTracksSummary, batch: List<FileRowState>, isAmber: Boolean) {
+private fun Figures(summary: DefaultTracksSummary, batch: List<FileRowState>, isBlocks: Boolean) {
     val rest = restText(summary)
-    if (isAmber) {
+    if (isBlocks) {
         StatsCard(
             listOfNotNull(
                 "${summary.updated}" to "changed",

@@ -53,7 +53,7 @@ import com.splitandmerge.mkvslice.ui.rename.SheetPage
 internal fun RulesCards(viewModel: CleanupPatternsViewModel, patterns: List<CleanupPatternEntity>, onEdit: (String) -> Unit, onReset: () -> Unit) {
     val (builtIn, own) = patterns.sortedBy { it.orderIndex }.partition { it.isBuiltIn }
     SectionTitle("Built-in rules") {
-        if (LocalAppLook.current == AppLook.TEAL) QuietButton("Reset", onReset)
+        if (LocalAppLook.current == AppLook.CLASSIC) QuietButton("Reset", onReset)
     }
     AppCard(spacing = 0) { builtIn.forEach { RuleRow(viewModel, it, onEdit) } }
     if (own.isNotEmpty()) {
@@ -118,7 +118,7 @@ internal fun RuleEditor(rule: CleanupPatternEntity?, onSave: (pattern: String, n
             modifier = Modifier.fillMaxWidth()
         )
     }
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         AppSheet(onDismiss) {
             SheetPage {
                 SectionTitle(title)
@@ -149,7 +149,7 @@ internal fun RulesMenu(onSave: () -> Unit, onLoad: () -> Unit, onReset: () -> Un
         Triple("Reset built-in rules", "Your own rules stay", onReset) to Icons.Default.Refresh
     )
     IconButton(onClick = { isOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         if (isOpen) {
             AppSheet({ isOpen = false }) {
                 SheetPage {

@@ -39,6 +39,7 @@ import com.splitandmerge.mkvslice.ui.library.keepReadAccess
 import com.splitandmerge.mkvslice.ui.nav.AppNav
 import com.splitandmerge.mkvslice.ui.nav.OpenedVideo
 import com.splitandmerge.mkvslice.ui.nav.Routes
+import com.splitandmerge.mkvslice.ui.tour.TourScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -170,7 +171,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            VideoSplitterTheme(darkTheme = darkTheme, look = settings.look) {
+            VideoSplitterTheme(darkTheme = darkTheme, look = settings.look, color = settings.color) {
                 // Track validation failures from the first-run folder picker.
                 var firstRunValidationError by remember { mutableStateOf<OutputFolderValidation?>(null) }
 
@@ -180,22 +181,32 @@ class MainActivity : ComponentActivity() {
                 // fallback is unreachable in normal operation but satisfies the non-null contract.
                 val initialFirstRun = preReadFirstRun ?: false
                 val firstRun by firstRunChecker.isFirstRunFlow.collectAsState(initial = initialFirstRun)
+                // Only a new installation gets the tour, and only once
+                val isTourOpen = firstRun && !settings.isTourSeen
 
                 Surface(
                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // The first-run experience is now handled by FirstRunDialog (overlay).
-                    // Start directly at Library — the dialog blocks the UI until a valid
-                    // folder is set.
-                    AppNav(
-                        startDestination = Routes.LIBRARY,
-                        openedVideo = openedVideo,
-                        onOpenedVideoHandled = { openedVideo = null }
-                    )
+                    if (isTourOpen) {
+                        TourScreen(
+                            settings = settings,
+                            onLook = { lifecycleScope.launch { settingsRepository.setLook(it) } },
+                            onColor = { lifecycleScope.launch { settingsRepository.setColor(it) } },
+                            onTheme = { lifecycleScope.launch { settingsRepository.setThemeMode(it) } },
+                            onDone = { lifecycleScope.launch { settingsRepository.setTourSeen() } }
+                        )
+                    } else {
+                        // Without a folder to save to, FirstRunDialog stands in front of it
+                        AppNav(
+                            startDestination = Routes.LIBRARY,
+                            openedVideo = openedVideo,
+                            onOpenedVideoHandled = { openedVideo = null }
+                        )
+                    }
                 }
 
-                if (firstRun) {
+                if (firstRun && !isTourOpen) {
                     FirstRunDialog(onFolderPicked = { uri ->
                         val validation = outputFolderValidator.validate(
                             uriString = uri.toString(),

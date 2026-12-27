@@ -75,7 +75,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, links: SettingsLinks, onSelectT
                         .padding(bottom = 16.dp)
                 ) {
                     val choices = SettingsChoices(viewModel, { folderPicker.launch(null) }, { isSizeOpen = true })
-                    if (LocalAppLook.current == AppLook.AMBER) AmberChoices(choices) else TealChoices(choices, links)
+                    if (LocalAppLook.current == AppLook.BLOCKS) BlocksChoices(choices) else ClassicChoices(choices, links)
                     if (!isTablet) MoreRows(viewModel, links, isTablet = false)
                 }
                 if (isTablet) {

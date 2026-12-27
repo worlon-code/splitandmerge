@@ -26,7 +26,8 @@ import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 
 data class SettingsState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val look: AppLook = AppLook.TEAL,
+    val look: AppLook = AppLook.CLASSIC,
+    val color: Int? = null,
     val defaultCapGb: Float = 9.0f,
     val defaultOutputFolder: String = "",
     val improveReliability: Boolean = true,
@@ -58,6 +59,7 @@ class SettingsViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     themeMode = repoState.themeMode,
                     look = repoState.look,
+                    color = repoState.color,
                     defaultCapGb = repoState.defaultCapGb.toFloat(),
                     defaultOutputFolder = repoState.defaultOutputFolderUri,
                     improveReliability = repoState.improveReliability,
@@ -82,6 +84,12 @@ class SettingsViewModel @Inject constructor(
     fun updateLook(look: AppLook) {
         viewModelScope.launch {
             settingsRepository.setLook(look)
+        }
+    }
+
+    fun updateColor(color: Int) {
+        viewModelScope.launch {
+            settingsRepository.setColor(color)
         }
     }
 

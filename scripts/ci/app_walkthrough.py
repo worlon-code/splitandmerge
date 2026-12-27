@@ -436,6 +436,14 @@ def step(f):
 @step
 def first_run():
     start(clear=True)
+    t = screen("01_tour_what_it_does")
+    check("tour: opens on the first start, and can be skipped", "Welcome to Video Splitter" in t and "Skip" in t, str(t)[:200])
+    tap("Next")
+    screen("01_tour_how_jobs_run")
+    tap("Next")
+    t = screen("01_tour_how_it_looks", scrolls=2)
+    check("tour: asks for design, colour, and light or dark", all(x in t for x in ("Classic", "Blocks", "Colour", "Light or dark")), str(t)[:300])
+    tap("Choose where to save")
     t = screen("01_first_run")
     check("first run asks for a folder", "Pick folder" in t, "")
     tap("Pick folder")
@@ -1471,12 +1479,14 @@ def tablet_problems():
 
         start(clear=True)
         # After its data is cleared, the app can stay on its opening logo for a while on a slow emulator
-        if not wait("Pick folder", 40):
+        if not wait("Skip", 40):
             # Android's question about notifications can come late and cover the page
             if find("Allow"):
                 tap("Allow")
             else:
                 start()
+        tap("Skip")
+        wait("Pick folder")
         tap("Pick folder")
         pick_folder("AA_Out")
         t = screen("79_tablet_empty")

@@ -67,7 +67,7 @@ internal fun VideoRow(video: VideoToSmooth, onChoose: (Boolean) -> Unit, onRemov
             }
             IconButton(onClick = onRemove) { Icon(Icons.Default.Close, contentDescription = "Remove ${video.filename}") }
         }
-        if (LocalAppLook.current == AppLook.AMBER && canChoose) {
+        if (LocalAppLook.current == AppLook.BLOCKS && canChoose) {
             JumpMarks(video.gapSeconds, now = "Now", modifier = Modifier.padding(end = 10.dp, bottom = 6.dp))
         }
     }

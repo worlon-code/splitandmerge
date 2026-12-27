@@ -48,17 +48,17 @@ import kotlinx.coroutines.launch
 @Composable
 fun HelpScreen(onBack: () -> Unit) {
     val isTablet = LocalConfiguration.current.screenWidthDp >= 600
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     val topic = helpTopics[chosen]
 
-    Scaffold(topBar = { AppTopBar(if (isAmber) "Help" else "How to use", onBack = onBack) }) { padding ->
+    Scaffold(topBar = { AppTopBar(if (isBlocks) "Help" else "How to use", onBack = onBack) }) { padding ->
         val page = Modifier.fillMaxSize().padding(padding)
         when {
             isTablet -> Row(page) {
                 val part = Arrangement.spacedBy(8.dp)
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp), part) {
-                    if (isAmber) {
+                    if (isBlocks) {
                         TopicChips(chosen) { chosen = it }
                         CutsPicture(topic)
                         Picture(topic)
@@ -69,11 +69,11 @@ fun HelpScreen(onBack: () -> Unit) {
                 SidePane(modifier = Modifier.weight(1f)) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), part) {
                         Steps(topic)
-                        if (!isAmber) Picture(topic)
+                        if (!isBlocks) Picture(topic)
                     }
                 }
             }
-            isAmber -> PageWithButton(modifier = page, button = {}) {
+            isBlocks -> PageWithButton(modifier = page, button = {}) {
                 TopicChips(chosen) { chosen = it }
                 CutsPicture(topic)
                 Steps(topic)

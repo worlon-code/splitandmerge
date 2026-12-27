@@ -45,7 +45,7 @@ internal fun SampleCard(state: CleanupState, onClick: () -> Unit) {
 /** A name to type, what comes out, and how it got there. */
 @Composable
 internal fun TestPart(viewModel: CleanupPatternsViewModel, state: CleanupState) {
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         AppCard(spacing = 10) {
             NameField(viewModel, state)
             MarkedName(state.sampleInput, state.patterns)

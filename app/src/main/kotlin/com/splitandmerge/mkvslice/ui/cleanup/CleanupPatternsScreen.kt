@@ -46,7 +46,7 @@ private const val NEW_RULE = "new"
 fun CleanupPatternsScreen(viewModel: CleanupPatternsViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsState()
     val isTablet = LocalConfiguration.current.screenWidthDp >= 600
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     var openRule by rememberSaveable { mutableStateOf<String?>(null) }
     var isResetting by rememberSaveable { mutableStateOf(false) }
     var isTesting by rememberSaveable { mutableStateOf(false) }
@@ -88,12 +88,12 @@ fun CleanupPatternsScreen(viewModel: CleanupPatternsViewModel, onBack: () -> Uni
                         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     ) {
                         rules()
-                        AddButton(isAmber) { openRule = NEW_RULE }
+                        AddButton(isBlocks) { openRule = NEW_RULE }
                     }
                 }
             }
             showsTest -> PageWithButton(modifier = page, button = {}) { TestPart(viewModel, state) }
-            isAmber -> PageWithButton(modifier = page, button = { AddButton(true) { openRule = NEW_RULE } }) {
+            isBlocks -> PageWithButton(modifier = page, button = { AddButton(true) { openRule = NEW_RULE } }) {
                 SampleCard(state) { isTesting = true }
                 rules()
             }
@@ -133,8 +133,8 @@ fun CleanupPatternsScreen(viewModel: CleanupPatternsViewModel, onBack: () -> Uni
 }
 
 @Composable
-private fun AddButton(isAmber: Boolean, onClick: () -> Unit) {
-    if (isAmber) {
+private fun AddButton(isBlocks: Boolean, onClick: () -> Unit) {
+    if (isBlocks) {
         MainButton("Add a rule", onClick, Modifier.fillMaxWidth(), icon = Icons.Default.Add)
     } else {
         QuietButton("Add your own", onClick, icon = Icons.Default.Add)

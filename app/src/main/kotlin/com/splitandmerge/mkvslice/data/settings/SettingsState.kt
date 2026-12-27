@@ -4,9 +4,9 @@ enum class ThemeMode {
     SYSTEM, LIGHT, DARK
 }
 
-/** The app's looks. The layout is the same in each. Apart from colours, only the progress of a job is drawn differently. */
+/** The app's two designs. Pages and buttons are the same in each. Progress, lists and some names are drawn differently. */
 enum class AppLook {
-    TEAL, AMBER
+    CLASSIC, BLOCKS
 }
 
 data class SettingsState(
@@ -18,5 +18,8 @@ data class SettingsState(
     val lastOfferedVersionCode: Int = 0,
     /** How fast this phone re-encoded the last video. 0 when it hasn't made one yet. */
     val smoothPixelsPerSecond: Long = 0,
-    val look: AppLook = AppLook.TEAL
+    val look: AppLook = AppLook.CLASSIC,
+    /** The chosen colour, or null for the one that the design was drawn in. */
+    val color: Int? = null,
+    val isTourSeen: Boolean = false
 )

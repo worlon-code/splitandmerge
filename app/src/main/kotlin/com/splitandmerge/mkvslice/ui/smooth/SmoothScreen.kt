@@ -70,12 +70,12 @@ fun SmoothScreen(
     val outputFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) viewModel.updateOutputFolder(uri.toString())
     }
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     val hasVideos = state.videos.isNotEmpty()
 
     val videos: @Composable () -> Unit = {
         About()
-        if (isAmber) JumpLegend(withExample = !hasVideos)
+        if (isBlocks) JumpLegend(withExample = !hasVideos)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Some apps don't know the type of rarer formats and call them just a file
             SideButton("Add videos", { videoPicker.launch(arrayOf("video/*", "application/octet-stream")) }, Modifier.weight(1f), Icons.Default.Add)
@@ -130,7 +130,7 @@ fun SmoothScreen(
             PageWithButton(
                 Modifier.padding(padding),
                 button = {
-                    if (!isAmber && state.chosen.isNotEmpty()) {
+                    if (!isBlocks && state.chosen.isNotEmpty()) {
                         Text(workText(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     start()
@@ -138,7 +138,7 @@ fun SmoothScreen(
             ) {
                 videos()
                 choices()
-                if (isAmber) work()
+                if (isBlocks) work()
             }
         }
     }

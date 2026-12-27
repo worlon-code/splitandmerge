@@ -55,7 +55,7 @@ internal fun NameEditor(
             steps = { StepsPart(row, patterns, chosen) }
         )
     }
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         AppSheet(onDismiss = cancel) {
             SheetPage {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

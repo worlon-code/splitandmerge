@@ -92,7 +92,7 @@ fun JobProgressScreen(
         isCancelling = false
     }
 
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     val button: @Composable ColumnScope.() -> Unit = {
         when (state.status) {
             JobStatus.RUNNING, JobStatus.QUEUED -> SideButton(
@@ -108,13 +108,13 @@ fun JobProgressScreen(
             else -> SideButton("Back", onCancelOrBack, Modifier.fillMaxWidth())
         }
     }
-    val summary: @Composable ColumnScope.() -> Unit = { if (isAmber) FiguresSummary(state) else RingSummary(state) }
+    val summary: @Composable ColumnScope.() -> Unit = { if (isBlocks) FiguresSummary(state) else RingSummary(state) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             // The ring has the name below it
-            AppTopBar(progressTitle(state), subtitle = state.fileName.takeIf { isAmber }, onBack = onCancelOrBack, isClose = true)
+            AppTopBar(progressTitle(state), subtitle = state.fileName.takeIf { isBlocks }, onBack = onCancelOrBack, isClose = true)
         }
     ) { padding ->
         if (isTablet && (state.pieces.isNotEmpty() || state.details.isNotEmpty()) && state.status != JobStatus.QUEUED) {
@@ -302,7 +302,7 @@ private fun NextJobCard(line: WaitingLine?) {
 private fun PieceList(state: ProgressState) {
     if (state.pieces.isEmpty()) return
     val hasParts = state.pieces.first().label.toIntOrNull() != null
-    if (LocalAppLook.current == AppLook.TEAL) SectionTitle(if (hasParts) "Parts" else "Steps")
+    if (LocalAppLook.current == AppLook.CLASSIC) SectionTitle(if (hasParts) "Parts" else "Steps")
     AppCard(spacing = 0) {
         state.pieces.forEach { piece ->
             ListRow(

@@ -46,7 +46,7 @@ fun MergeResultScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
 
     Scaffold(
         topBar = { AppTopBar(if (state.isSmooth) "Smooth seeking done" else "Merge done", onBack = onNavigateHome, isClose = true) }
@@ -59,7 +59,7 @@ fun MergeResultScreen(
                 isTablet = isTablet,
                 padding = padding,
                 summary = {
-                    if (isAmber) {
+                    if (isBlocks) {
                         StatsCard(mergeStats(state)) {
                             if (state.partCount > 0 && !state.isSmooth) PieceBlocks((1..state.partCount).map { "$it" to PieceState.DONE })
                         }
@@ -72,7 +72,7 @@ fun MergeResultScreen(
                     AppCard(spacing = 0) {
                         ListRow(
                             title = state.outputFilename,
-                            subtitle = if (isAmber) null else {
+                            subtitle = if (isBlocks) null else {
                                 "${formatFileSize(state.outputSizeBytes)} · ${clock(state.durationSeconds)}"
                             },
                             lead = { LeadIcon(Icons.Default.Videocam) },

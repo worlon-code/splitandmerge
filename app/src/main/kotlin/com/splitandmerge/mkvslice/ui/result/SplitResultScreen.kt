@@ -48,7 +48,7 @@ fun SplitResultScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
 
     Scaffold(
         topBar = {
@@ -64,7 +64,7 @@ fun SplitResultScreen(
                 padding = padding,
                 summary = {
                     val folder = folderPathFromAddress(state.folder)
-                    if (isAmber) {
+                    if (isBlocks) {
                         StatsCard(splitStats(state)) { PieceBlocks(state.outputs.mapIndexed { index, _ -> "${index + 1}" to PieceState.DONE }) }
                         if (folder.isNotEmpty()) {
                             Text("Saved in $folder", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -79,7 +79,7 @@ fun SplitResultScreen(
                             val canPlay = part.uri.isNotEmpty() && part.seconds > 0
                             ListRow(
                                 title = part.name,
-                                subtitle = partLine(part, isPlaceInVideo = isAmber),
+                                subtitle = partLine(part, isPlaceInVideo = isBlocks),
                                 lead = { LeadIcon(Icons.Default.Movie) },
                                 // Splits from before the addresses were saved can't be shared from here
                                 trailing = if (part.uri.isEmpty()) null else {

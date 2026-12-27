@@ -68,7 +68,7 @@ fun RenameVideosScreen(viewModel: RenameVideosViewModel, onBack: () -> Unit) {
     val notice by viewModel.scanNotice.collectAsState()
     val keepScreenOn by viewModel.keepScreenOn.collectAsState()
     val isTablet = LocalConfiguration.current.screenWidthDp >= 600
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     var withSubfolders by rememberSaveable { mutableStateOf(false) }
     var lastFolder by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -94,7 +94,7 @@ fun RenameVideosScreen(viewModel: RenameVideosViewModel, onBack: () -> Unit) {
                 title = when (state) {
                     is RenameVideosUiState.Processing -> "Renaming"
                     is RenameVideosUiState.Results -> "Renamed"
-                    else -> if (isAmber) "Rename" else "Rename videos"
+                    else -> if (isBlocks) "Rename" else "Rename videos"
                 },
                 onBack = { if (state is RenameVideosUiState.Idle) onBack() else viewModel.cancelToIdle() },
                 isClose = state is RenameVideosUiState.Results
@@ -146,7 +146,7 @@ private fun KeepScreenOn(isOn: Boolean) {
 @Composable
 private fun StartPage(withSubfolders: Boolean, onSubfolders: (Boolean) -> Unit, onPickFiles: () -> Unit, onPickFolder: () -> Unit) {
     PageWithButton(button = {}) {
-        if (LocalAppLook.current == AppLook.AMBER) {
+        if (LocalAppLook.current == AppLook.BLOCKS) {
             AppCard(tone = Tone.MAIN) {
                 val name = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                 Text("Before", style = MaterialTheme.typography.bodySmall)
@@ -171,9 +171,9 @@ private fun StartPage(withSubfolders: Boolean, onSubfolders: (Boolean) -> Unit, 
 
 @Composable
 private fun ScanningPage(found: Int, onCancel: () -> Unit) {
-    val isAmber = LocalAppLook.current == AppLook.AMBER
-    PageWithButton(button = { SideButton(if (isAmber) "Stop" else "Cancel", onCancel, Modifier.fillMaxWidth()) }) {
-        if (isAmber) {
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
+    PageWithButton(button = { SideButton(if (isBlocks) "Stop" else "Cancel", onCancel, Modifier.fillMaxWidth()) }) {
+        if (isBlocks) {
             StatsCard(listOf("$found" to "found")) { ReadingMarks() }
             Text("Looking for videos…", style = MaterialTheme.typography.titleMedium)
         } else {
@@ -184,7 +184,7 @@ private fun ScanningPage(found: Int, onCancel: () -> Unit) {
 
 @Composable
 private fun NoVideosPage(notice: String?, onSubfolders: (() -> Unit)?, onPickFolder: () -> Unit) {
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         PageWithButton(button = { MainButton("Pick another folder", onPickFolder, Modifier.fillMaxWidth(), icon = Icons.Default.Folder) }) {
             notice?.let { NoticeBar(it) }
             StatsCard(listOf("0" to "videos"))

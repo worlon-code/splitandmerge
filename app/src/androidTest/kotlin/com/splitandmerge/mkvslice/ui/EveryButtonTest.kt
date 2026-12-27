@@ -4,8 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,6 +34,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
 import com.splitandmerge.mkvslice.data.settings.AppLook
+import com.splitandmerge.mkvslice.data.settings.SettingsState as StoredSettings
 import com.splitandmerge.mkvslice.data.settings.ThemeMode
 import com.splitandmerge.mkvslice.data.update.UpdateState
 import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
@@ -47,6 +46,7 @@ import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.domain.rename.RenameDecision
 import com.splitandmerge.mkvslice.domain.smooth.SmoothSize
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
+import com.splitandmerge.mkvslice.theme.AppColor
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsScreen
 import com.splitandmerge.mkvslice.ui.cleanup.CleanupPatternsViewModel
@@ -103,6 +103,7 @@ import com.splitandmerge.mkvslice.ui.splitmany.SplitManyState
 import com.splitandmerge.mkvslice.ui.splitmany.SplitManyViewModel
 import com.splitandmerge.mkvslice.ui.splitmany.VideoCheck
 import com.splitandmerge.mkvslice.ui.splitmany.VideoToSplit
+import com.splitandmerge.mkvslice.ui.tour.TourScreen
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -124,7 +125,7 @@ class EveryButtonTest {
 
     /** Shows [screen] in one look after the other, on a phone, and does [actions] in each. */
     private fun inBothLooks(screen: @Composable () -> Unit, actions: (AppLook) -> Unit) {
-        var look by mutableStateOf(AppLook.TEAL)
+        var look by mutableStateOf(AppLook.CLASSIC)
         composeTestRule.setContent {
             val pixels = LocalConfiguration.current.screenWidthDp * LocalDensity.current.density
             val config = Configuration(LocalConfiguration.current).apply {
@@ -449,7 +450,7 @@ class EveryButtonTest {
         }
         inBothLooks({ MergeConfigScreen(viewModel, {}, {}, false, parts) }) { look ->
             type("Name", "New name")
-            tap(if (look == AppLook.AMBER) "Join 3 parts" else "Start merge")
+            tap(if (look == AppLook.BLOCKS) "Join 3 parts" else "Start merge")
         }
         verify(exactly = 2) { viewModel.updateBaseName("New name") }
         verify(exactly = 2) { viewModel.submitMergeJob(any()) }
@@ -530,7 +531,7 @@ class EveryButtonTest {
             tap("Japanese")
             tap("Off")
             sees("Choose a subtitle track first.")
-            tap(if (look == AppLook.AMBER) "Save" else "Save choice")
+            tap(if (look == AppLook.BLOCKS) "Save" else "Save choice")
             tap("Cancel")
         }
         verify(exactly = 2) { viewModel.confirmEditor("1", any(), any(), false) }
@@ -599,30 +600,65 @@ class EveryButtonTest {
             { opened += "rules" }, { opened += "rename" }, { opened += "help" }, { opened += "logs" }, { opened += "licences" }, { opened += "updates" }
         )
         inBothLooks({ SettingsScreen(viewModel, links) {} }) { look ->
-            val isAmber = look == AppLook.AMBER
-            sees("Not set", "9 GB", "0.0.18", if (isAmber) "No battery limits" else "Run without battery limits")
-            tap(if (isAmber) "Teal" else "Amber")
+            val isBlocks = look == AppLook.BLOCKS
+            sees("Not set", "9 GB", "0.0.18", if (isBlocks) "No battery limits" else "Run without battery limits")
+            tap(if (isBlocks) "Classic" else "Blocks")
+            tap("Blue")
+            tap("Mix your own colour")
+            type("Colour code", "#12")
+            find(hasText("Use this colour") and hasClickAction()).assertIsNotEnabled()
+            type("Colour code", "#FFCC00")
+            tap("Use this colour")
             tap("Dark")
-            tap(if (isAmber) "Screen stays on" else "Keep screen on while working")
+            tap(if (isBlocks) "Screen stays on" else "Keep screen on while working")
             tap("Copy parts first when merging")
-            tap(if (isAmber) "Size limit per part" else "Largest part size")
+            tap(if (isBlocks) "Size limit per part" else "Largest part size")
             type("Size in GB", "4.5")
             tap("Save")
-            tap(if (isAmber) "Title cleanup rules" else "Cleanup rules")
+            tap(if (isBlocks) "Title cleanup rules" else "Cleanup rules")
             tap("Rename videos")
             tap("How to use")
-            tap(if (isAmber) "Logs" else "Diagnostic logs")
-            tap(if (isAmber) "Licences" else "Open source licences")
-            tap(if (isAmber) "Updates" else "Check for updates")
+            tap(if (isBlocks) "Logs" else "Diagnostic logs")
+            tap(if (isBlocks) "Licences" else "Open source licences")
+            tap(if (isBlocks) "Updates" else "Check for updates")
         }
         val all = listOf("rules", "rename", "help", "logs", "licences", "updates")
         assertEquals(all + all, opened)
-        verify(exactly = 1) { viewModel.updateLook(AppLook.AMBER) }
-        verify(exactly = 1) { viewModel.updateLook(AppLook.TEAL) }
+        verify(exactly = 1) { viewModel.updateLook(AppLook.BLOCKS) }
+        verify(exactly = 1) { viewModel.updateLook(AppLook.CLASSIC) }
+        verify(exactly = 2) { viewModel.updateColor(AppColor.BLUE.seed) }
+        verify(exactly = 2) { viewModel.updateColor(0xFFFFCC00.toInt()) }
         verify(exactly = 2) { viewModel.updateTheme(ThemeMode.DARK) }
         verify(exactly = 2) { viewModel.toggleKeepScreenOn(true) }
         verify(exactly = 2) { viewModel.toggleReliability(false) }
         verify(exactly = 2) { viewModel.updateCapGb(4.5f) }
+    }
+
+    @Test
+    fun theTourCanBeReadOrSkipped() {
+        var settings by mutableStateOf(StoredSettings())
+        val chosen = mutableListOf<String>()
+        var done = 0
+        inBothLooks({
+            TourScreen(settings, { chosen += it.name }, { chosen += AppColor.entries.first { color -> color.seed == it }.label }, { chosen += it.name }, { done++ })
+        }) { look ->
+            settings = StoredSettings(look = look)
+            sees("Welcome to Video Splitter", "1 of 3")
+            tap("Next")
+            sees("Start a job and carry on")
+            tap("Back")
+            sees("Welcome to Video Splitter")
+            tap("Skip")
+            tap("Next")
+            tap("Next")
+            sees("Choose how it looks", "3 of 3")
+            tap("Blocks")
+            tap("Purple")
+            tap("Dark")
+            tap("Choose where to save")
+        }
+        assertEquals(4, done)
+        assertEquals(listOf("BLOCKS", "Purple", "DARK", "BLOCKS", "Purple", "DARK"), chosen)
     }
 
     @Test
@@ -658,13 +694,14 @@ class EveryButtonTest {
             type("Pattern (regex)", "crew")
             tap("Save")
             tap("Delete Team name")
-            tap(if (look == AppLook.AMBER) "Add a rule" else "Add your own")
+            tap(if (look == AppLook.BLOCKS) "Add a rule" else "Add your own")
+            type("Name", "Resolution")
             type("Pattern (regex)", "1080p")
             tap("Save")
         }
         verify(exactly = 2) { viewModel.updatePattern("own", "crew", "Team name", "") }
         verify(exactly = 2) { viewModel.deletePattern("own") }
-        verify(exactly = 2) { viewModel.addPattern("1080p", any(), "") }
+        verify(exactly = 2) { viewModel.addPattern("1080p", "Resolution", "") }
     }
 
     @Test
@@ -705,7 +742,7 @@ class EveryButtonTest {
 
     @Composable
     private fun Page(content: @Composable () -> Unit) {
-        Surface { Column(Modifier.verticalScroll(rememberScrollState())) { content() } }
+        Surface { Column { content() } }
     }
 
     private companion object {

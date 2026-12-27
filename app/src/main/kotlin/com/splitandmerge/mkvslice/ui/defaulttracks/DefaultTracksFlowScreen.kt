@@ -137,7 +137,7 @@ private fun cancelJob(context: Context, jobId: String) {
 @Composable
 private fun StartPage(onPickFile: () -> Unit, onPickFolder: () -> Unit) {
     PageWithButton(button = {}) {
-        if (LocalAppLook.current == AppLook.AMBER) {
+        if (LocalAppLook.current == AppLook.BLOCKS) {
             StatsCard(listOf("MKV" to "in place", "0" to "bytes copied"))
             Text(
                 "Choose which audio and subtitles play first.",
@@ -164,7 +164,7 @@ private fun StartPage(onPickFile: () -> Unit, onPickFolder: () -> Unit) {
 private fun ScanningPage(found: Int, onCancel: () -> Unit) {
     val foundText = if (found == 1) "1 file found so far" else "$found files found so far"
     PageWithButton(button = { SideButton("Cancel", onCancel, Modifier.fillMaxWidth()) }) {
-        if (LocalAppLook.current == AppLook.AMBER) {
+        if (LocalAppLook.current == AppLook.BLOCKS) {
             StatsCard(listOf("$found" to if (found == 1) "file found" else "files found")) { ReadingMarks() }
             Text("Looking in the folder…", style = MaterialTheme.typography.titleMedium)
         } else {
@@ -177,7 +177,7 @@ private fun ScanningPage(found: Int, onCancel: () -> Unit) {
 private fun ReadingPage(state: DefaultTracksUiState.Analyzing, onCancel: () -> Unit) {
     val percent = if (state.totalCount == 0) 0 else state.analyzedCount * 100 / state.totalCount
     PageWithButton(button = { SideButton("Cancel", onCancel, Modifier.fillMaxWidth()) }) {
-        if (LocalAppLook.current == AppLook.AMBER) {
+        if (LocalAppLook.current == AppLook.BLOCKS) {
             StatsCard(listOf("$percent%" to "read", "${state.analyzedCount} / ${state.totalCount}" to "files")) { ReadingMarks() }
             Text("Reading tracks…", style = MaterialTheme.typography.titleMedium)
             Text(

@@ -69,7 +69,7 @@ internal fun ReadyPage(
         !isTablet -> if (editedFile != null) editor(16.dp) else FileListBatchScreen(viewModel, files)
         else -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxSize()) {
             val list: @Composable (Dp) -> Unit = { FileListBatchScreen(viewModel, files, openUri = editedFile?.uri, margin = it) }
-            if (LocalAppLook.current == AppLook.AMBER) {
+            if (LocalAppLook.current == AppLook.BLOCKS) {
                 Box(Modifier.weight(1f).fillMaxHeight()) { editor(16.dp) }
                 SidePane(Modifier.weight(1f)) { list(0.dp) }
             } else {
@@ -102,12 +102,12 @@ fun FileListBatchScreen(
     val lastEditedUri by viewModel.lastEditedUri.collectAsState()
     val hint by viewModel.applyHint.collectAsState()
     val chosen = filesList.count { it.isChecked && it.isMkv }
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
 
     ListWithButton(
         modifier = modifier,
         margin = margin,
-        spacing = if (isAmber) 0.dp else 8.dp,
+        spacing = if (isBlocks) 0.dp else 8.dp,
         button = { ListButtons(viewModel, lastEditedUri, hint, chosen, filesList.count { it.isMkv } > 1) }
     ) {
         viewModel.scanNotice?.let { notice -> item { NoticeBar(notice) } }
@@ -187,7 +187,7 @@ fun FileRowItem(file: FileRowState, onToggle: () -> Unit, onClick: () -> Unit, i
         file.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         BarRow(isOpen = isOpen, onClick = open) {
             tick()
             Column(modifier = Modifier.weight(1f)) {

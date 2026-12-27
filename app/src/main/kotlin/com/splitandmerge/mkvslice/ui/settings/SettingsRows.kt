@@ -41,7 +41,7 @@ import com.splitandmerge.mkvslice.util.format.sizeInputText
 private val arrow: @Composable () -> Unit = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
 
 @Composable
-internal fun TealChoices(choices: SettingsChoices, links: SettingsLinks) {
+internal fun ClassicChoices(choices: SettingsChoices, links: SettingsLinks) {
     val viewModel = choices.viewModel
     val state by viewModel.state.collectAsState()
     val isExempt by viewModel.isIgnoringBatteryOptimizations.collectAsState()
@@ -50,7 +50,9 @@ internal fun TealChoices(choices: SettingsChoices, links: SettingsLinks) {
     SectionTitle("Appearance")
     AppCard(spacing = 10) {
         Text("Design", style = label)
-        LookPicker(state.look, viewModel::updateLook)
+        LookPicker(state.look, state.color, viewModel::updateLook)
+        Text("Colour", style = label)
+        ColorPicker(state.look, state.color, viewModel::updateColor)
         Text("Light or dark", style = label)
         ThemePicker("System", state.themeMode, viewModel::updateTheme)
     }
@@ -93,13 +95,16 @@ internal fun TealChoices(choices: SettingsChoices, links: SettingsLinks) {
 }
 
 @Composable
-internal fun AmberChoices(choices: SettingsChoices) {
+internal fun BlocksChoices(choices: SettingsChoices) {
     val viewModel = choices.viewModel
     val state by viewModel.state.collectAsState()
     val isExempt by viewModel.isIgnoringBatteryOptimizations.collectAsState()
 
     SectionTitle("Design")
-    LookPicker(state.look, viewModel::updateLook)
+    LookPicker(state.look, state.color, viewModel::updateLook)
+
+    SectionTitle("Colour")
+    ColorPicker(state.look, state.color, viewModel::updateColor)
 
     SectionTitle("Light or dark")
     ThemePicker("Auto", state.themeMode, viewModel::updateTheme)
@@ -132,7 +137,7 @@ internal fun AmberChoices(choices: SettingsChoices) {
 @Composable
 internal fun MoreRows(viewModel: SettingsViewModel, links: SettingsLinks, isTablet: Boolean) {
     val state by viewModel.state.collectAsState()
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         SectionTitle("More")
         AppCard(spacing = 0) {
             ListRow("Title cleanup rules", trailing = arrow, onClick = links.onCleanupRules)
@@ -163,7 +168,7 @@ private fun LinkRow(title: String, subtitle: String?, icon: ImageVector, onClick
     ListRow(title, subtitle = subtitle, lead = { LeadIcon(icon) }, trailing = arrow, onClick = onClick)
 
 @Composable
-private fun ThemePicker(system: String, selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+internal fun ThemePicker(system: String, selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
     Segments(listOf(system, "Light", "Dark"), modes.indexOf(selected), { onSelect(modes[it]) })
 }

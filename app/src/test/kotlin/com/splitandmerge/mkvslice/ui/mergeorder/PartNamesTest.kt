@@ -36,7 +36,7 @@ class PartNamesTest {
 
     @Test
     fun `what is wrong is said in plain words`() {
-        assertEquals("Part 3 doesn't match", problemTitle("Stream 0 codec mismatch. Part 1 uses 'hevc', Part 3 uses 'h264'.", isExact = false))
+        assertEquals("Part 3 doesn't match", problemTitle("Track 0 (video) is HEVC in Part 1 and H264 in Part 3.", isExact = false))
         assertEquals("These parts can't be joined", problemTitle(null, isExact = false))
         assertEquals("The last part is missing", problemTitle("cannot reconstruct — last part missing", isExact = true))
         assertEquals("A part is missing", problemTitle("missing part(s)", isExact = true))

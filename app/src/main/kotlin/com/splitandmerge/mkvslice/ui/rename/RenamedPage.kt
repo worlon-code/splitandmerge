@@ -41,12 +41,12 @@ import com.splitandmerge.mkvslice.ui.result.DoneCard
 
 @Composable
 internal fun RenamingPage(state: RenameVideosUiState.Processing, onStop: () -> Unit) {
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     val part = if (state.total > 0) state.current.toFloat() / state.total else 0f
     ListWithButton(spacing = 0.dp, button = { SideButton("Stop", onStop, Modifier.fillMaxWidth()) }) {
         item {
             Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isAmber) {
+                if (isBlocks) {
                     StatsCard(listOf("${state.current} / ${state.total}" to "files")) { ProgressLine(part) }
                 } else {
                     RingWords((part * 100).toInt(), "Renaming…", "${state.current} of ${state.total} files")
@@ -58,14 +58,14 @@ internal fun RenamingPage(state: RenameVideosUiState.Processing, onStop: () -> U
                 )
             }
         }
-        if (isAmber) items(state.done.asReversed()) { ResultRow(it) }
+        if (isBlocks) items(state.done.asReversed()) { ResultRow(it) }
     }
 }
 
 @Composable
 internal fun RenamedPage(batch: RenameBatchResult, isTablet: Boolean, onDone: () -> Unit) {
-    val isAmber = LocalAppLook.current == AppLook.AMBER
-    val spacing = if (isAmber) 0.dp else 8.dp
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
+    val spacing = if (isBlocks) 0.dp else 8.dp
     // What may need help comes first
     val results = batch.results.sortedBy {
         when (it.status) {
@@ -77,7 +77,7 @@ internal fun RenamedPage(batch: RenameBatchResult, isTablet: Boolean, onDone: ()
     val done: @Composable () -> Unit = { MainButton("Done", onDone, Modifier.fillMaxWidth()) }
     val figures: @Composable () -> Unit = {
         Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Figures(batch, isAmber)
+            Figures(batch, isBlocks)
             if (batch.successCount > 0) {
                 Text(
                     "The old names stay in this list, in case you want one back.",
@@ -89,7 +89,7 @@ internal fun RenamedPage(batch: RenameBatchResult, isTablet: Boolean, onDone: ()
     }
     val rows: LazyListScope.() -> Unit = { items(results) { ResultRow(it) } }
 
-    if (isTablet && !isAmber) {
+    if (isTablet && !isBlocks) {
         Row(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.weight(1.15f).padding(horizontal = 16.dp)) { figures() }
             SidePane(Modifier.weight(1f)) { ListWithButton(margin = 0.dp, spacing = spacing, button = { done() }, list = rows) }
@@ -103,9 +103,9 @@ internal fun RenamedPage(batch: RenameBatchResult, isTablet: Boolean, onDone: ()
 }
 
 @Composable
-private fun Figures(batch: RenameBatchResult, isAmber: Boolean) {
+private fun Figures(batch: RenameBatchResult, isBlocks: Boolean) {
     val leftOut = batch.skippedCount + batch.excludedCount
-    if (isAmber) {
+    if (isBlocks) {
         StatsCard(
             listOfNotNull(
                 "${batch.successCount}" to "renamed",
@@ -141,7 +141,7 @@ private fun ResultRow(result: RenameResult) {
             )
         }
     }
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         BarRow(barColor = color) {
             words(Modifier.weight(1f))
             Icon(icon, contentDescription = null, tint = color)

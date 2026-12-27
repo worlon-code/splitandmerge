@@ -37,8 +37,8 @@ import java.util.Locale
 fun UpdatesScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     RefreshOnReturn(viewModel)
     Scaffold(topBar = { AppTopBar("Updates", onBack = onBack) }) { padding ->
-        if (LocalAppLook.current == AppLook.AMBER) {
-            AmberUpdates(viewModel, onBack, Modifier.padding(padding))
+        if (LocalAppLook.current == AppLook.BLOCKS) {
+            BlocksUpdates(viewModel, onBack, Modifier.padding(padding))
         } else {
             PageWithButton(modifier = Modifier.padding(padding), button = {}) { UpdateCard(viewModel) }
         }
@@ -66,7 +66,7 @@ internal fun UpdateCard(viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun AmberUpdates(viewModel: SettingsViewModel, onLater: () -> Unit, modifier: Modifier) {
+private fun BlocksUpdates(viewModel: SettingsViewModel, onLater: () -> Unit, modifier: Modifier) {
     val state by viewModel.state.collectAsState()
     val update by viewModel.updateState.collectAsState()
     val words = updateWords(update, state.currentVersion)

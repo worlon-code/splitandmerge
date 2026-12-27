@@ -20,7 +20,7 @@ class MergeValidator @Inject constructor(
             
             // Check stream count
             if (reference.streams.size != current.streams.size) {
-                throw IllegalStateException("Stream count mismatch between parts. Part 1 has ${reference.streams.size} streams, Part ${i + 1} has ${current.streams.size}.")
+                throw IllegalStateException("Part 1 has ${reference.streams.size} tracks, Part ${i + 1} has ${current.streams.size}.")
             }
 
             // Check codec compatibility for all streams
@@ -28,27 +28,27 @@ class MergeValidator @Inject constructor(
                 val curStream = current.streams[index]
                 
                 if (refStream.codecType != curStream.codecType) {
-                    throw IllegalStateException("Stream $index type mismatch. Part 1 is '${refStream.codecType}', Part ${i + 1} is '${curStream.codecType}'.")
+                    throw IllegalStateException("Track $index is ${refStream.codecType} in Part 1 and ${curStream.codecType} in Part ${i + 1}.")
                 }
                 
                 if (refStream.codecName != curStream.codecName) {
-                    throw IllegalStateException("Stream $index codec mismatch. Part 1 uses '${refStream.codecName}', Part ${i + 1} uses '${curStream.codecName}'.")
+                    throw IllegalStateException("Track $index (${refStream.codecType}) is ${refStream.codecName.uppercase()} in Part 1 and ${curStream.codecName.uppercase()} in Part ${i + 1}.")
                 }
 
                 // For video, resolution must match
                 if (refStream.codecType == "video") {
                     if (refStream.width != curStream.width || refStream.height != curStream.height) {
-                        throw IllegalStateException("Resolution mismatch in video stream $index. Part 1 is ${refStream.width}x${refStream.height}, Part ${i + 1} is ${curStream.width}x${curStream.height}.")
+                        throw IllegalStateException("The picture is ${refStream.width} × ${refStream.height} in Part 1 and ${curStream.width} × ${curStream.height} in Part ${i + 1}.")
                     }
                 }
                 
                 // For audio, channels and sample rate generally should match to avoid glitching during concat copy
                 if (refStream.codecType == "audio") {
                     if (refStream.channels != curStream.channels) {
-                        throw IllegalStateException("Audio channels mismatch in stream $index. Part 1 has ${refStream.channels}, Part ${i + 1} has ${curStream.channels}.")
+                        throw IllegalStateException("Track $index (audio) has ${refStream.channels} channels in Part 1 and ${curStream.channels} in Part ${i + 1}.")
                     }
                     if (refStream.sampleRate != curStream.sampleRate) {
-                        throw IllegalStateException("Audio sample rate mismatch in stream $index. Part 1 has ${refStream.sampleRate}, Part ${i + 1} has ${curStream.sampleRate}.")
+                        throw IllegalStateException("Track $index (audio) has ${refStream.sampleRate} Hz in Part 1 and ${curStream.sampleRate} Hz in Part ${i + 1}.")
                     }
                 }
             }

@@ -80,9 +80,9 @@ internal fun NamesPage(
     val withNumber by viewModel.perRowAutoSuffix.collectAsState()
     var editedId by rememberSaveable { mutableStateOf<String?>(null) }
     var sheet by rememberSaveable { mutableStateOf<RulesSheet?>(null) }
-    val isAmber = LocalAppLook.current == AppLook.AMBER
+    val isBlocks = LocalAppLook.current == AppLook.BLOCKS
     // The first look has room for the rules beside the list. The second one keeps them on top as chips.
-    val hasPane = isTablet && !isAmber
+    val hasPane = isTablet && !isBlocks
 
     val buttons: @Composable () -> Unit = {
         val count = willChange(files)
@@ -92,10 +92,10 @@ internal fun NamesPage(
         }
     }
     val list: @Composable () -> Unit = {
-        ListWithButton(spacing = if (isAmber) 0.dp else 8.dp, button = { if (!hasPane) buttons() }) {
+        ListWithButton(spacing = if (isBlocks) 0.dp else 8.dp, button = { if (!hasPane) buttons() }) {
             if (!hasPane) {
                 item {
-                    if (isAmber) {
+                    if (isBlocks) {
                         RuleChips(patterns, chosen, viewModel::togglePatternSelection, { sheet = RulesSheet.LIST }, { sheet = RulesSheet.FORM })
                     } else {
                         AppCard {
@@ -112,9 +112,9 @@ internal fun NamesPage(
             }
             item {
                 Column {
-                    if (isAmber) NameFigures(files)
+                    if (isBlocks) NameFigures(files)
                     if (notice != null) NoticeBar(notice, Modifier.padding(top = 8.dp))
-                    if (isAmber) {
+                    if (isBlocks) {
                         Row {
                             QuietButton("Select all", viewModel::selectAll)
                             QuietButton("Select none", viewModel::selectNone)
@@ -287,7 +287,7 @@ internal fun NameRow(
     val tick: @Composable () -> Unit = { Checkbox(checked = row.isChecked, onCheckedChange = { onTick() }) }
     val pencil: @Composable () -> Unit = { IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Edit name") } }
 
-    if (LocalAppLook.current == AppLook.AMBER) {
+    if (LocalAppLook.current == AppLook.BLOCKS) {
         val barColor = when {
             words.tone == Tone.ERROR -> MaterialTheme.colorScheme.error
             changes -> MaterialTheme.colorScheme.primary
