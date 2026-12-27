@@ -183,6 +183,30 @@ jobs:
             app/build/outputs/androidTest-results/connected
             app/build/outputs/connected_android_test_additional_output
 
+  # The pictures of the redesigned screens, on a branch of their own. Only for the redesign, and only on request
+  save-pictures:
+    name: Save the pictures of the screens
+    needs: instrumented-tests
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/redesign/build' && (inputs.only == 'all' || inputs.only == 'instrumented')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: instrumented-test-screenshots
+          path: pictures
+
+      - name: Save them
+        run: python3 scripts/ci/save_pictures.py pictures
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   release-build:
     name: Release build with a throwaway key
     if: inputs.only == '' || inputs.only == 'all' || inputs.only == 'release'
