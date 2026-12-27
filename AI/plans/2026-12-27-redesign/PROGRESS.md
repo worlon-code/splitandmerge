@@ -1,6 +1,6 @@
 # Redesign progress
 
-Branch `redesign/build`. Plan: `BUILD_PLAN.md`. Every feature: `AI/FEATURE_CHECKLIST.md` (289 rows).
+Branch `redesign/build`. Plan: `BUILD_PLAN.md`. Every feature: `AI/FEATURE_CHECKLIST.md` (292 rows).
 This file is updated after every step. "Tested" means a test ran and passed, with its run number.
 
 ## Steps
@@ -18,7 +18,8 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 9 | Colour as a choice of its own in both designs: eight ready ones and your own | Done | 52150165554 |
 | 10 | A short tour on the first start | Done | 52150165554 |
 | 11 | Guides and walkthrough for both designs | Done | 52150165554 |
-| 12 | Everything tested again, "after" filled in the checklist | Done | 52150165554 |
+| 12 | Select several jobs, then cancel or delete them together | Done | 52164426445, 52165019520, 52164445720 |
+| 13 | Everything tested again, "after" filled in the checklist | Done | 52150165554 and the runs after it |
 
 ## Decisions
 
@@ -51,6 +52,10 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52160767651 | Splitting and tablet problems, commit c6b5f57 | 14 passed, 1 failed. Open folder passed; the taskbar was over the Start button |
 | 52162212338 | Device tests, commit 5d1dcb9 | 211 passed, 0 failed |
 | 52162230336 | Failed jobs, renaming and tablet problems, commit 5d1dcb9 | 17 passed, 1 failed. Start on a tablet passed; the one that failed was a mistake in the script |
+| 52164406162 | Selecting several jobs, unit tests, commit 63d7135 | 617 passed, 1 failed, a mistake in the new test |
+| 52165019520 | Unit tests again, commit b22ea72 | 618 passed, 0 failed |
+| 52164426445 | Device tests, commit 63d7135 | 215 passed, 0 failed |
+| 52164445720 | Jobs, cancelling, several jobs at once, Blocks and tablet problems, commit 63d7135 | 60 passed, 0 failed; Android 15 20 passed, 0 failed |
 
 The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
 does not have. That says nothing about 0.0.18.
