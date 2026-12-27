@@ -96,7 +96,7 @@ fun JobsScreen(
                         )
                     })
                 } else {
-                    val hasAll = chosen.size == shown.size
+                    val hasAll = chosen.isNotEmpty() && chosen.size == shown.size
                     AppTopBar(selectionTitle(chosen.size), onBack = { ticked = null }, isClose = true, actions = {
                         QuietButton(
                             if (hasAll) "Select none" else "Select all",

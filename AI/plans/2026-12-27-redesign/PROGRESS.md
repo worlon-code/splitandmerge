@@ -31,6 +31,8 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
   the design. The designs were called Teal and Amber until then; they are now **Classic** and **Blocks**.
 - 2026-12-27, owner: update the walkthrough for both designs. That is the Help guides and `app_walkthrough.py`.
 - 2026-12-27, owner: a short tour on the first start, if it helps. It has three pages and Skip, and only new installations see it.
+- 2026-12-28, owner: select several jobs, then cancel or delete them together, in both designs. My choices: it asks once
+  first, a delete only takes jobs off the list, and a job that runs or waits has to be cancelled before it can be deleted.
 - 2026-12-27, owner: test pictures may be saved on the branch `test-pictures`. They show made-up names only.
 
 ## Test runs
@@ -47,6 +49,8 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52150165554 | Everything, commit 47de53f | 614 unit and 211 device tests passed, release build passed, Android 15 walkthrough 20 passed, 0 failed. Android 14 walkthrough 141 passed, 3 failed: Open folder, Start on a tablet (both real, see below) and a wrong word in the script |
 | 52158013362 | Those three parts again, commit 9f7badd | 34 passed, 2 failed. The Blocks part passed; the log now says why a tap did nothing |
 | 52160767651 | Splitting and tablet problems, commit c6b5f57 | 14 passed, 1 failed. Open folder passed; the taskbar was over the Start button |
+| 52162212338 | Device tests, commit 5d1dcb9 | 211 passed, 0 failed |
+| 52162230336 | Failed jobs, renaming and tablet problems, commit 5d1dcb9 | 17 passed, 1 failed. Start on a tablet passed; the one that failed was a mistake in the script |
 
 The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
 does not have. That says nothing about 0.0.18.

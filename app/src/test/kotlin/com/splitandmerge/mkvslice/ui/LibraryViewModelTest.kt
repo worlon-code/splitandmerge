@@ -1,17 +1,21 @@
 package com.splitandmerge.mkvslice.ui
 
 import android.content.Context
+import android.content.Intent
 import com.splitandmerge.mkvslice.data.db.FinishedPartCount
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.ui.library.LibraryIntent
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
+import io.mockk.unmockkConstructor
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -194,7 +198,17 @@ class LibraryViewModelTest {
     fun severalJobsAreCancelledWithOneRequest() = runTest {
         every { mockDao.observeAll() } returns flowOf(emptyList())
         val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
-        viewModel.handleIntent(LibraryIntent.CancelJobs(listOf("a", "b")))
+        mockkConstructor(Intent::class)
+        try {
+            every { anyConstructed<Intent>().setAction(any()) } returns mockk()
+            every { anyConstructed<Intent>().putExtra(any<String>(), any<Array<String>>()) } returns mockk()
+            viewModel.handleIntent(LibraryIntent.CancelJobs(listOf("a", "b")))
+            verify(exactly = 1) {
+                anyConstructed<Intent>().putExtra(JobService.EXTRA_JOB_IDS, match<Array<String>> { it.toList() == listOf("a", "b") })
+            }
+        } finally {
+            unmockkConstructor(Intent::class)
+        }
         verify(exactly = 1) { mockContext.startService(any()) }
         coVerify(exactly = 0) { mockDao.deleteEnded(any()) }
     }
