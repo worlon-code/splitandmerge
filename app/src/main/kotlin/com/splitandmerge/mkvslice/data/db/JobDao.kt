@@ -107,6 +107,9 @@ interface JobDao {
     @Query("UPDATE jobs SET outputUri = :outputUri WHERE id = :id")
     suspend fun setOutputUri(id: String, outputUri: String?)
 
+    @Query("UPDATE jobs SET jobDetails = :details WHERE id = :id")
+    suspend fun setDetails(id: String, details: String?)
+
     @Query("UPDATE jobs SET status = :status, progressPct = :pct, speedMbs = :speed, etaSeconds = :eta, totalParts = :parts, updatedAt = :now WHERE id = :id")
     suspend fun updateProgress(id: String, status: JobStatus, pct: Int, speed: Double?, eta: Int?, parts: Int?, now: Long)
 

@@ -45,7 +45,7 @@ class DecoderTrialTest {
     }
 
     private val trial = DecoderTrial(engine, settings).apply {
-        hasChip = { true }
+        chipName = { "c2.test.av1.decoder" }
         clock = { now }
     }
 
@@ -57,21 +57,29 @@ class DecoderTrialTest {
 
     @Test
     fun theChipIsUsedWhenItIsClearlyFaster() = runTest {
-        assertEquals(Av1Decoder.CHIP, choose())
+        assertEquals(Av1Decoder.CHIP, choose().decoder)
         assertEquals(1, trials)
         assertEquals(2, commands.size)
     }
 
     @Test
+    fun theChoiceSaysWhy() = runTest {
+        assertEquals(DecoderChoice(Av1Decoder.CHIP, DecoderChoice.Reason.TRIAL, 5000, 4000), choose())
+        assertEquals(DecoderChoice(Av1Decoder.CHIP, DecoderChoice.Reason.REMEMBERED), choose())
+        trial.chipName = { null }
+        assertEquals(DecoderChoice(Av1Decoder.DAV1D, DecoderChoice.Reason.NO_CHIP), choose())
+    }
+
+    @Test
     fun aChipThatIsOnlyALittleFasterIsNotUsed() = runTest {
         seconds = mapOf(Av1Decoder.DAV1D to 100L, Av1Decoder.CHIP to 91L)
-        assertEquals(Av1Decoder.DAV1D, choose())
+        assertEquals(Av1Decoder.DAV1D, choose().decoder)
     }
 
     @Test
     fun theSecondVideoOfAKindGetsNoTrial() = runTest {
         choose()
-        assertEquals(Av1Decoder.CHIP, choose())
+        assertEquals(Av1Decoder.CHIP, choose().decoder)
         assertEquals(2, commands.size)
         choose(probe(video.copy(width = 1280, height = 720)))
         assertEquals(4, commands.size)
@@ -80,14 +88,14 @@ class DecoderTrialTest {
     @Test
     fun aChipThatFailsIsNotUsed() = runTest {
         failing = setOf(Av1Decoder.CHIP)
-        assertEquals(Av1Decoder.DAV1D, choose())
+        assertEquals(Av1Decoder.DAV1D, choose().decoder)
         assertEquals(listOf(Av1Decoder.DAV1D), remembered.values.toList())
     }
 
     @Test
     fun nothingIsRememberedWhenDav1dFails() = runTest {
         failing = setOf(Av1Decoder.DAV1D, Av1Decoder.CHIP)
-        assertEquals(Av1Decoder.DAV1D, choose())
+        assertEquals(Av1Decoder.DAV1D, choose().decoder)
         assertEquals(emptyMap<String, String>(), remembered)
     }
 
@@ -95,16 +103,16 @@ class DecoderTrialTest {
     fun aChipThatFailedInTheJobIsNotChosenAgain() = runTest {
         choose()
         trial.chipFailed(probe(), way)
-        assertEquals(Av1Decoder.DAV1D, choose())
+        assertEquals(Av1Decoder.DAV1D, choose().decoder)
         assertEquals(2, commands.size)
     }
 
     @Test
     fun noTrialForAShortVideoAPhoneWithoutAChipOrAnotherFormat() = runTest {
-        assertEquals(Av1Decoder.DAV1D, choose(probe(length = 119.0)))
-        assertNull(choose(probe(video.copy(codecName = "hevc"))))
-        trial.hasChip = { false }
-        assertEquals(Av1Decoder.DAV1D, choose())
+        assertEquals(DecoderChoice(Av1Decoder.DAV1D, DecoderChoice.Reason.SHORT_VIDEO), choose(probe(length = 119.0)))
+        assertNull(choose(probe(video.copy(codecName = "hevc"))).decoder)
+        trial.chipName = { null }
+        assertEquals(Av1Decoder.DAV1D, choose().decoder)
         assertEquals(0, trials)
         assertEquals(0, commands.size)
     }

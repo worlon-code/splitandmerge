@@ -16,6 +16,7 @@ import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
+import com.splitandmerge.mkvslice.domain.smooth.SmoothDetails
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,8 @@ data class ProgressState(
     val phaseLabel: String = "",            // e.g. "Step 1 of 3 · Staging part 2 of 3"
     val speedFormatted: String = "—",
     val etaFormatted: String = "—",
-    val phaseHint: JobPhaseHint? = null
+    val phaseHint: JobPhaseHint? = null,
+    val details: List<Pair<String, String>> = emptyList()
 )
 
 @HiltViewModel
@@ -125,7 +127,8 @@ class JobProgressViewModel @Inject constructor(
                         phaseLabel = phaseLabel,
                         speedFormatted = speedFormatted,
                         etaFormatted = etaFormatted,
-                        phaseHint = resolvedHint
+                        phaseHint = resolvedHint,
+                        details = SmoothDetails.rows(jobEntity.jobDetails)
                     )
                 }
             }

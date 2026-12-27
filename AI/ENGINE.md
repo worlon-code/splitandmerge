@@ -525,4 +525,8 @@ The byte-exact size-cap field accepts **decimal input** (e.g. `0.3`, `1.5`):
   is the rate it measured, never the one in the file's header, which can be wrong (#107).
 - **Size:** the picture's own bits per second times the user's choice (0.7, 1 or 1.5), and 1.5 times as many
   from HEVC to H.264. The encoder's own limit is kept.
+- **Details** (`SmoothDetails`): the job keeps how it was done in `jobs.jobDetails` (video, reader, why, encoder,
+  time). The progress page, the result page and the sheet of a failed job show it. The log has, for each job, the
+  source's format, the chip decoder's name, the trial's times, each attempt and why it failed, and the time, speed,
+  size and heat level at the end. No file paths.
 - **Not allowed:** encoders under the GPL such as x264, encoding sound, or using this from another feature.

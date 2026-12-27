@@ -8,7 +8,11 @@ Format: `YYYY-MM-DD · phase · short title · ref(s)`.
 
 ---
 
-## 2026-12-27 — Since v0.0.16, not released yet
+## 2026-12-27 — Release v0.0.18
+
+- 2026-12-27 · post-v1 · AV1 reader picked by a short trial on each phone, a Details card and a fuller log for Smooth seeking, database version 10, on `feature/av1-reader-trial`. ref: #114.
+
+## 2026-12-27 — Release v0.0.17
 
 - 2026-12-26 · post-v1 · Resume of a split, choice of tracks and splitting several videos (pull requests 102 and 103); check for empty parts (108) and fixes from the phone tests (109). In `main`.
 - 2026-12-26 · post-v1 · Smooth seeking section, and fixes for pictures and sound at the cuts (K-080 to K-082), on `feature/smooth-seeking`. ref: #43, #110, #111.

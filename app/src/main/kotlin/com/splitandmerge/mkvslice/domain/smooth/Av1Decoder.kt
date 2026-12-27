@@ -27,14 +27,14 @@ object Av1Decoder {
         else -> DAV1D
     }
 
-    /** Whether the phone has a chip that decodes AV1 at this size. */
-    fun chipTakes(width: Int, height: Int): Boolean =
+    /** The name of the phone's chip decoder for AV1 at this size, or null when it has none. */
+    fun chipName(width: Int, height: Int): String? =
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
             .filter { !it.isEncoder && MIME_TYPE in it.supportedTypes && !it.isProgram() }
-            .any { info ->
+            .firstOrNull { info ->
                 val sizes = info.getCapabilitiesForType(MIME_TYPE).videoCapabilities
                 sizes != null && takes(width, height) { w, h -> sizes.isSizeSupported(w, h) }
-            }
+            }?.name
 
     private fun MediaCodecInfo.isProgram(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isSoftwareOnly

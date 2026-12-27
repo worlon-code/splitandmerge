@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
 import com.splitandmerge.mkvslice.data.db.entity.JobEntity
 import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.domain.smooth.SmoothDetails
 import com.splitandmerge.mkvslice.domain.smooth.longestGapOf
 import com.splitandmerge.mkvslice.domain.storage.savedFile
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
@@ -40,6 +41,8 @@ data class MergeResultUiState(
     val chapterCount: Int = 0,
     val attachmentCount: Int = 0,
     val timeTakenMs: Long = 0L,             // job.updatedAt - job.createdAt
+    /** How a smooth seeking job was done. */
+    val details: List<Pair<String, String>> = emptyList()
 )
 
 @HiltViewModel
@@ -98,7 +101,8 @@ class MergeResultViewModel @Inject constructor(
                     subtitleTracks = subtitleTracks,
                     chapterCount = probeResult.chapters.size,
                     attachmentCount = attachmentCount,
-                    timeTakenMs = job.updatedAt - job.createdAt
+                    timeTakenMs = job.updatedAt - job.createdAt,
+                    details = SmoothDetails.rows(job.jobDetails)
                 )
                 if (isSmooth) {
                     // Reading a large file for this takes a while, and the page is complete without it

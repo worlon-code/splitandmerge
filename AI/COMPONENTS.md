@@ -412,6 +412,7 @@ Process:
 | `VideoIntents.kt` | Play and Share for a finished file |
 | `PartsSlider.kt` | Slider for the number of parts, with every number from 2 to 50 |
 | `ShortScreen.kt` | Layout help for screens with little height, such as a phone held sideways |
+| `DetailsCard.kt` | How a job is done, as rows of a name and a value. Used for Smooth seeking jobs |
 
 ## 7. Anti-patterns
 

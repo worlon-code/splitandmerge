@@ -14,6 +14,19 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
+/** The decoder that reads the picture, and why it is that one. */
+data class DecoderChoice(
+    /** FFmpeg's name of it, or null when FFmpeg chooses by itself. */
+    val decoder: String?,
+    /** Null for a video that is not AV1. */
+    val reason: Reason? = null,
+    /** How long each took in the trial, or null when it failed or there was no trial. */
+    val dav1dMillis: Long? = null,
+    val chipMillis: Long? = null
+) {
+    enum class Reason { TRIAL, REMEMBERED, SHORT_VIDEO, NO_CHIP, CHIP_FAILED }
+}
+
 /**
  * Says which AV1 decoder a job uses. Where the phone has a chip for it, a short piece of the video is encoded
  * once with each, and the faster one is remembered for videos of the same kind.
@@ -23,20 +36,28 @@ class DecoderTrial @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) {
 
-    internal var hasChip: (StreamInfo) -> Boolean = { Av1Decoder.chipTakes(it.width ?: 0, it.height ?: 0) }
+    internal var chipName: (StreamInfo) -> String? = { Av1Decoder.chipName(it.width ?: 0, it.height ?: 0) }
     internal var clock: () -> Long = System::nanoTime
 
     /**
-     * FFmpeg's name of the decoder for [probe], or null when FFmpeg can choose by itself. [output] is a file
-     * that the trial may write, and [onTrial] is called when a trial starts, which takes a while.
+     * The decoder for [probe]. [output] is a file that the trial may write, and [onTrial] is called when a
+     * trial starts, which takes a while.
      */
-    suspend fun choose(probe: ProbeResult, way: SmoothWay, source: String, output: File, onTrial: () -> Unit): String? {
+    suspend fun choose(probe: ProbeResult, way: SmoothWay, source: String, output: File, onTrial: () -> Unit): DecoderChoice {
         val video = SmoothCommand.mainVideo(probe.streams)
-        if (video.codecName != "av1") return null
-        if (probe.format.durationSeconds < SHORTEST_SECONDS || !hasChip(video)) return Av1Decoder.DAV1D
+        if (video.codecName != "av1") return DecoderChoice(null)
+        val chipDecoder = chipName(video)
+        Timber.i("AV1 chip decoder for %sx%s: %s", video.width, video.height, chipDecoder ?: "none")
+        if (chipDecoder == null) return DecoderChoice(Av1Decoder.DAV1D, DecoderChoice.Reason.NO_CHIP)
+        if (probe.format.durationSeconds < SHORTEST_SECONDS) {
+            return DecoderChoice(Av1Decoder.DAV1D, DecoderChoice.Reason.SHORT_VIDEO)
+        }
 
         val kind = kind(video, way)
-        settingsRepository.getAv1Decoder(kind)?.let { return it }
+        settingsRepository.getAv1Decoder(kind)?.let {
+            Timber.i("No trial: %s is remembered for %s", it, kind)
+            return DecoderChoice(it, DecoderChoice.Reason.REMEMBERED)
+        }
 
         onTrial()
         val dav1d = time(Av1Decoder.DAV1D, probe, way, source, output)
@@ -45,7 +66,7 @@ class DecoderTrial @Inject constructor(
         Timber.i("Trial: dav1d took %s ms, the chip %s ms, so %s", dav1d?.div(MILLION), chip?.div(MILLION), choice)
         // When dav1d failed, something else is wrong, and the next video gets a new trial
         if (dav1d != null) settingsRepository.setAv1Decoder(kind, choice)
-        return choice
+        return DecoderChoice(choice, DecoderChoice.Reason.TRIAL, dav1d?.div(MILLION), chip?.div(MILLION))
     }
 
     /** For the chip that was chosen and then failed. */

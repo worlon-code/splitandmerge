@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.domain.smooth.SmoothDetails
 import com.splitandmerge.mkvslice.ui.library.StatusChip
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -202,6 +203,12 @@ fun JobDetailSheet(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            val detailRows = SmoothDetails.rows(job.details)
+            if (detailRows.isNotEmpty()) {
+                DetailsCard(detailRows)
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
