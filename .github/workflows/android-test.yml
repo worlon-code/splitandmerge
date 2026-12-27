@@ -10,7 +10,7 @@ on:
       only:
         description: Which jobs to run
         type: choice
-        options: [all, walkthrough, unit, instrumented, release, signing]
+        options: [all, walkthrough, unit, instrumented, release, signing, phone]
         default: all
       steps:
         description: Steps of the walkthrough to run, such as "cancel_jobs tablet". Empty runs them all
@@ -347,6 +347,135 @@ jobs:
         with:
           name: test-app-${{ matrix.app }}
           path: app/build/outputs/apk/debug/*.apk
+
+  # Only on request. A test app beside the released one, and the test for a real phone, tried on emulators first
+  phone-app:
+    name: Test app for a real phone
+    if: inputs.only == 'phone'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install sample file tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg mkvtoolnix > /dev/null
+
+      - name: Fetch the build plugins
+        # The download fails now and then
+        run: |
+          for i in 1 2 3; do
+            ./gradlew :app:help --no-daemon -q && exit 0
+            sleep 20
+          done
+          exit 1
+
+      - name: Build it under a name of its own
+        run: |
+          sed -i 's/applicationIdSuffix = ".debug"/applicationIdSuffix = ".redesign"/' app/build.gradle.kts
+          sed -i 's|<string name="app_name">Video Splitter</string>|<string name="app_name">Splitter redesign</string>|' app/src/main/res/values/strings.xml
+          mkdir made
+          ./gradlew :app:assembleDebug --no-daemon -q -PtestAbi=x86_64
+          cp app/build/outputs/apk/debug/*.apk made/for-emulators.apk
+          ./gradlew :app:assembleDebug --no-daemon -q
+          cp app/build/outputs/apk/debug/*.apk made/splitter-redesign.apk
+          ls -l made
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump badging made/splitter-redesign.apk | grep -E "^package|application-label:|native-code"
+
+      - name: Make the videos
+        run: |
+          python3 scripts/ci/phone_test.py --make-samples
+          XZ_OPT='-9 -T1' tar -cJf made/samples.tar.xz walkthrough
+          ls -l walkthrough made
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-test
+          path: made
+
+  phone-test-on-emulators:
+    name: Phone test (API ${{ matrix.api-level }})
+    needs: phone-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: phone-test
+          path: made
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the phone test
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STEPS: ${{ inputs.steps }}
+        with:
+          disk-size: 8000M
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: |
+            tar -xJf made/samples.tar.xz
+            adb install -r made/for-emulators.apk
+            adb shell settings put global hide_error_dialogs 1
+            adb shell wm dismiss-keyguard
+            python3 -u scripts/ci/phone_test.py --model any
+            adb logcat -d > walkthrough/logcat.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-test-${{ matrix.api-level }}
+          path: |
+            walkthrough/screenshots
+            walkthrough/logcat.txt
+
+  # The computer that a phone is connected to gets them from there
+  publish-phone-test:
+    name: Put the test app on its branch
+    needs: phone-app
+    if: github.ref == 'refs/heads/redesign/build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: phone-test
+          path: made
+
+      - run: python3 scripts/ci/publish_phone_test.py made
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   # Only on request. Shows whether the key in the secrets is the release key. Publishes and uploads nothing
   signing-check:

@@ -21,22 +21,26 @@ import time
 import traceback
 import xml.etree.ElementTree as ET
 
-PKG = "com.splitandmerge.mkvslice.debug"
+PKG = os.environ.get("APP_ID", "com.splitandmerge.mkvslice.debug")
 ACT = "com.splitandmerge.mkvslice.MainActivity"
 WORK = "walkthrough"
 SHOTS = os.path.join(WORK, "screenshots")
 # These names sort first, so the picker shows them without scrolling
 DEV = "/sdcard/AA_In"
 OUT = "/sdcard/AA_Out"
+# On somebody's own phone (phone_test.py) nothing of theirs may be printed, photographed or changed
+PHONE = os.environ.get("REAL_PHONE") == "1"
 results = []
 
 
 def sh(*a, timeout=120):
     try:
-        r = subprocess.run(a, capture_output=True, text=True, timeout=timeout, errors="replace")
+        r = subprocess.run(a, capture_output=True, encoding="utf-8", timeout=timeout, errors="replace")
         return r.stdout + (r.stderr if r.returncode else "")
     except subprocess.TimeoutExpired:
         return "TIMEOUT"
+    except FileNotFoundError:
+        return ""  # the computer that a phone is connected to has only adb
 
 
 def adb(*a, timeout=120):
@@ -95,8 +99,14 @@ def nodes():
     return []
 
 
+# The words of Android's own pages, and the names of the test's files. The rest there belongs to the phone's owner
+KNOWN = re.compile(r"(AA_|(endless_smooth|My\.Show|One\.Movie|Two\.Movie|defaults|gone|slow|other|quick|av1|batch\d|busy|twice|closed|deep)\b).*"
+                   r"|rename|smooth|empty|inner|Use this folder|Allow|Don.t allow|Deny|Open|Select|Cancel|Show roots|List view|No items", re.I)
+
+
 def texts(ns=None):
-    return [n.label for n in (ns if ns is not None else nodes()) if n.label]
+    ns = [n for n in (ns if ns is not None else nodes()) if n.label]
+    return [n.label for n in ns if not PHONE or n.pkg == PKG or KNOWN.fullmatch(n.label)]
 
 
 def find(label, ns=None, contains=False, last=False):
@@ -151,7 +161,7 @@ def why_nothing_opened(n):
         name = re.search(r"name='([^']*)", line)[1]
         print("    window", name[:70], *re.findall(r"(?:inputConfig|frame|touchableRegion)=\S+", line)[:3], flush=True)
     said = re.compile(r"START u0|Exception|Couldn't open|documentsui|Displayed|dropping event|not responding", re.I)
-    for line in [l for l in adb("logcat", "-d", "-v", "brief", "-t", "1500").splitlines() if said.search(l)][-25:]:
+    for line in [l for l in adb("logcat", "-d", "-v", "brief", "-t", "1500").splitlines() if said.search(l) and (not PHONE or PKG in l)][-25:]:
         print("   ", line[:260], flush=True)
 
 
@@ -173,8 +183,10 @@ def back():
     time.sleep(1.0)
 
 
-def shot(name):
+def shot(name, ns=None):
     os.makedirs(SHOTS, exist_ok=True)
+    if PHONE and not any(n.pkg == PKG for n in (ns or nodes())):
+        return
     with open(os.path.join(SHOTS, name + ".png"), "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
@@ -184,7 +196,7 @@ def screen(name, scrolls=0):
     seen = []
     for i in range(scrolls + 1):
         ns = nodes()
-        shot(f"{name}{'' if i == 0 else '_' + str(i)}")
+        shot(f"{name}{'' if i == 0 else '_' + str(i)}", ns)
         new = [t for t in texts(ns) if t not in seen]
         seen += new
         if i < scrolls:
@@ -210,6 +222,10 @@ def start(clear=False):
         print("  the home screen came up over the app; opening it again")
         shell("input keyevent 4")
         time.sleep(5)
+    if clear and int(shell("getprop ro.build.version.sdk").strip() or 0) >= 33:
+        asks = wait("Allow", 10) is not None
+        if not results_ok("first start: Android asks about notifications"):
+            check("first start: Android asks about notifications", asks, "")
     if clear and find("Allow"):  # Android 13 and later ask about notifications
         screen("00_notifications")
         tap("Allow")
@@ -219,19 +235,33 @@ def start(clear=False):
         tap("Dismiss")
 
 
+looked_for_crashes = "01-01 00:00:00.000"
+
+
 def crashed(name):
-    log = adb("logcat", "-d", "-b", "crash")
-    adb("logcat", "-c", "-b", "crash")
-    if ("FATAL EXCEPTION" in log or "Fatal signal" in log) and (PKG in log or ".mkvslice.debug" in log):
+    global looked_for_crashes
+    since, looked_for_crashes = looked_for_crashes, shell("date '+%m-%d %H:%M:%S.000'").strip()
+    log = adb("logcat", "-d", "-b", "crash", *(("-T", since) if PHONE else ()))
+    if not PHONE:
+        adb("logcat", "-c", "-b", "crash")
+    if ("FATAL EXCEPTION" in log or "Fatal signal" in log) and (PKG in log or not PHONE and ".mkvslice.debug" in log):
         # A native crash says why at the top and has a long list of calls under it
         why = [x[31:] for x in log.splitlines() if re.search(r"signal|Abort message|FATAL|Exception|Error|#[01][0-9] pc|at com.splitandmerge|at kotlin.collections", x)]
         print("CRASH " + name + "\n" + "\n".join(x[:300] for x in why[:45]) + "\n...\n" + log[-1200:], flush=True)
         check(name + ": no crash", False, "the app crashed")
-    if f"ANR in {PKG}" in adb("logcat", "-d", "-s", "ActivityManager:E"):
+    if f"ANR in {PKG}" in adb("logcat", "-d", *(("-T", since) if PHONE else ()), "-s", "ActivityManager:E"):
         check(name + ": app keeps responding", False, "Android reported that the app stopped responding")
 
 
 # ---- system file picker -------------------------------------------------------
+
+def storage_names():
+    """What the picker can call the device's own storage."""
+    if not PHONE:
+        return "sdk_gphone", "Android SDK built", "Internal storage", "sdk_"
+    names = [shell(x).strip() for x in ("settings get global device_name", "getprop ro.product.marketname", "getprop ro.product.model")]
+    return (*[x for x in names if x and x != "null"], "Internal storage", "sdk_gphone")
+
 
 def picker_root(folder):
     """Opens the device storage root in the picker, where the test folders are."""
@@ -243,7 +273,7 @@ def picker_root(folder):
         if n:
             tap_node(n)
         else:  # opened inside a folder: go up through the path bar
-            n = next((x for x in nodes() if x.rid.endswith("breadcrumb_text") and "sdk_" in x.label), None)
+            n = next((x for x in nodes() if x.rid.endswith("breadcrumb_text") and any(k in x.label for k in storage_names())), None)
             if n:
                 shell(f"input swipe {n.xy[0]} {n.xy[1]} {n.xy[0]} {n.xy[1]} 60")
                 if in_list(folder, 5):
@@ -251,9 +281,13 @@ def picker_root(folder):
         end = time.time() + 6
         while time.time() < end:
             # The path bar behind the drawer repeats the storage name; the drawer's own entries are titles
-            ns = [x for x in nodes() if x.rid.endswith("id/title")]
-            for key in ("sdk_gphone", "Android SDK built", "Internal storage", "sdk_"):
-                hit = find(key, ns, contains=True)
+            every = nodes()
+            ns = [x for x in every if x.rid.endswith("id/title")]
+            # The storage is also the entry that says how much is free
+            free = next((x for x in every if x.rid.endswith("id/summary") and re.search(r"\d.*\bfree\b", x.text)), None)
+            above = [x for x in ns if free and x.b[1] < free.b[1]]
+            for key in (*storage_names(), None):
+                hit = find(key, ns, contains=True) if key else above[-1] if above else None
                 if hit:
                     tap_node(hit)
                     if in_list(folder, 5):
@@ -314,7 +348,7 @@ def picker_open(*path):
             if not in_list(p, 0):
                 break
         else:
-            for x in nodes():
+            for x in [] if PHONE else nodes():
                 print("  NODE", x.rid.split("/")[-1], x.cls, repr(x.label), x.b, "clickable" if x.clickable else "")
             print("  WINDOW", shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"), SIZE)
             raise LookupError(f"'{p}' did not open in the picker; it shows {texts()[:40]}")
@@ -473,7 +507,8 @@ def first_run():
     tap("Pick folder")
     screen("02_folder_picker")
     pick_folder("AA_Out")
-    print("  folders", shell("ls -la /sdcard | head -30"))
+    if not PHONE:
+        print("  folders", shell("ls -la /sdcard | head -30"))
     t = screen("03_library_empty")
     check("library opens after the folder is chosen", "New Split" in t, "")
 
@@ -663,6 +698,24 @@ def merge_job(tag, names, folder):
     return end
 
 
+def merge_result_on_a_short_screen():
+    """On a short screen, such as a phone held sideways, the details and the last button need scrolling."""
+    global SIZE
+    shell("wm size 1080x900")
+    SIZE = (1080, 900)
+    time.sleep(3)
+    seen = set()
+    for _ in range(6):
+        seen.update(texts())
+        scroll()
+    seen.update(texts())
+    screen("21_merge_result_short_screen")
+    check("merge result: a short screen shows the details and the buttons",
+          {"Container", "Time taken", "Share", "Play"} <= seen, str(sorted(seen)))
+    phone()
+    time.sleep(1)
+
+
 @step
 def merge_structural():
     parts = [p for p in files_on_device(OUT) if re.search(r"part\d+.*\.mkv$", p)]
@@ -684,21 +737,8 @@ def merge_structural():
     before = set(files_on_device(OUT))
     rel = parts[0][len(OUT) + 1:].split("/")
     merge_job("20_merge", [os.path.basename(p) for p in parts], rel[:-1])
-    # On a short screen, such as a phone held sideways, the details and the last button need scrolling
-    global SIZE
-    shell("wm size 1080x900")
-    SIZE = (1080, 900)
-    time.sleep(3)
-    seen = set()
-    for _ in range(6):
-        seen.update(texts())
-        scroll()
-    seen.update(texts())
-    screen("21_merge_result_short_screen")
-    check("merge result: a short screen shows the details and the buttons",
-          {"Container", "Time taken", "Share", "Play"} <= seen, str(sorted(seen)))
-    phone()
-    time.sleep(1)
+    if not PHONE:
+        merge_result_on_a_short_screen()
     if find("Play"):
         tap("Play")
         time.sleep(2)
@@ -750,6 +790,12 @@ def default_tracks_without_room():
     shell(f"rm -f {DEV}/no_room.mkv")
 
 
+def default_rows(path):
+    """Kind, default flag and language of each track."""
+    return sh("ffprobe", "-v", "error", "-show_entries", "stream=codec_type:stream_tags=language:stream_disposition=default",
+              "-of", "csv=p=0", path).split()
+
+
 def set_default_tracks(name, src, tag):
     """Makes the English audio the default one."""
     start()
@@ -787,8 +833,7 @@ def set_default_tracks(name, src, tag):
     s, m = probe(src), probe(dst)
     changed = sha(dst) != sha(src)
     print(sh("mkvmerge", "-i", dst))
-    rows = sh("ffprobe", "-v", "error", "-show_entries", "stream=codec_type:stream_tags=language:stream_disposition=default",
-              "-of", "csv=p=0", dst).split()
+    rows = default_rows(dst)
     print("  default flags after:", rows)
     check(f"{name}: the change is written", changed and "audio,1,eng" in rows and "audio,0,jpn" in rows, str(rows))
     check(f"{name}: same size, and the video still opens",
@@ -902,6 +947,20 @@ def queue_split(name):
     pick_file("AA_In", name)
     review_split()
     tap("Start")
+
+
+def start_smooth(name):
+    """Starts Smooth seeking for a video, from Home and back to it."""
+    tap("Smooth seeking")
+    tap("Add videos")
+    picker_root("AA_In")
+    picker_open("AA_In")
+    pick_in_list([name])
+    wait("Start 1 video", 60)
+    tap("Start 1 video")
+    if find("Before you start"):
+        tap("Start anyway")
+    wait("Recent", 15)
 
 
 def job_status(name):
@@ -1044,13 +1103,19 @@ def hold(label):
 @step
 def several_jobs_at_once():
     """Cancels one running and two waiting jobs together, then deletes the three together."""
-    push_long_video("endless", hours=20, crf=32)
     names = ("batch0", "batch1", "batch2")  # no other job has these names
-    shell(f"mv {DEV}/endless.mkv {DEV}/batch0.mkv")
+    if PHONE:  # splits hours of video before the next one can be picked, so it gets a harder job
+        adb("push", f"{WORK}/busy.mkv", f"{DEV}/batch0.mkv", timeout=600)
+    else:
+        push_long_video("endless", hours=20, crf=32)
+        shell(f"mv {DEV}/endless.mkv {DEV}/batch0.mkv")
     for name in names[1:]:
         new_copy(f"{name}.mkv")
     start()
     for name in names:
+        if PHONE and name == "batch0":
+            start_smooth(f"{name}.mkv")
+            continue
         queue_split(f"{name}.mkv")
         wait("Cancel job" if name == "batch0" else "Remove from queue", 10)
         tap("Close")
@@ -1103,7 +1168,8 @@ def open_from_another_app():
     rows = shell("content query --uri content://media/external/video/media --projection _id:_display_name")
     hit = re.search(r"_id=(\d+), _display_name=defaults\.mkv", rows)
     if not hit:
-        print("  MediaStore", rows[:600])
+        if not PHONE:
+            print("  MediaStore", rows[:600])
         raise LookupError("Android's list of videos doesn't have defaults.mkv")
     view = (f"am start -W -a android.intent.action.VIEW -t video/x-matroska --grant-read-uri-permission "
             f"-d content://media/external/video/media/{hit.group(1)} -n {PKG}/{ACT}")
@@ -1336,19 +1402,11 @@ def names_of(path):
     return found
 
 
-@step
-def smooth_seeking():
-    """Re-encodes one video and then three at once, of three formats, and checks what comes out."""
-    start()
-    if not find("Smooth seeking"):
-        print("  not in this build")
-        return
-    folder = f"{DEV}/smooth"
-    shell(f"mkdir -p {folder}")
-    made = {}
+def make_smooth_samples():
+    """Three formats, with keyframes far apart or close together."""
     for name, codec, keyframe, more in (("slow.mkv", "libx264", "720", ()), ("other.mp4", "libx265", "480", ("-x265-params", "log-level=error:keyint=480:min-keyint=480:scenecut=0")),
                                         ("quick.mkv", "libx264", "24", ()), ("av1.mkv", "libaom-av1", "480", ("-cpu-used", "8"))):
-        path = made[name] = f"{WORK}/{name}"
+        path = f"{WORK}/{name}"
         ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=24:d=30", "-f", "lavfi", "-i", "sine=440:d=30", "-f", "lavfi", "-i", "sine=880:d=30",
            "-map", "0", "-map", "1", "-map", "2", "-c:v", codec, "-preset", "ultrafast", "-g", keyframe, "-keyint_min", keyframe,
            "-sc_threshold", "0", *more, "-pix_fmt", "yuv420p", "-c:a", "aac",
@@ -1362,6 +1420,21 @@ def smooth_seeking():
                "-metadata:s:t", "mimetype=application/x-truetype-font", "-metadata:s:v:0", "language=tel", "-metadata:s:v:0", "title=The picture",
                "-metadata:s:a:1", "title=Commentary", "-metadata:s:s:0", "language=eng", f"{WORK}/smooth_named.mkv")
             os.replace(f"{WORK}/smooth_named.mkv", path)
+
+
+@step
+def smooth_seeking():
+    """Re-encodes one video and then three at once, of three formats, and checks what comes out."""
+    start()
+    if not find("Smooth seeking"):
+        print("  not in this build")
+        return
+    folder = f"{DEV}/smooth"
+    shell(f"mkdir -p {folder}")
+    made = {name: f"{WORK}/{name}" for name in ("slow.mkv", "other.mp4", "quick.mkv", "av1.mkv")}
+    if not PHONE:
+        make_smooth_samples()
+    for name, path in made.items():
         adb("push", path, f"{folder}/{name}")
         print("  made", name, probe(path), f"longest gap {longest_gap(path):.1f}s")
     shell(f"echo nothing > {folder}/not_a_video.mkv")
@@ -1459,8 +1532,10 @@ def smooth_seeking():
 
     # Cancelled halfway
     before = set(files_on_device(OUT))
-    ff("-stream_loop", "39", "-i", made["slow.mkv"], "-map", "0", "-c", "copy", f"{WORK}/endless.mkv")
-    adb("push", f"{WORK}/endless.mkv", f"{DEV}/endless_smooth.mkv")
+    if not PHONE:
+        ff("-stream_loop", "39", "-i", made["slow.mkv"], "-map", "0", "-c", "copy", f"{WORK}/endless.mkv")
+    # A fast phone needs more to do, or the job is over before it can be cancelled
+    adb("push", f"{WORK}/busy.mkv" if PHONE else f"{WORK}/endless.mkv", f"{DEV}/endless_smooth.mkv", timeout=600)
     start()
     tap("Smooth seeking")
     tap("Add videos")
