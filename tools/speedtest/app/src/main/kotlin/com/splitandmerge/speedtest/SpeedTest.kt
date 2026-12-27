@@ -114,15 +114,16 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         watcher.finish()
         val length = made.count / clip.rate.toDouble() * if (way == Way.CHIP_ANDROID_TWICE) 2 else 1
         val head = "RESULT | $place | ${clip.name} | ${way.label}"
-        val around = "cpu %.1f s | %s | heat %s to %s".format(Locale.ROOT, cpuSeconds, watcher.summary(), heat, heat())
+        val around = "cpu ${one(cpuSeconds)} s | ${watcher.summary()} | heat $heat to ${heat()}"
         outcome.onFailure {
-            Report.line("$head | FAILED after %.1f s: ${it.cause ?: it} | $around".format(Locale.ROOT, taken))
+            Report.line("$head | FAILED after ${one(taken)} s: ${it.cause ?: it} | $around")
         }.onSuccess { how ->
             val got = packets(output)
             // In front only, because it takes a while on slow cores
             val same = if (place == "front") similarity(output, source(clip)) else "not checked"
-            Report.line("$head | %.1f s | %.2f times playing speed | $around | pictures ${got.count} of ${made.count} | longest keyframe gap %.2f s | %.1f MB of %.1f | similarity $same | $how"
-                .format(Locale.ROOT, taken, length / taken, got.longestGap, output.length() / 1e6, source(clip).length() / 1e6))
+            Report.line("$head | ${one(taken)} s | ${two(length / taken)} times playing speed | $around | " +
+                "pictures ${got.count} of ${made.count} | longest keyframe gap ${two(got.longestGap)} s | " +
+                "${one(output.length() / 1e6)} MB of ${one(source(clip).length() / 1e6)} | similarity $same | $how")
         }
         output.delete()
         second.delete()
@@ -211,6 +212,9 @@ class SpeedTest(private val context: Context, private val seconds: Int, private 
         )).allLogsAsString.orEmpty()
         return Regex("All:([0-9.]+)").find(log)?.groupValues?.get(1) ?: "unknown"
     }
+
+    private fun one(number: Double) = "%.1f".format(Locale.ROOT, number)
+    private fun two(number: Double) = "%.2f".format(Locale.ROOT, number)
 
     private fun heat() = power.currentThermalStatus
 
