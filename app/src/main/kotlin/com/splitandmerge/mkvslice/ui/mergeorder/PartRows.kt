@@ -7,15 +7,12 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -48,7 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.splitandmerge.mkvslice.ui.components.AppCard
-import com.splitandmerge.mkvslice.ui.components.RowDivider
+import com.splitandmerge.mkvslice.ui.components.BarRow
 import com.splitandmerge.mkvslice.ui.components.Tag
 import com.splitandmerge.mkvslice.ui.components.Tone
 import com.splitandmerge.mkvslice.data.settings.AppLook
@@ -152,17 +149,8 @@ private fun PartRow(
         }
     }
     if (LocalAppLook.current == AppLook.AMBER && !isWrong) {
-        Column(modifier.background(MaterialTheme.colorScheme.background)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.height(IntrinsicSize.Min).padding(bottom = 8.dp)
-            ) {
-                Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-                row()
-            }
-            RowDivider()
-        }
+        // The row that is moved goes over the others, so it can't be see-through
+        BarRow(modifier.background(MaterialTheme.colorScheme.background)) { row() }
     } else {
         AppCard(modifier = modifier, tone = if (isWrong) Tone.ERROR else Tone.PLAIN, padding = PaddingValues(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

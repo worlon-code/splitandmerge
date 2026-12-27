@@ -2,7 +2,6 @@ package com.splitandmerge.mkvslice.ui.progress
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -18,7 +17,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.HourglassEmpty
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -34,12 +32,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
@@ -52,6 +47,7 @@ import com.splitandmerge.mkvslice.ui.components.LeadIcon
 import com.splitandmerge.mkvslice.ui.components.ListRow
 import com.splitandmerge.mkvslice.ui.components.Note
 import com.splitandmerge.mkvslice.ui.components.PageWithButton
+import com.splitandmerge.mkvslice.ui.components.PercentRing
 import com.splitandmerge.mkvslice.ui.components.PieceBlocks
 import com.splitandmerge.mkvslice.ui.components.ProgressLine
 import com.splitandmerge.mkvslice.ui.components.ReadingMarks
@@ -213,19 +209,8 @@ private fun RingSummary(state: ProgressState) {
 @Composable
 private fun Ring(state: ProgressState) {
     val progress by animateFloatAsState(targetValue = state.pct / 100f, label = "progress")
-    val size = Modifier.size(204.dp)
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    Box(contentAlignment = Alignment.Center) {
-        if (state.isAnalyzing) {
-            CircularProgressIndicator(modifier = size, strokeWidth = 14.dp, trackColor = track, strokeCap = StrokeCap.Butt)
-            Text("…", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-        } else {
-            CircularProgressIndicator(progress = { progress }, modifier = size, strokeWidth = 14.dp, trackColor = track, strokeCap = StrokeCap.Butt)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${state.pct}%", fontSize = 42.sp, fontWeight = FontWeight.Bold)
-                state.secondsLeft?.let(::timeLeft)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            }
-        }
+    PercentRing(percent = state.pct.takeIf { !state.isAnalyzing }, progress = progress) {
+        state.secondsLeft?.let(::timeLeft)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 

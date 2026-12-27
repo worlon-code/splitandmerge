@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.splitandmerge.mkvslice.data.settings.AppLook
+import com.splitandmerge.mkvslice.domain.defaulttracks.model.EditSpec
+import com.splitandmerge.mkvslice.domain.defaulttracks.model.TrackInfo
 import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
@@ -36,6 +38,10 @@ import com.splitandmerge.mkvslice.domain.smooth.SmoothSize
 import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.engine.StreamInfo
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
+import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksFlowScreen
+import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksUiState
+import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksViewModel
+import com.splitandmerge.mkvslice.ui.defaulttracks.FileRowState
 import com.splitandmerge.mkvslice.ui.filedetails.FileDetails
 import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsScreen
 import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsUiState
@@ -419,9 +425,9 @@ class LooksScreenshotTest {
     private val movies = "content://com.android.externalstorage.documents/tree/primary%3AMovies"
 
     private val mergeParts = listOf(
-        MergePart("1", "content://a/1", "Sample.Show.S01E01.part001.mkv", 0, 565_000_000L, 724.0, audioTracks = 2, subtitleTracks = 2),
-        MergePart("2", "content://a/2", "Sample.Show.S01E01.part002.mkv", 1, 702_000_000L, 910.0, audioTracks = 2, subtitleTracks = 2),
-        MergePart("3", "content://a/3", "Sample.Show.S01E01.part003.mkv", 2, 850_000_000L, 1102.0, audioTracks = 2, subtitleTracks = 2)
+        MergePart("1", 0, "Sample.Show.S01E01.part001.mkv", "content://a/1", 565_000_000L, 724.0, audioTracks = 2, subtitleTracks = 2),
+        MergePart("2", 1, "Sample.Show.S01E01.part002.mkv", "content://a/2", 702_000_000L, 910.0, audioTracks = 2, subtitleTracks = 2),
+        MergePart("3", 2, "Sample.Show.S01E01.part003.mkv", "content://a/3", 850_000_000L, 1102.0, audioTracks = 2, subtitleTracks = 2)
     )
 
     private fun mergeOrder(name: String, size: Size, state: MergeOrderState) {
@@ -492,4 +498,79 @@ class LooksScreenshotTest {
 
     @Test
     fun smoothSeekingEmptyOnAPhone() = smoothSeeking("smooth_empty", phone, SmoothState())
+
+    private fun sound(number: Long, language: String, isDefault: Boolean, title: String? = null) =
+        TrackInfo(number, 2, language, if (isDefault) 1 else 0, 0, title, "A_AAC", 0L, null, null, 0L, emptyList())
+
+    private fun text(number: Long, language: String, isForced: Boolean) =
+        TrackInfo(number, 17, language, 0, if (isForced) 1 else 0, null, "S_TEXT/UTF8", 0L, null, null, 0L, emptyList())
+
+    private fun trackFile(id: Int, name: String, status: String) = FileRowState(
+        "$id", name, 800_000_000L, true, status = status,
+        audioTracks = listOf(sound(1, "jpn", true), sound(2, "eng", false), sound(3, "eng", false, "Commentary")),
+        subtitleTracks = listOf(text(4, "eng", false), text(5, "eng", true)),
+        currentSpec = EditSpec(1, 4, false), chosenSpec = EditSpec(2, 4, false)
+    )
+
+    private val trackFiles = listOf(
+        trackFile(1, "Sample.Show.S01E01.mkv", "WILL_CHANGE"),
+        trackFile(2, "Sample.Show.S01E02.mkv", "WILL_CHANGE"),
+        trackFile(3, "Sample.Show.S01E03.mkv", "UNCHANGED").copy(chosenSpec = EditSpec(1, 4, false)),
+        FileRowState("4", "notes.txt", 2_000L, false, isChecked = false, status = "SKIPPED", reason = "not-mkv")
+    )
+
+    private fun defaultTracks(name: String, size: Size, state: DefaultTracksUiState, files: List<FileRowState> = trackFiles) {
+        val viewModel = mockk<DefaultTracksViewModel>(relaxed = true) {
+            every { uiState } returns MutableStateFlow(state)
+            every { filesList } returns MutableStateFlow(files)
+            every { drafts } returns MutableStateFlow(emptyMap())
+            every { scanNotice } returns null
+        }
+        draw(name, size) { DefaultTracksFlowScreen(viewModel, {}) }
+    }
+
+    @Test
+    fun defaultTracksStartOnAPhone() = defaultTracks("tracks_start", phone, DefaultTracksUiState., emptyList())
+
+    @Test
+    fun defaultTracksReadingOnAPhone() =
+        defaultTracks("tracks_reading", phone, DefaultTracksUiState.Analyzing("Sample.Show.S01E02.mkv", 1, 3), emptyList())
+
+    @Test
+    fun defaultTracksListOnAPhone() = defaultTracks("tracks_list", phone, DefaultTracksUiState.ReadyList())
+
+    @Test
+    fun defaultTracksListOnATablet() = defaultTracks("tracks_list", tablet, DefaultTracksUiState.ReadyList("1"))
+
+    @Test
+    fun defaultTracksEditorOnAPhone() = defaultTracks("tracks_editor", phone, DefaultTracksUiState.ReadyList("1"))
+
+    private val halfDone = trackFiles.mapIndexed { i, file ->
+        when (i) {
+            0 -> file.copy(status = "DONE")
+            1 -> file.copy(status = "PENDING", applyProgress = 40)
+            2 -> file.copy(status = "PENDING")
+            else -> file
+        }
+    }
+
+    @Test
+    fun defaultTracksChangingOnAPhone() = defaultTracks("tracks_changing", phone, DefaultTracksUiState.Applying("job", 0.47f), halfDone)
+
+    @Test
+    fun defaultTracksChangingOnATablet() = defaultTracks("tracks_changing", tablet, DefaultTracksUiState.Applying("job", 0.47f), halfDone)
+
+    private val allDone = trackFiles.mapIndexed { i, file ->
+        when (i) {
+            0 -> file.copy(status = "DONE")
+            1 -> file.copy(status = "FAILED", reason = "The file can't be changed here.")
+            else -> file
+        }
+    }
+
+    @Test
+    fun defaultTracksResultOnAPhone() = defaultTracks("tracks_result", phone, DefaultTracksUiState.Results("job"), allDone)
+
+    @Test
+    fun defaultTracksResultOnATablet() = defaultTracks("tracks_result", tablet, DefaultTracksUiState.Results("job"), allDone)
 }

@@ -709,7 +709,7 @@ def set_default_tracks(name, src, tag):
     tap("Default tracks", contains=True)
     time.sleep(1)
     screen(f"{tag}_1_home")
-    tap("Select MKV File")
+    tap("Pick a file")
     pick_file("AA_In", name)
     time.sleep(3)
     screen(f"{tag}_2_list")
@@ -717,12 +717,12 @@ def set_default_tracks(name, src, tag):
     time.sleep(1)
     screen(f"{tag}_3_editor", scrolls=1)
     ns = nodes()
-    eng = [n for n in ns if n.text.startswith("Track ") and re.search(r"\(ENG?\)", n.text)]
+    eng = [n for n in ns if n.text.startswith("English")]
     print("  english rows", [(n.text, n.b) for n in eng])
     if eng:
         tap_node(eng[0])
-    if find("Confirm"):
-        tap("Confirm")
+    if find("Save choice"):
+        tap("Save choice")
     t = screen(f"{tag}_4_ready", scrolls=1)
     lab = next((x for x in t if x.lower().startswith("apply") and "similar" not in x.lower()), None)
     if lab:
@@ -732,7 +732,7 @@ def set_default_tracks(name, src, tag):
         if n:
             screen(f"{tag}_5_confirm")
             tap_node(n)
-        wait("Processing Results Summary", 40)
+        wait("Done", 40)
     screen(f"{tag}_6_result", scrolls=1)
     dst = f"{WORK}/after_{name}"
     adb("pull", f"{DEV}/{name}", dst)

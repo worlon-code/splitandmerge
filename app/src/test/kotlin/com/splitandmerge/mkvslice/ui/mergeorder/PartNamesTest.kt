@@ -25,7 +25,7 @@ class PartNamesTest {
 
     @Test
     fun `the totals leave out a length that isn't known`() {
-        val film = MergePart("1", "a", "a.mkv", 0, 1_000_000, 60.0, audioTracks = 2, subtitleTracks = 1)
+        val film = MergePart("1", 0, "a.mkv", "a", 1_000_000, 60.0, audioTracks = 2, subtitleTracks = 1)
         val exact = film.copy(id = "2", durationSec = 0.0, audioTracks = null, subtitleTracks = null)
         assertTrue(totalText(listOf(film, film)).startsWith("2 parts · "))
         assertEquals(120.0, lengthOf(listOf(film, film))!!, 0.0)

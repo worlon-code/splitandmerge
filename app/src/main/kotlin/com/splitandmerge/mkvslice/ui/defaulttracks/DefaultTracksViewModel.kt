@@ -53,7 +53,8 @@ sealed interface DefaultTracksUiState {
     data class Scanning(val scannedCount: Int) : DefaultTracksUiState
     data class Analyzing(val currentFile: String, val analyzedCount: Int, val totalCount: Int) : DefaultTracksUiState
     data class ReadyList(val editingFileUri: String? = null) : DefaultTracksUiState
-    data class Applying(val jobId: String, val progressText: String, val progressPct: Float) : DefaultTracksUiState
+    /** [isWaiting] while other jobs go first. */
+    data class Applying(val jobId: String, val progressPct: Float, val isWaiting: Boolean = false) : DefaultTracksUiState
     data class Results(val jobId: String) : DefaultTracksUiState
 }
 
@@ -656,7 +657,7 @@ class DefaultTracksViewModel @Inject constructor(
             }
 
             // Transition to Applying UI
-            _uiState.value = DefaultTracksUiState.Applying(jobId, "Enqueuing...", 0f)
+            _uiState.value = DefaultTracksUiState.Applying(jobId, 0f, isWaiting = true)
             observeApplyingJob(jobId)
         }
     }
@@ -694,21 +695,10 @@ class DefaultTracksViewModel @Inject constructor(
                     }
                 }
 
-                val pendingCount = fileResults.count { it.status == "PENDING" }
-                val completedCount = fileResults.size - pendingCount
-                
-                val currentFileText = fileResults.find { it.status == "PENDING" }?.displayName ?: ""
-
-                val progressText = if (pendingCount > 0) {
-                    "Processing file ${completedCount + 1} of ${fileResults.size}: $currentFileText"
-                } else {
-                    "Completing job..."
-                }
-
                 _uiState.value = DefaultTracksUiState.Applying(
                     jobId = jobId,
-                    progressText = progressText,
-                    progressPct = job.progressPct / 100f
+                    progressPct = job.progressPct / 100f,
+                    isWaiting = job.status == JobStatus.QUEUED
                 )
 
                 // Match terminal states

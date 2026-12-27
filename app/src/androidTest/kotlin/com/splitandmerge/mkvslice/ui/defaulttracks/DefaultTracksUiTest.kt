@@ -94,25 +94,13 @@ class DefaultTracksUiTest {
             )
         }
 
-        // Initially subtitle is "None", so forced switch should be disabled
-        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Forced Subtitle"))
-        composeTestRule.onNodeWithText("Forced Subtitle").assertExists()
-        composeTestRule.onNode(isOn()).assertDoesNotExist() // no switch is checked
+        // Without a subtitle track there is nothing to show always
+        composeTestRule.onNodeWithText("Always show (forced)").performScrollTo().assertIsNotEnabled()
 
-        // English subtitle track should exist
-        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Track 2 (EN)"))
-        composeTestRule.onNodeWithText("Track 2 (EN)").assertExists()
-        
-        // Select Track 2
-        composeTestRule.onNodeWithText("Track 2 (EN)").performClick()
-        
-        // Forced switch should now be enabled. Let's toggle it.
-        composeTestRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Forced Subtitle"))
-        composeTestRule.onNode(isToggleable()).performClick()
-        
-        // Click confirm
-        composeTestRule.onNodeWithText("Confirm").performClick()
-        
+        composeTestRule.onNodeWithText("English · SRT").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Always show (forced)").performScrollTo().assertIsEnabled().performClick()
+        composeTestRule.onNodeWithText("Save choice").performClick()
+
         // Assert confirmed choices are updated
         assertTrue(confirmedAudio is AudioChoice.KeepCurrent)
         assertTrue(confirmedSub is SubChoice.Track)
@@ -131,10 +119,11 @@ class DefaultTracksUiTest {
         every { mockViewModel.scanNotice } returns null
         composeTestRule.setContent { ResultsContent(jobId = "job", viewModel = mockViewModel, onDone = {}) }
 
-        composeTestRule.onNodeWithText("Need a look").assertExists()
+        composeTestRule.onNodeWithText("1 file changed").assertExists()
+        composeTestRule.onNodeWithText("1 needs a look").assertExists()
         composeTestRule.onNodeWithText("half changed.mkv").assertExists()
         composeTestRule.onNodeWithText("still plays", substring = true).assertExists()
-        composeTestRule.onNodeWithText("good.mkv").assertDoesNotExist()
+        composeTestRule.onNodeWithText("good.mkv").assertExists()
     }
 
     @Test
@@ -149,8 +138,8 @@ class DefaultTracksUiTest {
         composeTestRule.setContent {
             TrackEditorScreen(file, AudioChoice.KeepCurrent, SubChoice.KeepCurrent, false, { _, _, _ -> }, {}, { _, _, _ -> })
         }
-        composeTestRule.onNodeWithText("Director's commentary").assertExists()
-        composeTestRule.onNodeWithText("Surround").assertExists()
+        composeTestRule.onNodeWithText("Director's commentary", substring = true).assertExists()
+        composeTestRule.onNodeWithText("Surround", substring = true).assertExists()
     }
 
     @Test
@@ -170,31 +159,30 @@ class DefaultTracksUiTest {
         composeTestRule.setContent {
             FileListBatchScreen(
                 viewModel = mockViewModel,
-                filesList = files,
-                onBack = {}
+                filesList = files
             )
         }
 
         // Assert rows and status pills exist
         composeTestRule.onNodeWithText("file1.mkv").assertExists()
-        composeTestRule.onNodeWithText("Will Modify").assertExists()
+        composeTestRule.onNodeWithText("Will change").assertExists()
 
         composeTestRule.onNodeWithText("file2.mkv").assertExists()
-        composeTestRule.onNodeWithText("No Change").assertExists()
+        composeTestRule.onNodeWithText("No change").assertExists()
 
         composeTestRule.onNodeWithText("file3.txt").assertExists()
-        composeTestRule.onNodeWithText("Non-MKV").assertExists()
+        composeTestRule.onNodeWithText("Not MKV").assertExists()
 
         // Assert select all/none buttons
-        composeTestRule.onNodeWithText("Select All").assertExists()
-        composeTestRule.onNodeWithText("Select None").assertExists()
+        composeTestRule.onNodeWithText("Select all").assertExists()
+        composeTestRule.onNodeWithText("Select none").assertExists()
 
-        // "Apply (1)" since only file1 is checked and isMkv is true
-        composeTestRule.onNodeWithText("Apply changes (1)").assertExists()
+        // Only file1 is ticked
+        composeTestRule.onNodeWithText("Apply to 1 file").assertExists()
 
-        // "Apply to all similar files" is disabled
-        composeTestRule.onNodeWithText("Apply to all similar files").assertExists()
-        composeTestRule.onNodeWithText("Apply to all similar files").assertIsNotEnabled()
+        // "Use for similar files" is disabled
+        composeTestRule.onNodeWithText("Use for similar files").assertExists()
+        composeTestRule.onNodeWithText("Use for similar files").assertIsNotEnabled()
     }
 
     @Test
@@ -213,16 +201,15 @@ class DefaultTracksUiTest {
         composeTestRule.setContent {
             FileListBatchScreen(
                 viewModel = mockViewModel,
-                filesList = files,
-                onBack = {}
+                filesList = files
             )
         }
 
         // Assert button is enabled
-        composeTestRule.onNodeWithText("Apply to all similar files").assertIsEnabled()
+        composeTestRule.onNodeWithText("Use for similar files").assertIsEnabled()
 
         // Tap the button
-        composeTestRule.onNodeWithText("Apply to all similar files").performClick()
+        composeTestRule.onNodeWithText("Use for similar files").performClick()
 
         // Verify viewModel.applyToSimilar("uri1") was called
         io.mockk.verify(exactly = 1) { mockViewModel.applyToSimilar("uri1") }
@@ -385,13 +372,13 @@ class DefaultTracksUiTest {
             }
         }
 
-        // Assert file1 chips: "AUD: Track 1 (ENG)" and "SUB: Track 2 (FRA) [F]"
-        composeTestRule.onNodeWithText("AUD: Track 1 (ENG)").assertExists()
-        composeTestRule.onNodeWithText("SUB: Track 2 (FRA) [F]").assertExists()
+        // Assert file1 chips: what will play first
+        composeTestRule.onNodeWithText("Audio: English").assertExists()
+        composeTestRule.onNodeWithText("Subs: French, forced").assertExists()
 
-        // Assert file2 chips: "AUD: Track 3 (SPA)" and "SUB: None"
-        composeTestRule.onNodeWithText("AUD: Track 3 (SPA)").assertExists()
-        composeTestRule.onNodeWithText("SUB: None").assertExists()
+        // Assert file2 chips: the same
+        composeTestRule.onNodeWithText("Audio: Spanish").assertExists()
+        composeTestRule.onNodeWithText("Subs: Off").assertExists()
 
         // Assert old target line "→" does NOT exist
         composeTestRule.onNodeWithText("→", substring = true).assertDoesNotExist()
@@ -427,10 +414,47 @@ class DefaultTracksUiTest {
         }
 
         // Should show current default audio (Track 2) and implied default subtitle (Track 3)
-        composeTestRule.onNodeWithText("AUD: Track 2 (ENG)").assertExists()
-        composeTestRule.onNodeWithText("SUB: Track 3 (FRA)").assertExists()
+        composeTestRule.onNodeWithText("Audio: English, track 2").assertExists()
+        composeTestRule.onNodeWithText("Subs: French").assertExists()
 
         // Assert reason text is preserved
         composeTestRule.onNodeWithText("no kor subtitle").assertExists()
+    }
+
+    @Test
+    fun theEditorCanUseItsChoiceForSimilarFiles() {
+        var used: AudioChoice? = null
+        val file = FileRowState(
+            "uri1", "film.mkv", 100L, true,
+            audioTracks = listOf(TrackInfo(1L, 2, "eng", 1, 0, null, "A_AC3", 0L, null, null, 0L, emptyList()))
+        )
+        composeTestRule.setContent {
+            TrackEditorScreen(file, AudioChoice.KeepCurrent, SubChoice.KeepCurrent, false, { _, _, _ -> }, {}, { _, _, _ -> }, { audio, _, _ -> used = audio })
+        }
+        composeTestRule.onAllNodesWithText("English · AC3").onLast().performClick()
+        composeTestRule.onNodeWithText("Use for similar files").performScrollTo().performClick()
+        assertEquals(AudioChoice.Track(1L), used)
+    }
+
+    @Test
+    fun aFolderWithoutMkvFilesOffersAnotherPick() {
+        val files = listOf(FileRowState("uri1", "notes.txt", 100L, false, isChecked = false, status = "SKIPPED", reason = "not-mkv"))
+        val mockViewModel = mockk<DefaultTracksViewModel>(relaxed = true)
+        every { mockViewModel.uiState } returns MutableStateFlow(DefaultTracksUiState.ReadyList())
+        every { mockViewModel.filesList } returns MutableStateFlow(files)
+        every { mockViewModel.drafts } returns MutableStateFlow(emptyMap())
+        every { mockViewModel.scanNotice } returns null
+        composeTestRule.setContent { DefaultTracksFlowScreen(mockViewModel, onBack = {}) }
+        composeTestRule.onNodeWithText("No MKV files here").assertExists()
+        composeTestRule.onNodeWithText("Pick something else").performClick()
+        io.mockk.verify(exactly = 1) { mockViewModel.cancelToPicker() }
+    }
+
+    @Test
+    fun aWaitingBatchSaysSo() {
+        val files = listOf(FileRowState("uri1", "film.mkv", 100L, true, status = "WILL_CHANGE"))
+        composeTestRule.setContent { ApplyingPage(DefaultTracksUiState.Applying("job", 0f, isWaiting = true), files, onCancel = {}) }
+        composeTestRule.onNodeWithText("Waiting for its turn").assertExists()
+        composeTestRule.onNodeWithText("0 of 1 · 0%").assertExists()
     }
 }
