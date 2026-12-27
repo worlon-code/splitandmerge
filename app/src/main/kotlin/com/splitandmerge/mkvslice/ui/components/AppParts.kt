@@ -1,5 +1,8 @@
 package com.splitandmerge.mkvslice.ui.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,12 +15,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -54,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +67,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.splitandmerge.mkvslice.theme.LocalIsDark
 
 // The parts that every screen is made of. They take their colours, type and shapes from the theme, so
@@ -185,14 +194,33 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: (@Composab
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val bars = systemBars()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         tonalElevation = 0.dp,
-        content = content
-    )
+        windowInsets = WindowInsets(top = bars.top)
+    ) {
+        Column(Modifier.windowInsetsPadding(WindowInsets(bottom = bars.bottom)), content = content)
+    }
+}
+
+/**
+ * The room that the phone's own bars take, a tablet's taskbar included. A sheet has a window of its own that gets no word
+ * of them, so a taskbar would cover its buttons and take their taps. The app's own window knows.
+ */
+@Composable
+private fun systemBars(): Insets {
+    val window = LocalContext.current.activity()?.window ?: return Insets.NONE
+    return ViewCompat.getRootWindowInsets(window.decorView)?.getInsets(WindowInsetsCompat.Type.systemBars()) ?: Insets.NONE
+}
+
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
 }
 
 // ---------------------------------------------------------------- cards and rows
