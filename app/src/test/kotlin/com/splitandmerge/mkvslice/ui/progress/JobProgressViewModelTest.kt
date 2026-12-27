@@ -10,6 +10,8 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
 import com.splitandmerge.mkvslice.domain.progress.JobProgressTracker
+import kotlinx.coroutines.flow.flowOf
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,9 @@ class JobProgressViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        every { mockDao.observeAll() } returns flowOf(emptyList())
+        coEvery { mockDao.getById(any()) } returns null
+        coEvery { mockDao.getPartsForJob(any()) } returns emptyList()
     }
 
     @After
