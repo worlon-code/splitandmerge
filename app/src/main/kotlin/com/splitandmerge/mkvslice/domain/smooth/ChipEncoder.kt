@@ -3,6 +3,7 @@ package com.splitandmerge.mkvslice.domain.smooth
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecInfo.EncoderCapabilities
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
@@ -29,8 +30,8 @@ import kotlin.math.roundToLong
 
 /**
  * Encodes a video's picture on the video chip alone: the decoder hands each picture straight to the encoder,
- * and the processor never copies one. FFmpeg can't do this. Behind another app the processor gets slower, and
- * this way hardly does (`AI/ENGINE.md`). The file is the same kind that [SmoothCommand.encodePicture] makes.
+ * and the processor never copies one. FFmpeg can't do this. Behind another app the processor gets slower, which
+ * costs this way less than the other (`AI/ENGINE.md`). The file is the same kind that [SmoothCommand.encodePicture] makes.
  */
 class ChipEncoder @Inject constructor(@ApplicationContext private val context: Context) {
 
@@ -99,7 +100,7 @@ class ChipEncoder @Inject constructor(@ApplicationContext private val context: C
             if (hurry) format.askToHurry()
 
             val enc = MediaCodec.createEncoderByType(way.codec.mimeType).also { encoder = it }
-            enc.configure(encoderFormat(format, video, way, hurry), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            enc.configure(encoderFormat(format, video, way, hurry, enc.canKeepSize(way)), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val surface = enc.createInputSurface().also { window = it }
             enc.start()
             val dec = MediaCodec.createByCodecName(decoderFor(mimeType, video)!!).also { decoder = it }
@@ -227,7 +228,7 @@ class ChipEncoder @Inject constructor(@ApplicationContext private val context: C
         }
     }
 
-    private fun encoderFormat(source: MediaFormat, video: StreamInfo, way: SmoothWay, hurry: Boolean): MediaFormat =
+    private fun encoderFormat(source: MediaFormat, video: StreamInfo, way: SmoothWay, hurry: Boolean, canKeepSize: Boolean): MediaFormat =
         MediaFormat.createVideoFormat(way.codec.mimeType, video.width!!, video.height!!).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, way.bitsPerSecond.toInt())
@@ -238,8 +239,15 @@ class ChipEncoder @Inject constructor(@ApplicationContext private val context: C
             listOf(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.KEY_COLOR_RANGE).forEach {
                 if (source.containsKey(it)) setInteger(it, source.getInteger(it))
             }
+            // Left to itself, a Galaxy S21 FE made files that were 20% larger than asked for
+            if (canKeepSize) setInteger(MediaFormat.KEY_BITRATE_MODE, EncoderCapabilities.BITRATE_MODE_CBR)
             if (hurry) askToHurry()
         }
+
+    private fun MediaCodec.canKeepSize(way: SmoothWay): Boolean = runCatching {
+        codecInfo.getCapabilitiesForType(way.codec.mimeType).encoderCapabilities
+            .isBitrateModeSupported(EncoderCapabilities.BITRATE_MODE_CBR)
+    }.getOrDefault(false)
 
     /** Otherwise the chip takes it for a video that is being watched, and saves power. */
     private fun MediaFormat.askToHurry() {
@@ -299,7 +307,7 @@ class ChipEncoder @Inject constructor(@ApplicationContext private val context: C
         )
         val PLAIN = setOf("yuv420p", "nv12")
 
-        /** On a Galaxy S21 FE, 240 doubled the speed. */
+        /** On a Galaxy S21 FE, 240 doubled the speed, and more than 240 gave no more. */
         const val PICTURES_PER_SECOND = 240
         const val WAIT_US = 10_000L
         const val STUCK_MS = 120_000L
