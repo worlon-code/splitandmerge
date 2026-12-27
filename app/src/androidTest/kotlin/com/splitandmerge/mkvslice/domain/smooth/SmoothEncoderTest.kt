@@ -157,7 +157,6 @@ class SmoothEncoderTest {
 
     @Test
     fun theChipAloneKeepsEveryPictureAndItsTime() = runBlocking {
-        smoothEncoder.chipEncoder.decoderFor = { mimeType, _ -> decoderOfAnyKind(mimeType) }
         val av1 = asset("fixture_av1.mp4")
         val trial = SmoothTrial(context, probeEngine) {}
         suspend fun make(vararg arguments: String) {
@@ -185,21 +184,25 @@ class SmoothEncoderTest {
                     listOf("-f", "lavfi", "-i", "sine=duration=22", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", source.path))
                     .toTypedArray()
             )
-            val before = probeEngine.probe(source.path)
-            val id = addJob(source)
+            // Through FFmpeg first: a copy to MKV can move all tracks by the 23 ms that AAC starts early
+            smoothEncoder.chipEncoder.decoderFor = { _, _ -> null }
+            val other = jobDao.getById(addJob(source).also { smoothEncoder.run(it) })!!
+            assertEquals("$name: ${other.errorMessage}", JobStatus.DONE, other.status)
+            val expected = File(Uri.parse(other.outputUri).path!!).let { file -> probeEngine.probe(file.path).also { file.delete() } }
 
-            smoothEncoder.run(id)
-
-            val job = jobDao.getById(id)!!
+            smoothEncoder.chipEncoder.decoderFor = { mimeType, _ -> decoderOfAnyKind(mimeType) }
+            val job = jobDao.getById(addJob(source).also { smoothEncoder.run(it) })!!
             assertEquals("$name: ${job.errorMessage}", JobStatus.DONE, job.status)
             val details = SmoothDetails.rows(job.jobDetails).toMap()
             assertEquals("$name: $details", "The phone's video chip, straight to its encoder", details["Read with"])
             val made = File(Uri.parse(job.outputUri).path!!)
             val after = probeEngine.probe(made.path)
             assertEquals(name, 660, pictures(made))
-            assertEquals(name, before.streams.map { it.codecType }, after.streams.map { it.codecType })
-            assertEquals("$name: start of the picture", before.streams[0].startTime!!, after.streams[0].startTime!!, 0.003)
-            assertEquals("$name: start of the sound", before.streams[1].startTime!!, after.streams[1].startTime!!, 0.003)
+            assertEquals(name, expected.streams.map { it.codecType }, after.streams.map { it.codecType })
+            for ((one, two) in expected.streams zip after.streams) {
+                assertEquals("$name: start of the ${one.codecType}", one.startTime!!, two.startTime!!, 0.0015)
+            }
+            assertEquals("$name: length", expected.format.durationSeconds, after.format.durationSeconds, 0.04)
             assertEquals(name, "320x180, red on the left, blue on the right", look(made))
             val gap = longestGapOf(probeEngine, made.path, after)
             assertTrue("$name: longest gap $gap", gap <= 1.1)
