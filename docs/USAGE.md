@@ -33,6 +33,9 @@ they give the same file, byte for byte.
 **After a stop.** If the app was closed or the phone restarted, open the split in **Jobs** and tap **Resume**. The
 finished parts are kept.
 
+**Several jobs at once.** In **Jobs**, press and hold a job, then tap the others, or use the menu and **Select jobs**. **Cancel**
+stops the selected ones that run or wait, **Delete** takes the others off the list. Both ask first, and your videos stay.
+
 ---
 
 ## 2. Merge parts

@@ -1,7 +1,8 @@
 package com.splitandmerge.mkvslice.ui.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,9 +38,13 @@ import com.splitandmerge.mkvslice.ui.components.Tone
 import com.splitandmerge.mkvslice.ui.components.shimmer
 
 @Composable
-private fun JobWords(job: Job, now: Long) {
+private fun JobWords(job: Job, now: Long, isTicked: Boolean?) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        LeadIcon(iconOf(job.type), description = job.type.word)
+        if (isTicked == null) {
+            LeadIcon(iconOf(job.type), description = job.type.word)
+        } else {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(36.dp)) { Checkbox(checked = isTicked, onCheckedChange = null) }
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 job.outputBaseName,
@@ -55,23 +63,45 @@ private fun JobWords(job: Job, now: Long) {
     }
 }
 
-/** A job that runs or waits, as a card with its progress. */
+/** A tap opens a job, or ticks it while several are being selected. */
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.jobPress(isTicked: Boolean?, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
+    if (isTicked != null) {
+        toggleable(isTicked, role = Role.Checkbox, onValueChange = { onClick() })
+    } else {
+        combinedClickable(onLongClickLabel = "Select".takeIf { onLongClick != null }, onLongClick = onLongClick, onClick = onClick)
+    }
+
+/** A job that runs or waits, as a card with its progress. [isTicked] is null when jobs are not being selected. */
 @Composable
-internal fun ActiveJobCard(job: Job, isSelected: Boolean, now: Long, onClick: () -> Unit) {
+internal fun ActiveJobCard(
+    job: Job,
+    isSelected: Boolean,
+    now: Long,
+    isTicked: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
     AppCard(
-        tone = if (isSelected) Tone.CHOSEN else Tone.PLAIN,
-        onClick = onClick,
+        tone = if (isSelected || isTicked == true) Tone.CHOSEN else Tone.PLAIN,
         spacing = 10,
-        modifier = Modifier.padding(bottom = 8.dp)
+        modifier = Modifier.padding(bottom = 8.dp).clip(MaterialTheme.shapes.large).jobPress(isTicked, onClick, onLongClick)
     ) {
-        JobWords(job, now)
+        JobWords(job, now, isTicked)
         if (job.status == JobStatus.RUNNING) ProgressLine(job.progress)
     }
 }
 
-/** A job of the past, as a row of a list. */
+/** A job of the past, as a row of a list. [isTicked] is null when jobs are not being selected. */
 @Composable
-internal fun JobItemRow(job: Job, isSelected: Boolean, now: Long, onClick: () -> Unit) {
+internal fun JobItemRow(
+    job: Job,
+    isSelected: Boolean,
+    now: Long,
+    isTicked: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
     val shape: Shape = MaterialTheme.shapes.medium
     Column {
         Box(
@@ -79,12 +109,12 @@ internal fun JobItemRow(job: Job, isSelected: Boolean, now: Long, onClick: () ->
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                .clickable(onClick = onClick)
+                .background(if (isSelected || isTicked == true) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                .jobPress(isTicked, onClick, onLongClick)
                 .heightIn(min = 60.dp)
                 .padding(horizontal = 8.dp, vertical = 8.dp)
         ) {
-            JobWords(job, now)
+            JobWords(job, now, isTicked)
         }
         RowDivider()
     }

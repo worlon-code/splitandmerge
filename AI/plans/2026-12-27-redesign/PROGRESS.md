@@ -1,6 +1,6 @@
 # Redesign progress
 
-Branch `redesign/build`. Plan: `BUILD_PLAN.md`. Every feature: `AI/FEATURE_CHECKLIST.md` (280 rows).
+Branch `redesign/build`. Plan: `BUILD_PLAN.md`. Every feature: `AI/FEATURE_CHECKLIST.md` (289 rows).
 This file is updated after every step. "Tested" means a test ran and passed, with its run number.
 
 ## Steps
@@ -15,10 +15,10 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 6 | Default tracks, then Rename | Done | 52141953659, 52144188805 |
 | 7 | Settings, updates, rules, logs, licences, Help | Done | 52144188805 |
 | 8 | Second design everywhere, light and dark, phone and tablet | Done | 52144188805 |
-| 9 | Colour as a choice of its own in both designs: eight ready ones and your own | @@C | @@CR |
-| 10 | A short tour on the first start | @@C | @@CR |
-| 11 | Guides and walkthrough for both designs | @@W | @@WR |
-| 12 | Everything tested again, "after" filled in the checklist | @@W | @@WR |
+| 9 | Colour as a choice of its own in both designs: eight ready ones and your own | Done | 52150165554 |
+| 10 | A short tour on the first start | Done | 52150165554 |
+| 11 | Guides and walkthrough for both designs | Done | 52150165554 |
+| 12 | Everything tested again, "after" filled in the checklist | Done | 52150165554 |
 
 ## Decisions
 
@@ -27,7 +27,6 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
   four extras later, unused screens deleted).
 - 2026-12-27, owner: the progress display has its own design in each look. Teal has a ring, Amber has a row of numbered
   part blocks that fill up.
-
 - 2026-12-27, owner: light and dark in both designs, and colours to choose in both, blue above all. Colour is now separate from
   the design. The designs were called Teal and Amber until then; they are now **Classic** and **Blocks**.
 - 2026-12-27, owner: update the walkthrough for both designs. That is the Help guides and `app_walkthrough.py`.
@@ -44,9 +43,21 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52144188805 | Steps 2 to 8 on an emulator, with pictures | 168 passed, 1 failed (a mistake in the test itself, fixed) |
 | 52146078009 | First run of the test that presses every button | 61 passed, 2 failed, both mistakes in the test; the run then stopped |
 | 52147415576 | Colour choice and tour, unit tests | 614 passed, 0 failed |
+| 52147434239 | Colour choice and tour on an emulator, with pictures | 209 passed, 2 failed: a red or orange card looked like an error (fixed), and a mistake in a test |
+| 52150165554 | Everything, commit 47de53f | 614 unit and 211 device tests passed, release build passed, Android 15 walkthrough 20 passed, 0 failed. Android 14 walkthrough 141 passed, 3 failed: Open folder, Start on a tablet (both real, see below) and a wrong word in the script |
+| 52158013362 | Those three parts again, commit 9f7badd | 34 passed, 2 failed. The Blocks part passed; the log now says why a tap did nothing |
+| 52160767651 | Splitting and tablet problems, commit c6b5f57 | 14 passed, 1 failed. Open folder passed; the taskbar was over the Start button |
+
+The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
+does not have. That says nothing about 0.0.18.
 
 ## Bugs found on the way
 
+- Open folder on the result pages did nothing but show a message: Android refuses the request when a permission is passed
+  on with it. New code of this branch, fixed.
+- On a tablet, the taskbar was over the bottom buttons of every sheet, so Start in the last look before a split could not be
+  tapped. New code of this branch for Split, older for the other sheets. The sheets now keep their buttons above it.
+- With red or orange as the chosen colour, cards and "Done" had nearly the colour of an error. They are nearly grey now.
 - The progress page read two values before they existed, so opening it would have crashed. New code of this branch, fixed.
 - 0.0.18: adding a cleanup rule with a pattern that is not valid closed the form and lost the text. The form now stays open
   and says what is wrong.

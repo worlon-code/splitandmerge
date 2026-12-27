@@ -13,7 +13,7 @@
 - Choose the colour of the app: eight ready ones, or mix your own. It works in both designs, in light and in dark.
 - A short tour when the app opens for the first time, with a Skip button.
 - Progress has its own design in each design: a ring in Classic, and numbered blocks that fill up in Blocks.
-- A Jobs tab with every job, with filters, and "Clear finished". Home, Jobs and Settings are in a bar at the bottom, or at the side on a tablet.
+- A Jobs tab with every job, with filters, and "Clear finished". Select several jobs to cancel or delete them together. Home, Jobs and Settings are in a bar at the bottom, or at the side on a tablet.
 - "Open folder" on a finished split or merge.
 - Cleanup rules can be tried on a name, step by step, on a phone too.
 

@@ -86,7 +86,8 @@ internal val helpTopics = listOf(
         listOf(
             "Home starts everything: Split, Merge, Smooth seeking, Default tracks and Rename.",
             "What is running now is on Home too, with its progress. Tap it for more.",
-            "Jobs lists everything you did. Tap a finished job to open, share or check its files."
+            "Jobs lists everything you did. Tap a finished job to open, share or check its files.",
+            "To cancel or delete several jobs at once, press and hold one in Jobs, then tap the others. Deleting only takes them off the list. Your videos stay."
         )
     ),
     HelpTopic(

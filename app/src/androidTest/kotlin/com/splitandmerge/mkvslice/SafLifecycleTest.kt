@@ -181,6 +181,7 @@ class SafLifecycleTest {
         }
 
         override suspend fun deleteFinished() = Unit
+        override suspend fun deleteEnded(ids: List<String>) = Unit
         override suspend fun deleteById(id: String) {
             jobs.remove(id)
         }

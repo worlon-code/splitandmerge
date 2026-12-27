@@ -82,7 +82,7 @@ class JobService : Service() {
 
     /** Id of the newest start request. Only touched on the main thread. */
     private var lastStartId = 0
-    private var currentJobId: String? = null
+    @Volatile private var currentJobId: String? = null
     private var currentJobType: com.splitandmerge.mkvslice.domain.model.JobType? = null
 
     /** Per-job coroutine handle — cancelled and joined by [cancelRunningJob] (A3). */
@@ -97,14 +97,10 @@ class JobService : Service() {
         lastStartId = startId
         val action = intent?.action
         if (action == ACTION_CANCEL) {
-            val jobId = intent.getStringExtra(EXTRA_JOB_ID)
-            if (jobId != null && jobId == currentJobId) {
-                serviceScope.launch { cancelRunningJob(jobId) }
-            } else {
-                serviceScope.launch {
-                    if (jobId != null) cancelWaitingJob(jobId)
-                    withContext(Dispatchers.Main) { if (!isProcessing) stopSelf(startId) }
-                }
+            val jobIds = intent.getStringArrayExtra(EXTRA_JOB_IDS)?.toSet() ?: setOfNotNull(intent.getStringExtra(EXTRA_JOB_ID))
+            serviceScope.launch {
+                cancelJobs(jobIds)
+                withContext(Dispatchers.Main) { if (!isProcessing) stopSelf(startId) }
             }
         } else {
             if (!isProcessing) {
@@ -153,6 +149,11 @@ class JobService : Service() {
                 }
 
                 currentJobId = nextJob.id
+                // It may have been cancelled right after the look above
+                if (jobDao.getById(nextJob.id)?.status != JobStatus.QUEUED) {
+                    currentJobId = null
+                    continue
+                }
                 currentJobType = nextJob.type
                 updateNotification(jobNotificationText(nextJob, finishedParts = 0), 0)
 
@@ -298,6 +299,12 @@ class JobService : Service() {
         stopSelf(startId)
     }
 
+    /** The waiting jobs go first, or the next of them would start as soon as the running one stops. */
+    private suspend fun cancelJobs(jobIds: Set<String>) {
+        jobIds.forEach { if (it != currentJobId) cancelWaitingJob(it) }
+        currentJobId?.let { if (it in jobIds) cancelRunningJob(it) }
+    }
+
     /** Takes a job that has not started yet out of the queue. */
     private suspend fun cancelWaitingJob(jobId: String) {
         val job = jobDao.getById(jobId) ?: return
@@ -435,6 +442,9 @@ class JobService : Service() {
         const val NOTIFICATION_ID = 1001
         const val ACTION_CANCEL = "com.splitandmerge.mkvslice.CANCEL_JOB"
         const val EXTRA_JOB_ID = "extra_job_id"
+
+        /** Several jobs to cancel at once, in place of [EXTRA_JOB_ID]. */
+        const val EXTRA_JOB_IDS = "extra_job_ids"
 
         /** How long a job may take to let go when Android ends the background work. */
         private const val TIME_LIMIT_STOP_MS = 3_000L

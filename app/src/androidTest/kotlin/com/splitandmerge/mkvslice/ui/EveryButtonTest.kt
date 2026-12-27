@@ -26,10 +26,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.splitandmerge.mkvslice.data.db.entity.CleanupPatternEntity
@@ -221,6 +223,57 @@ class EveryButtonTest {
         }
         verify(exactly = 2) { viewModel.handleIntent(LibraryIntent.RowTapped("Sample One")) }
         verify(exactly = 2) { viewModel.handleIntent(LibraryIntent.ClearFinished) }
+    }
+
+    @Test
+    fun severalJobsAreCancelledOrDeletedTogether() {
+        val jobs = listOf(
+            job("Sample One", JobType.SPLIT, JobStatus.RUNNING), job("Sample Two", JobType.MERGE, JobStatus.QUEUED),
+            job("Sample Three", JobType.SMOOTH, JobStatus.DONE), failedSplit
+        )
+        val viewModel = mockk<LibraryViewModel>(relaxed = true) {
+            every { state } returns MutableStateFlow(LibraryState(jobs, isInitialLoad = false))
+            every { orphanJournals } returns MutableStateFlow(emptyList())
+            every { navigationEvents } returns emptyFlow()
+            every { rollbackMessages } returns emptyFlow()
+        }
+        inBothLooks({ JobsScreen(viewModel, isTablet = false, {}, {}, {}, {}) }) {
+            // Press and hold, then tap the others
+            find(named("Sample One") and hasClickAction()).performTouchInput { longClick() }
+            sees("1 selected")
+            tap("Sample Two")
+            tap("Sample Three")
+            sees("3 selected")
+            tap("Cancel 2 jobs")
+            sees("Cancel 2 jobs?", "Your videos and finished parts stay where they are")
+            tap("Keep")
+            sees("3 selected")
+            tap("Cancel 2 jobs")
+            tap("Cancel jobs")
+            doesNotSee("selected")
+
+            tap("More")
+            tap("Select jobs")
+            tap("Select all")
+            sees("4 selected")
+            tap("Delete 2 jobs")
+            sees("Delete 2 jobs from the list?", "2 selected jobs still run or wait")
+            tap("Delete")
+            doesNotSee("selected")
+
+            // Only what the list shows is chosen, and Close leaves everything as it is
+            tap("More")
+            tap("Select jobs")
+            tap("Select all")
+            tap("Failed")
+            sees("1 selected")
+            tap("Select none")
+            tap("Close")
+            tap("All")
+        }
+        verify(exactly = 2) { viewModel.handleIntent(LibraryIntent.CancelJobs(listOf("Sample One", "Sample Two"))) }
+        verify(exactly = 2) { viewModel.handleIntent(LibraryIntent.DeleteJobs(listOf("Sample Three", "Sample Four"))) }
+        verify(exactly = 0) { viewModel.handleIntent(match { it is LibraryIntent.RowTapped }) }
     }
 
     @Test

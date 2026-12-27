@@ -1,11 +1,14 @@
 package com.splitandmerge.mkvslice.ui.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,6 +53,26 @@ fun JobsScreen(
     val state by viewModel.state.collectAsState()
     var selectedJobId by rememberSaveable { mutableStateOf<String?>(null) }
     var filter by rememberSaveable { mutableStateOf(JobFilter.ALL) }
+    // The jobs that are ticked, or null when none are being selected
+    var ticked by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    val shown = state.jobs.filter(filter::matches)
+    // Only what the list shows, so that nothing out of sight is cancelled or deleted
+    val chosen = shown.filter { it.id in ticked.orEmpty() }
+    val selectionBar: @Composable (Modifier) -> Unit = { modifier ->
+        SelectionBar(
+            chosen = chosen,
+            onCancel = { jobs ->
+                viewModel.handleIntent(LibraryIntent.CancelJobs(jobs.map { it.id }))
+                ticked = null
+            },
+            onDelete = { jobs ->
+                viewModel.handleIntent(LibraryIntent.DeleteJobs(jobs.map { it.id }))
+                ticked = null
+            },
+            modifier = modifier
+        )
+    }
+    BackHandler(enabled = ticked != null) { ticked = null }
 
     LibraryNavigation(
         viewModel = viewModel,
@@ -63,14 +86,30 @@ fun JobsScreen(
         if (isTablet) MainRail(MainTab.JOBS, onSelectTab)
         Scaffold(
             topBar = {
-                AppTopBar("Jobs", actions = {
-                    ClearFinishedMenu(
-                        finished = state.jobs.count { it.status == JobStatus.DONE },
-                        onClear = { viewModel.handleIntent(LibraryIntent.ClearFinished) }
-                    )
-                })
+                if (ticked == null) {
+                    AppTopBar("Jobs", actions = {
+                        JobsMenu(
+                            canSelect = shown.isNotEmpty(),
+                            onSelect = { ticked = emptyList() },
+                            finished = state.jobs.count { it.status == JobStatus.DONE },
+                            onClear = { viewModel.handleIntent(LibraryIntent.ClearFinished) }
+                        )
+                    })
+                } else {
+                    val hasAll = chosen.size == shown.size
+                    AppTopBar(selectionTitle(chosen.size), onBack = { ticked = null }, isClose = true, actions = {
+                        QuietButton(
+                            if (hasAll) "Select none" else "Select all",
+                            onClick = { ticked = if (hasAll) emptyList() else shown.map { it.id } }
+                        )
+                    })
+                }
             },
-            bottomBar = { if (!isTablet) MainBottomBar(MainTab.JOBS, onSelectTab) }
+            bottomBar = {
+                if (!isTablet) {
+                    if (ticked == null) MainBottomBar(MainTab.JOBS, onSelectTab) else selectionBar(Modifier.navigationBarsPadding())
+                }
+            }
         ) { padding ->
             Row(modifier = Modifier.fillMaxSize().padding(padding)) {
                 Column(modifier = Modifier.weight(if (isTablet) 0.45f else 1f)) {
@@ -80,13 +119,27 @@ fun JobsScreen(
                     }
                     FilterRow(filters, filter) { filter = it }
                     JobList(
-                        state = state,
-                        filter = filter,
-                        selectedJobId = selectedJobId.takeIf { isTablet },
+                        jobs = shown,
+                        isLoading = state.isInitialLoad,
+                        emptyText = filter.emptyText,
+                        selectedJobId = selectedJobId.takeIf { isTablet && ticked == null },
+                        ticked = ticked,
                         onJobClick = { job ->
-                            if (isTablet) selectedJobId = job.id else viewModel.handleIntent(LibraryIntent.RowTapped(job.id))
-                        }
+                            val before = ticked
+                            if (before != null) ticked = if (job.id in before) before - job.id else before + job.id
+                            if (isTablet) {
+                                selectedJobId = job.id
+                            } else if (before == null) {
+                                viewModel.handleIntent(LibraryIntent.RowTapped(job.id))
+                            }
+                        },
+                        onJobLongClick = { job ->
+                            ticked = listOf(job.id)
+                            if (isTablet) selectedJobId = job.id
+                        },
+                        modifier = Modifier.weight(1f)
                     )
+                    if (isTablet && ticked != null) selectionBar(Modifier)
                 }
                 if (isTablet) {
                     JobDetailPane(state.jobs.find { it.id == selectedJobId }, viewModel.jobActions(), Modifier.weight(0.55f))
@@ -109,20 +162,28 @@ private fun FilterRow(filters: List<JobFilter>, selected: JobFilter, onSelect: (
 }
 
 @Composable
-private fun JobList(state: LibraryState, filter: JobFilter, selectedJobId: String?, onJobClick: (Job) -> Unit) {
+private fun JobList(
+    jobs: List<Job>,
+    isLoading: Boolean,
+    emptyText: String,
+    selectedJobId: String?,
+    ticked: List<String>?,
+    onJobClick: (Job) -> Unit,
+    onJobLongClick: (Job) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val now = System.currentTimeMillis()
-    val jobs = state.jobs.filter(filter::matches)
     // Without keys, or a long list holds on to the job that was on top, and a new one stays hidden above it
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
     ) {
-        if (state.isInitialLoad) {
+        if (isLoading) {
             items(3) { ShimmerJobRow() }
         } else if (jobs.isEmpty()) {
             item {
                 Text(
-                    text = filter.emptyText,
+                    text = emptyText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp)
@@ -132,10 +193,11 @@ private fun JobList(state: LibraryState, filter: JobFilter, selectedJobId: Strin
             jobs.groupBy { jobDay(it.createdAt, now) }.forEach { (day, ofDay) ->
                 item { SectionTitle(day) }
                 items(ofDay) { job ->
+                    val isTicked = ticked?.contains(job.id)
                     if (job.isActive) {
-                        ActiveJobCard(job, isSelected = job.id == selectedJobId, now = now) { onJobClick(job) }
+                        ActiveJobCard(job, job.id == selectedJobId, now, isTicked, { onJobLongClick(job) }) { onJobClick(job) }
                     } else {
-                        JobItemRow(job, isSelected = job.id == selectedJobId, now = now) { onJobClick(job) }
+                        JobItemRow(job, job.id == selectedJobId, now, isTicked, { onJobLongClick(job) }) { onJobClick(job) }
                     }
                 }
             }
@@ -144,11 +206,19 @@ private fun JobList(state: LibraryState, filter: JobFilter, selectedJobId: Strin
 }
 
 @Composable
-private fun ClearFinishedMenu(finished: Int, onClear: () -> Unit) {
+private fun JobsMenu(canSelect: Boolean, onSelect: () -> Unit, finished: Int, onClear: () -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     var isAsking by remember { mutableStateOf(false) }
     IconButton(onClick = { isOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
     DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        DropdownMenuItem(
+            text = { Text("Select jobs") },
+            enabled = canSelect,
+            onClick = {
+                isOpen = false
+                onSelect()
+            }
+        )
         DropdownMenuItem(
             text = { Text("Clear finished") },
             enabled = finished > 0,

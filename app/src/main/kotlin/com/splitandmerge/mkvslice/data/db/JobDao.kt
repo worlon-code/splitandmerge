@@ -127,6 +127,10 @@ interface JobDao {
     @Query("DELETE FROM jobs WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    /** Takes these jobs off the list. One that runs or waits stays, because the service still works with it. */
+    @Query("DELETE FROM jobs WHERE id IN (:ids) AND status NOT IN ('QUEUED', 'RUNNING')")
+    suspend fun deleteEnded(ids: List<String>)
+
     /** Takes the jobs that ended well off the list. Failed and cancelled ones can still be retried, so they stay. */
     @Query("DELETE FROM jobs WHERE status = 'DONE'")
     suspend fun deleteFinished()

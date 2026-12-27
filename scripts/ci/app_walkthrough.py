@@ -1030,7 +1030,69 @@ def cancel_while_reading():
     end = wait_job([SPLIT_DONE, "failed", "Error"], 60)
     check("cancel while reading: the next job runs", end == SPLIT_DONE, str(end))
     crashed("cancel_while_reading")
-    shell(f"rm -f {DEV}/endless.mkv")
+
+
+def hold(label):
+    """Presses and holds what has [label] in its name."""
+    n = wait(label, 10, contains=True)
+    if not n:
+        raise LookupError(f"'{label}' is not on the screen; it shows {texts()[:40]}")
+    shell(f"input swipe {n.xy[0]} {n.xy[1]} {n.xy[0]} {n.xy[1]} 900")
+    time.sleep(1)
+
+
+@step
+def several_jobs_at_once():
+    """Cancels one running and two waiting jobs together, then deletes the three together."""
+    push_long_video("endless", hours=20, crf=32)
+    names = ("batch0", "batch1", "batch2")  # no other job has these names
+    shell(f"mv {DEV}/endless.mkv {DEV}/batch0.mkv")
+    for name in names[1:]:
+        new_copy(f"{name}.mkv")
+    start()
+    for name in names:
+        queue_split(f"{name}.mkv")
+        wait("Cancel job" if name == "batch0" else "Remove from queue", 10)
+        tap("Close")
+    tap("Jobs")
+    hold("batch2")
+    for name in ("batch1", "batch0"):
+        tap(name, contains=True)
+    screen("84_jobs_selected")
+    check("several jobs: a long press and two taps select three", find("3 selected") is not None, str(texts())[:300])
+    tap("Cancel 3 jobs")
+    screen("85_cancel_several")
+    tap("Keep")
+    check("several jobs: Keep leaves them all as they are",
+          tuple(job_status(name) for name in names) == ("RUNNING", "QUEUED", "QUEUED"), str(texts())[:300])
+    tap("Cancel 3 jobs")
+    tap("Cancel jobs")
+    got = [wait_status(name, ("CANCELLED", "DONE", "FAILED"), 20) for name in names]
+    screen("86_several_cancelled")
+    check("several jobs: all three are cancelled, and none of them ran in between",
+          got == ["CANCELLED"] * 3 and not parts_of("batch1") and not parts_of("batch2"), str(got))
+
+    files = set(files_on_device(OUT)) | set(files_on_device(DEV))
+    tap("More")
+    tap("Select jobs")
+    for name in names:
+        tap(name, contains=True)
+    tap("Delete 3 jobs")
+    screen("87_delete_several")
+    tap("Delete")
+    time.sleep(1)
+    screen("88_several_deleted")
+    check("several jobs: all three are off the list, and other jobs stay",
+          not any(find(name, contains=True) for name in names) and find("No jobs yet.") is None, str(texts())[:300])
+    after = set(files_on_device(OUT)) | set(files_on_device(DEV))
+    check("several jobs: every video and finished part is still there", after == files, str(files ^ after)[:300])
+
+    start()
+    queue_split("batch1.mkv")
+    end = wait_job([SPLIT_DONE, "failed", "Error"], 60)
+    check("several jobs: a new job runs after that", end == SPLIT_DONE, str(end))
+    crashed("several_jobs_at_once")
+    shell(f"rm -f {DEV}/batch0.mkv {DEV}/batch1.mkv {DEV}/batch2.mkv")
 
 
 @step
@@ -1475,6 +1537,19 @@ def the_blocks_design():
         tap("Jobs")
         t = screen("67_blocks_jobs", scrolls=1)
         check(b + "Jobs lists what was done", len(t) > 4, str(t)[:300])
+        files = set(files_on_device(OUT))
+        tap("More")
+        tap("Select jobs")
+        tap("Select all")
+        screen("68_blocks_jobs_selected")
+        n = next((n for n in nodes() if re.fullmatch(r"Delete \d+ jobs?", n.text or "")), None)
+        if check(b + "all jobs can be selected", n is not None, str(texts())[:300]):
+            tap_node(n)
+            tap("Delete")
+            time.sleep(1)
+            screen("69_blocks_jobs_deleted")
+            check(b + "all of them are deleted together, and the videos stay",
+                  find("No jobs yet.") is not None and set(files_on_device(OUT)) == files, str(texts())[:300])
         crashed("the_blocks_design")
     finally:
         choose_design("Classic")
@@ -1557,7 +1632,15 @@ def tablet_problems():
         tap("Show technical details", scrolls=2)
         time.sleep(1)
         t = screen("78_tablet_failed_details")
-        check("tablet: a failed job opens its details", got == "FAILED" and "Show technical details" in t and find("Hide technical details") is not None, f"{got} {str(t)[:200]}")
+        check("tablet: a failed job opens its details", got == "FAILED" and "Hide technical details" in t, f"{got} {str(t)[:200]}")
+
+        tap("Jobs")
+        hold("lost")
+        screen("79_tablet_job_selected")
+        check("tablet: Delete below the list can be tapped", tap_away("Delete 1 job", "1 selected"), "")
+        tap("Delete")
+        time.sleep(1)
+        check("tablet: the selected job is off the list", find("lost", contains=True) is None, str(texts())[:300])
 
         shell(f"mv {OUT} {OUT}_away")
         start()

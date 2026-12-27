@@ -27,7 +27,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -253,6 +255,26 @@ class LooksScreenshotTest {
     fun jobsOnATablet() {
         val viewModel = library()
         draw("jobs", tablet, before = { composeTestRule.onNodeWithText("Sample Movie Two", substring = true).performClick() }) { JobsScreen(viewModel, isTablet = true, {}, {}, {}, {}) }
+    }
+
+    private fun selectThree() {
+        listOf("Sample Movie One", "Sample Show S01E03", "Sample Clip Three").forEachIndexed { index, name ->
+            val row = composeTestRule.onNodeWithText(name, substring = true)
+            if (index == 0) row.performTouchInput { longClick() } else row.performClick()
+            composeTestRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun selectedJobsOnAPhone() {
+        val viewModel = library()
+        draw("jobs_selected", phone, before = ::selectThree) { JobsScreen(viewModel, isTablet = false, {}, {}, {}, {}) }
+    }
+
+    @Test
+    fun selectedJobsOnATablet() {
+        val viewModel = library()
+        draw("jobs_selected", tablet, before = ::selectThree) { JobsScreen(viewModel, isTablet = true, {}, {}, {}, {}) }
     }
 
     // ---------------------------------------------------------------- Split

@@ -37,6 +37,10 @@ sealed interface LibraryIntent {
     data class RetryJob(val jobId: String) : LibraryIntent
     data class ResumeJob(val jobId: String) : LibraryIntent
     data class DeleteJob(val jobId: String) : LibraryIntent
+    /** Stops the ones that run and takes the ones that wait out of the queue. */
+    data class CancelJobs(val jobIds: List<String>) : LibraryIntent
+    /** Takes the ones that ended off the list. Their videos stay. */
+    data class DeleteJobs(val jobIds: List<String>) : LibraryIntent
     /** Takes every finished job off the list. Its videos stay. */
     data object ClearFinished : LibraryIntent
 }
@@ -225,6 +229,15 @@ class LibraryViewModel @Inject constructor(
                 is LibraryIntent.DeleteJob -> {
                     jobDao.deleteById(intent.jobId)
                 }
+                is LibraryIntent.CancelJobs -> {
+                    val cancel = Intent(context, JobService::class.java).apply {
+                        action = JobService.ACTION_CANCEL
+                        putExtra(JobService.EXTRA_JOB_IDS, intent.jobIds.toTypedArray())
+                    }
+                    context.startService(cancel)
+                }
+                // Older Android takes at most 999 values in one statement
+                is LibraryIntent.DeleteJobs -> intent.jobIds.chunked(500).forEach { jobDao.deleteEnded(it) }
                 LibraryIntent.ClearFinished -> jobDao.deleteFinished()
             }
         }

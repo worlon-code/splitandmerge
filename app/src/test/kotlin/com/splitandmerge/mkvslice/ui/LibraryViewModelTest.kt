@@ -180,6 +180,26 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun severalJobsAreDeletedInOneGoAndNoFileIsTouched() = runTest {
+        every { mockDao.observeAll() } returns flowOf(emptyList())
+        val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
+        val ids = List(501) { "job $it" }
+        viewModel.handleIntent(LibraryIntent.DeleteJobs(ids))
+        coVerify(exactly = 1) { mockDao.deleteEnded(ids.take(500)) }
+        coVerify(exactly = 1) { mockDao.deleteEnded(ids.drop(500)) }
+        verify(exactly = 0) { mockFileSystem.delete(any()) }
+    }
+
+    @Test
+    fun severalJobsAreCancelledWithOneRequest() = runTest {
+        every { mockDao.observeAll() } returns flowOf(emptyList())
+        val viewModel = LibraryViewModel(mockDao, mockDefaultTrackFileResultDao, mockFileSystem, mockContext)
+        viewModel.handleIntent(LibraryIntent.CancelJobs(listOf("a", "b")))
+        verify(exactly = 1) { mockContext.startService(any()) }
+        coVerify(exactly = 0) { mockDao.deleteEnded(any()) }
+    }
+
+    @Test
     fun test_init_isInitialLoadTrue() = runTest {
         val flow = kotlinx.coroutines.flow.MutableSharedFlow<List<JobEntity>>()
         every { mockDao.observeAll() } returns flow

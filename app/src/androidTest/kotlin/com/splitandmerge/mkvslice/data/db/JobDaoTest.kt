@@ -177,6 +177,14 @@ class JobDaoTest {
     }
 
     @Test
+    fun deletingSeveralJobsLeavesTheOnesAtWorkAndTheRest() = runBlocking {
+        JobStatus.entries.forEach { dao.upsert(failedJob(JobType.SPLIT).copy(id = it.name, status = it)) }
+        dao.upsert(failedJob(JobType.SPLIT).copy(id = "other"))
+        dao.deleteEnded(JobStatus.entries.map { it.name })
+        assertEquals(setOf("QUEUED", "RUNNING", "other"), dao.observeAll().first().map { it.id }.toSet())
+    }
+
+    @Test
     fun theFilesOfEachJobAreCounted() = runBlocking {
         val split = failedJob(JobType.SPLIT).copy(id = "split")
         val merge = failedJob(JobType.MERGE).copy(id = "merge")
