@@ -476,6 +476,15 @@ def app_log(lines):
     print("  LOGCAT " + "\n  LOGCAT ".join(x[:300] for x in out.splitlines() if not skip.search(x)))
 
 
+def review_split(name=None):
+    """From the split page to its last look at all of the choices."""
+    wait("How to split", 25)
+    tap("Start split", contains=True, scrolls=4)
+    ok = wait("Ready to split", 10) is not None
+    t = screen(name) if name else texts()
+    check("split: the last look has every choice", ok and all(any(w == x or w in x for x in t) for w in ("Name", "How", "Result", "Each part", "Save to")), str(t)[:400])
+
+
 def split_job(tag, byte=False, leave_out=None):
     start()
     tap("New Split")
@@ -483,34 +492,22 @@ def split_job(tag, byte=False, leave_out=None):
     pick_file("AA_In", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
     time.sleep(3)
     t = screen(f"{tag}_2_after_pick", scrolls=1)
-    if "Configure Split" in t:
-        tap("Configure Split", scrolls=2)
-        time.sleep(1)
-    t = screen(f"{tag}_3_config", scrolls=2)
+    check(f"{tag}: the split page opens with the video", "How to split" in t and any(" audio" in x for x in t), str(t)[:300])
     check(f"{tag}: config hides raw storage links", not any("content://" in x for x in t),
           "; ".join(x for x in t if "content://" in x)[:160])
     if leave_out:
-        tap("Choose", scrolls=3)
+        tap("Audio and subtitles", contains=True, scrolls=3)
         t = screen(f"{tag}_3a_tracks", scrolls=2)
         tap(leave_out, contains=True, scrolls=2)
-        for _ in range(3):
-            if any(x.startswith("Kept:") for x in texts()):
-                break
-            scroll(False)
+        tap("Done", scrolls=2)
         t = screen(f"{tag}_3b_left_out")
-        check(f"{tag}: says what is kept", any(x.startswith("Kept:") for x in t), str(t)[:200])
+        check(f"{tag}: says what is kept", any("Kept:" in x for x in t), str(t)[:200])
     if byte:
         for _ in range(3):
             scroll(False)
-        sw = [n for n in nodes() if n.cls in ("Switch", "CheckBox") or "Transport" in n.text]
-        print("  switches:", [(n.cls, n.text, n.b) for n in sw])
-        target = next((n for n in sw if n.cls in ("Switch", "CheckBox")), None)
-        if target:
-            tap_node(target)
-        else:
-            lab = find("Transport (byte-exact) split")
-            shell(f"input tap {SIZE[0] - 90} {lab.xy[1]}")
-            time.sleep(1)
+        tap("Exact byte copy", contains=True)
+        check(f"{tag}: says that the parts will not play", any("will not play on their own" in x for x in texts()), str(texts())[:300])
+        tap("By size")
         # The sample is about 2 MB, so 1 MB a part gives several parts
         tap("MB")
         field = next((n for n in nodes() if n.cls == "EditText"), None)
@@ -523,10 +520,8 @@ def split_job(tag, byte=False, leave_out=None):
                 back()
             time.sleep(1)
         screen(f"{tag}_3b_config_byte", scrolls=1)
-    tap("Continue", scrolls=4)
-    time.sleep(1)
-    screen(f"{tag}_4_confirm", scrolls=1)
-    tap("Start Lossless Split", scrolls=3)
+    review_split(f"{tag}_4_confirm")
+    tap("Start")
     end = wait_job(["Completed Successfully", "Failed", "Error", "couldn't"], 150)
     screen(f"{tag}_5_result", scrolls=1)
     if end != "Completed Successfully":
@@ -810,11 +805,9 @@ def failed_job_and_retry():
     tap("New Split")
     pick_file("AA_In", "gone.mkv")
     time.sleep(3)
-    tap("Configure Split", scrolls=2)
-    tap("Continue", scrolls=4)
-    time.sleep(1)
+    review_split()
     shell(f"mv {f} {f}.bak")
-    tap("Start Lossless Split", scrolls=3)
+    tap("Start")
     end = wait_job(["Completed Successfully", "Failed", "Error"], 60)
     screen("61_failed_progress")
     check("failed job: says that it failed", end in ("Failed", "Error"), str(end))
@@ -860,10 +853,8 @@ def queue_split(name):
     the jobs before this one go on."""
     tap("New Split")
     pick_file("AA_In", name)
-    tap("Configure Split", 25, scrolls=2)
-    tap("Continue", scrolls=4)
-    time.sleep(1)
-    tap("Start Lossless Split", scrolls=3)
+    review_split()
+    tap("Start")
 
 
 def job_status(name):
@@ -1010,7 +1001,7 @@ def open_from_another_app():
     for name, prepare in (("closed", lambda: shell(f"am force-stop {PKG}")), ("open", start)):
         prepare()
         print("  view:", shell(view).replace("\n", " / ")[:300])
-        n = wait("Configure Split", 20)
+        n = wait("How to split", 25)
         t = screen(f"84_opened_while_{name}")
         check(f"open from another app: its video shows, with this app {name}",
               bool(n) and any("defaults" in x for x in t), str(t)[:300])
@@ -1196,7 +1187,7 @@ def split_several():
     pick_files("AA_In", ["My.Show.S01E01.1080p.WEB-DL.x264.mkv", "defaults.mkv"])
     time.sleep(3)
     t = screen("65_several_1", scrolls=3)
-    if not check("several videos: one screen for all of them", "Split Several Videos" in t, str(t)[:300]):
+    if not check("several videos: one screen for all of them", "Same for all" in t, str(t)[:300]):
         return
     check("several videos: the button counts them", "Split 2 videos" in t, str(t)[-300:])
     tap("Split 2 videos")
@@ -1416,11 +1407,8 @@ def tablet():
             pick_file("AA_In", "My.Show.S01E01.1080p.WEB-DL.x264.mkv")
             time.sleep(3)
             t = screen("74_tablet_after_pick")
-            check(f"tablet: the button '{button}' opens a video", "Configure Split" in t, str(t)[:200])
+            check(f"tablet: the button '{button}' opens a video", "How to split" in t, str(t)[:200])
         seen += t
-        if "Configure Split" in t:
-            tap("Configure Split", scrolls=2)
-            time.sleep(1)
         seen += screen("75_tablet_split_config")
         for label, name in ((None, "library"), ("Title Cleanup Patterns", "cleanup"), ("Rename Videos", "rename")):
             start()
@@ -1453,11 +1441,9 @@ def tablet_problems():
         start()
         tap("New Split")
         pick_file("AA_In", "lost.mkv")
-        tap("Configure Split", 25, scrolls=2)
-        tap("Continue", scrolls=4)
-        time.sleep(1)
+        review_split()
         shell(f"rm {DEV}/lost.mkv")
-        tap("Start Lossless Split", scrolls=3)
+        tap("Start")
         wait("Recent", 40)
         got = wait_status("lost", ("FAILED",), 20)
         tap("lost", contains=True)
@@ -1472,19 +1458,16 @@ def tablet_problems():
         start()
         tap("New Split")
         pick_file("AA_In", "defaults.mkv")
-        tap("Configure Split", 25, scrolls=2)
+        wait("How to split", 25)
+        tap("Start split", contains=True, scrolls=2)
         time.sleep(2)
         t = screen("79_tablet_folder_gone")
-        if "Folder unavailable" not in t and find("Continue"):
-            tap("Continue", scrolls=2)
-            time.sleep(2)
-            t = screen("79_tablet_folder_gone_2")
         check("tablet: a missing output folder gets a message", "Folder unavailable" in t, str(t)[:300])
         shell(f"mv {OUT}_away {OUT}")
         if "Folder unavailable" in t:
             tap("Cancel")
-            tap("Continue", scrolls=2)
-            check("tablet: the split goes on when the folder is back", wait("Confirm Split", 10) is not None)
+            tap("Start split", contains=True, scrolls=2)
+            check("tablet: the split goes on when the folder is back", wait("Ready to split", 10) is not None)
 
         start(clear=True)
         # After its data is cleared, the app can stay on its opening logo for a while on a slow emulator
