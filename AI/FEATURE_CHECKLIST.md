@@ -34,28 +34,28 @@ What the "after" column says, per screen:
 
 | Screen | IDs | Features | Passed on a screen | Logic passed | Pictures only | Not run, or failed |
 |---|---|---|---|---|---|---|
-| Start, permissions, opening from outside | APP | 14 | 5 | 3 | 0 | 6 |
-| Home / Library | HOME | 28 | 17 | 6 | 2 | 3 |
-| Job details sheet | JOB | 10 | 7 | 2 | 0 | 1 |
+| Start, permissions, opening from outside | APP | 14 | 11 | 3 | 0 | 0 |
+| Home / Library | HOME | 28 | 20 | 6 | 2 | 0 |
+| Job details sheet | JOB | 10 | 8 | 2 | 0 | 0 |
 | File details | DET | 7 | 1 | 6 | 0 | 0 |
 | Split setup (normal split) | SPL | 23 | 7 | 15 | 1 | 0 |
 | Split setup (exact byte copy) | BYTE | 9 | 3 | 6 | 0 | 0 |
-| Split confirm | CONF | 6 | 3 | 1 | 0 | 2 |
-| Split several videos | MANY | 11 | 4 | 6 | 0 | 1 |
-| Progress and job running | PROG | 20 | 16 | 1 | 0 | 3 |
+| Split confirm | CONF | 6 | 5 | 1 | 0 | 0 |
+| Split several videos | MANY | 11 | 5 | 6 | 0 | 0 |
+| Progress and job running | PROG | 20 | 19 | 1 | 0 | 0 |
 | Split result | SRES | 10 | 6 | 3 | 0 | 1 |
 | Merge: order parts | MRG | 12 | 6 | 6 | 0 | 0 |
-| Merge: name and folder | MCFG | 6 | 2 | 3 | 0 | 1 |
-| Merge: outcome and result screen | MRES | 12 | 6 | 3 | 2 | 1 |
-| Smooth seeking | SMO | 26 | 15 | 6 | 3 | 2 |
-| Set default tracks | DEF | 20 | 11 | 6 | 2 | 1 |
-| Rename videos | REN | 24 | 11 | 10 | 1 | 2 |
-| Settings | SET | 16 | 9 | 5 | 0 | 2 |
+| Merge: name and folder | MCFG | 6 | 2 | 4 | 0 | 0 |
+| Merge: outcome and result screen | MRES | 12 | 7 | 3 | 2 | 0 |
+| Smooth seeking | SMO | 26 | 17 | 6 | 3 | 0 |
+| Set default tracks | DEF | 20 | 11 | 7 | 2 | 0 |
+| Rename videos | REN | 24 | 13 | 10 | 1 | 0 |
+| Settings | SET | 16 | 11 | 5 | 0 | 0 |
 | Update checker | UPD | 8 | 2 | 6 | 0 | 0 |
-| Title cleanup patterns | CLN | 14 | 3 | 9 | 0 | 2 |
+| Title cleanup patterns | CLN | 14 | 5 | 9 | 0 | 0 |
 | Diagnostic logs | LOG | 11 | 3 | 7 | 1 | 0 |
 | Open source notices and Help | OSS | 5 | 5 | 0 | 0 | 0 |
-| **All** | | **292** | **142** | **110** | **12** | **28** |
+| **All** | | **292** | **167** | **112** | **12** | **1** |
 
 ## Not features today, so not listed
 
@@ -113,7 +113,7 @@ What the "after" column says, per screen:
 | HOME-24 | Jobs tab: All, Running, Done, Failed, Cancelled | Only those jobs show | screen test: EveryButtonTest "jobsAreFilteredAndCleared"<br>unit: JobTextTest "everyJobIsFoundUnderOneFilterBesidesAll" | both | new, approved on 2026-12-27 | passed |
 | HOME-25 | Jobs tab: "Clear finished" | Asks first, then takes finished jobs off the list; the videos stay | screen test: EveryButtonTest "jobsAreFilteredAndCleared"<br>unit: LibraryViewModelTest "clearFinishedOnlyTakesFinishedJobsOffTheList" | both | new, approved on 2026-12-27 | passed |
 | HOME-26 | Jobs tab: press and hold a job, or menu, "Select jobs" | Jobs get a tick box; a tap ticks or unticks; the title counts them; "Select all", "Select none" and Close; only shown jobs count | screen test: EveryButtonTest "severalJobsAreCancelledOrDeletedTogether"<br>pictures: LooksScreenshotTest "selectedJobsOnAPhone", "selectedJobsOnATablet" | both | new, asked for by the owner on 2026-12-28 | passed |
-| HOME-27 | Jobs tab: "Cancel" for several jobs | Asks first; the ones that run or wait stop, with none of them starting in between, and stay in the list as Cancelled | screen test: EveryButtonTest "severalJobsAreCancelledOrDeletedTogether"<br>unit: LibraryViewModelTest "severalJobsAreCancelledWithOneRequest"<br>walkthrough: "several jobs: all three are cancelled, and none of them ran in between" | both | new, asked for by the owner on 2026-12-28 | FAILED: several jobs: all three are cancelled, and none of them ran in between |
+| HOME-27 | Jobs tab: "Cancel" for several jobs | Asks first; the ones that run or wait stop, with none of them starting in between, and stay in the list as Cancelled | screen test: EveryButtonTest "severalJobsAreCancelledOrDeletedTogether"<br>unit: LibraryViewModelTest "severalJobsAreCancelledWithOneRequest"<br>walkthrough: "several jobs: all three are cancelled, and none of them ran in between" | both | new, asked for by the owner on 2026-12-28 | passed |
 | HOME-28 | Jobs tab: "Delete" for several jobs | Asks first; the ones that ended leave the list, videos and finished parts stay; a job that runs or waits stays until it is cancelled | screen test: EveryButtonTest "severalJobsAreCancelledOrDeletedTogether"<br>device: JobDaoTest "deletingSeveralJobsLeavesTheOnesAtWorkAndTheRest"<br>unit: LibraryViewModelTest "severalJobsAreDeletedInOneGoAndNoFileIsTouched"<br>walkthrough: "several jobs: every video and finished part is still there" | both | new, asked for by the owner on 2026-12-28 | passed |
 
 ### Job details sheet
@@ -242,7 +242,7 @@ What the "after" column says, per screen:
 | ID | What the user does | Expected result | Automated test | Phone/tablet | Before redesign | After redesign |
 |---|---|---|---|---|---|---|
 | SRES-01 | Open a finished split | Number of parts and each part's name and size | walkthrough: "10_split: job finishes"<br>unit: SplitResultViewModelTest "test_loadResult_jobExistsWithParts_emitsOutputsList" | both | passed | passed |
-| SRES-02 | Play the parts / check them | Parts hold every frame once and keep every track | walkthrough: "split: parts hold every frame once"<br>walkthrough: "split: parts keep every track" | both | passed | FAILED: split: parts hold every frame once, split: parts keep every track |
+| SRES-02 | Play the parts / check them | Parts hold every frame once and keep every track | walkthrough: "split: parts hold every frame once"<br>walkthrough: "split: parts keep every track" | both | passed | passed |
 | SRES-03 | Tap Share on a part | Android's share list; a message if the file is gone | walkthrough: "split result: Share opens something" | both | passed | passed |
 | SRES-04 | Tap Merge these parts back | The merge list with these parts | walkthrough: "split result: Merge back lists the parts"<br>unit: MergeOrderViewModelTest "test_openedFromASplit_startsWithItsParts" | both | passed | passed |
 | SRES-05 | Do the same for a split made by an old version | A message says how to add the parts by hand | _logic only_ · unit: MergeOrderViewModelTest "test_openedFromAnOldSplit_saysHowToAddThem" | both | logic tests passed | logic tests passed |

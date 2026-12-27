@@ -68,7 +68,10 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52177689012 | Device tests, commit a5b495c | 221 passed, 0 failed |
 | 52180710974 | Tablet problems, with the width of a sheet, commit b24b683 | 14 passed, 0 failed |
 | 52171967424 | First run of the phone test on Android 14 and 16, commit 2c3a8f4 | Stopped after 70 minutes, with most steps done. 4 checks failed on Android 14 and 5 on Android 16. The test left parts of one step in the way of the next, and `adb pull` lost files on Android 16; both are fixed in the test. One was the emulator's encoder, which stopped answering, so its job failed before it was cancelled |
-| 52180709018 | Second run of the phone test, seven steps on Android 14 and 16, commit b24b683 | 91 passed, 2 failed on each. One was the bug K-084; for the other, the test did not wait until the files app had listed the files |
+| 52180709018 | Second run of the phone test, seven steps on Android 14 and 16, commit b24b683 | 91 passed, 2 failed on each. One was the bug K-084; the other was the test itself, which leaves out names on the phone that it does not know, and it did not know its own "My Show" files |
+| 52185717625 | Unit tests after fixing K-084 and K-085, commit 666f002 | 628 passed, 0 failed |
+| 52185738024 | Device tests, with a new one for K-084, commit 666f002 | 222 passed, 0 failed |
+| 52185750216 | Phone test on Android 14 and 16, a split and several jobs, commit 666f002 | 23 passed, 1 failed on each: Open folder, the test's own mistake named above |
 
 The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
 does not have. That says nothing about 0.0.18.
