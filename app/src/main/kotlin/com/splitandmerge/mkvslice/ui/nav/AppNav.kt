@@ -20,6 +20,8 @@ import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsViewModel
 import com.splitandmerge.mkvslice.ui.library.LibraryScreen
 import com.splitandmerge.mkvslice.ui.library.LibraryScreenTablet
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
+import com.splitandmerge.mkvslice.ui.library.JobsScreen
+import com.splitandmerge.mkvslice.ui.library.MainTab
 import com.splitandmerge.mkvslice.ui.mergeconfig.MergeConfigScreen
 import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderScreen
 import com.splitandmerge.mkvslice.ui.mergeorder.MergeOrderViewModel
@@ -105,7 +107,9 @@ fun AppNav(
                         nav.navigate(Routes.mergeResult(jobId))
                     },
                     onStartSplitManyFlow = { uris -> nav.navigate(Routes.splitMany(uris)) },
-                    onStartSmoothFlow = { nav.navigate(Routes.SMOOTH) }
+                    onStartSmoothFlow = { nav.navigate(Routes.SMOOTH) },
+                    onStartRenameFlow = { nav.navigate(Routes.RENAME_VIDEOS) },
+                    onOpenJobs = { nav.navigate(Routes.JOBS) }
                 )
             } else {
                 LibraryScreen(
@@ -124,9 +128,29 @@ fun AppNav(
                         nav.navigate(Routes.mergeResult(jobId))
                     },
                     onStartSplitManyFlow = { uris -> nav.navigate(Routes.splitMany(uris)) },
-                    onStartSmoothFlow = { nav.navigate(Routes.SMOOTH) }
+                    onStartSmoothFlow = { nav.navigate(Routes.SMOOTH) },
+                    onStartRenameFlow = { nav.navigate(Routes.RENAME_VIDEOS) },
+                    onOpenJobs = { nav.navigate(Routes.JOBS) }
                 )
             }
+        }
+
+        composable(Routes.JOBS) { entry ->
+            val nav = ScreenNav(navController, entry)
+            JobsScreen(
+                viewModel = hiltViewModel(),
+                isTablet = isTablet,
+                onSelectTab = { tab ->
+                    when (tab) {
+                        MainTab.HOME -> nav.popBackStack(Routes.LIBRARY, inclusive = false)
+                        MainTab.JOBS -> {}
+                        MainTab.SETTINGS -> nav.navigate(Routes.SETTINGS)
+                    }
+                },
+                onNavigateToJobDetail = { nav.navigate(Routes.jobProgress(it)) },
+                onNavigateToSplitResult = { nav.navigate(Routes.splitResult(it)) },
+                onNavigateToMergeResult = { nav.navigate(Routes.mergeResult(it)) }
+            )
         }
 
         composable(
@@ -250,7 +274,11 @@ fun AppNav(
                         }
                     }
                 },
-                onCancelOrBack = { nav.popBackStack(Routes.LIBRARY, false) }
+                // Back to the list that the job was opened from
+                onCancelOrBack = {
+                    val isFromJobs = navController.previousBackStackEntry?.destination?.route == Routes.JOBS
+                    nav.popBackStack(if (isFromJobs) Routes.JOBS else Routes.LIBRARY, inclusive = false)
+                }
             )
         }
 

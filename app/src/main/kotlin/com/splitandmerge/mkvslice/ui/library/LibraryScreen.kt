@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,18 +15,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CallMerge
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -62,7 +57,9 @@ fun LibraryScreen(
     onNavigateToSplitResult: (String) -> Unit,
     onNavigateToMergeResult: (String) -> Unit,
     onStartSplitManyFlow: (uris: List<String>) -> Unit = {},
-    onStartSmoothFlow: () -> Unit = {}
+    onStartSmoothFlow: () -> Unit = {},
+    onStartRenameFlow: () -> Unit = {},
+    onOpenJobs: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsState()
     val jobs = state.jobs
@@ -75,127 +72,33 @@ fun LibraryScreen(
         onNavigateToMergeResult = onNavigateToMergeResult
     )
     val pickFileToSplit = rememberSplitFilePicker(onStartSplitFlow, onStartSplitManyFlow)
+    val tasks = homeTasks(pickFileToSplit, onStartMergeFlow, onStartSmoothFlow, onStartDefaultTracksFlow, onStartRenameFlow)
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Video Splitter", fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = onNavigateToSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Settings")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             )
         },
-        floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                FloatingActionButton(
-                    onClick = onStartSmoothFlow,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.FastForward, contentDescription = "Smooth Seeking")
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Smooth seeking")
-                    }
-                }
-                FloatingActionButton(
-                    onClick = onStartDefaultTracksFlow,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Flag, contentDescription = "Set Default Tracks")
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Set defaults")
-                    }
-                }
-                FloatingActionButton(
-                    onClick = onStartMergeFlow,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.CallMerge, contentDescription = "New Merge")
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Merge")
-                    }
-                }
-                FloatingActionButton(
-                    onClick = pickFileToSplit,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.CallSplit, contentDescription = "New Split")
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Split")
-                    }
+        bottomBar = {
+            MainBottomBar(MainTab.HOME) { tab ->
+                when (tab) {
+                    MainTab.HOME -> {}
+                    MainTab.JOBS -> onOpenJobs()
+                    MainTab.SETTINGS -> onNavigateToSettings()
                 }
             }
         }
     ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
-        ) {
-            if (state.isInitialLoad) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp)
-                ) {
-                    item {
-                        Text(
-                            text = "Recent Jobs",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        )
-                    }
-                    items(3) {
-                        ShimmerJobRow()
-                    }
-                }
-            } else if (jobs.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No recent jobs. Tap Split or Merge to start.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    // The last job can be scrolled up from under the buttons
-                    contentPadding = PaddingValues(bottom = 280.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp)
-                ) {
-                    item {
-                        Text(
-                            text = "Recent Jobs",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        )
-                    }
-                    items(jobs) { job ->
-                        JobItemRow(job = job, onClick = { viewModel.handleIntent(LibraryIntent.RowTapped(job.id)) })
-                    }
-                }
-            }
-        }
+        HomeContent(
+            state = state,
+            tasks = tasks,
+            selectedJobId = null,
+            onJobClick = { viewModel.handleIntent(LibraryIntent.RowTapped(it.id)) },
+            onSeeAll = onOpenJobs,
+            modifier = Modifier.background(MaterialTheme.colorScheme.background).padding(padding)
+        )
     }
 }
 

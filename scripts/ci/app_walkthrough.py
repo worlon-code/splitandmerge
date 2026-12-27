@@ -708,7 +708,7 @@ def default_tracks_without_room():
 def set_default_tracks(name, src, tag):
     """Makes the English audio the default one."""
     start()
-    tap("Set defaults", contains=True)
+    tap("Default tracks", contains=True)
     time.sleep(1)
     screen(f"{tag}_1_home")
     tap("Select MKV File")
@@ -1402,7 +1402,7 @@ def tablet():
             seen += screen(name)
             crashed(name)
         start()
-        n = find("Set defaults", contains=True) or find("Set Default Tracks", contains=True)
+        n = find("Default tracks", contains=True) or find("Set Default Tracks", contains=True)
         if n:
             tap_node(n)
             seen += screen("73_tablet_defaults")

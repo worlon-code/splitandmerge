@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+⚡ IMPROVEMENTS
+- A new home screen with a large button for each task, and no more floating buttons over the list.
+- A Jobs tab with every job. Home, Jobs and Settings are in a bar at the bottom, or at the side on a tablet.
+
 ---
 
 ## [0.0.17] — 2026-12-27
