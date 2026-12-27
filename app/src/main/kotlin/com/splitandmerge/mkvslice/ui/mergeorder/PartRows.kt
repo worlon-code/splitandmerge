@@ -51,8 +51,8 @@ import com.splitandmerge.mkvslice.ui.components.AppCard
 import com.splitandmerge.mkvslice.ui.components.RowDivider
 import com.splitandmerge.mkvslice.ui.components.Tag
 import com.splitandmerge.mkvslice.ui.components.Tone
-import com.splitandmerge.mkvslice.ui.theme.AppLook
-import com.splitandmerge.mkvslice.ui.theme.LocalAppLook
+import com.splitandmerge.mkvslice.theme.AppLook
+import com.splitandmerge.mkvslice.theme.LocalAppLook
 
 /**
  * The parts in the order they are joined. The handle of a row drags it, and a tap on the handle opens

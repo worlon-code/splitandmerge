@@ -43,8 +43,8 @@ import com.splitandmerge.mkvslice.ui.components.StatsCard
 import com.splitandmerge.mkvslice.ui.components.Tone
 import com.splitandmerge.mkvslice.ui.filedetails.clock
 import com.splitandmerge.mkvslice.ui.progress.PieceState
-import com.splitandmerge.mkvslice.ui.theme.AppLook
-import com.splitandmerge.mkvslice.ui.theme.LocalAppLook
+import com.splitandmerge.mkvslice.theme.AppLook
+import com.splitandmerge.mkvslice.theme.LocalAppLook
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 /** The parts to merge, in their order. A tablet in the first look has what they add up to on the right. */

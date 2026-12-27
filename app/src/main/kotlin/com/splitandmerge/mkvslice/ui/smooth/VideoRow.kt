@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.splitandmerge.mkvslice.ui.components.AppCard
 import com.splitandmerge.mkvslice.ui.components.Tag
 import com.splitandmerge.mkvslice.ui.components.Tone
-import com.splitandmerge.mkvslice.ui.theme.AppLook
-import com.splitandmerge.mkvslice.ui.theme.LocalAppLook
+import com.splitandmerge.mkvslice.theme.AppLook
+import com.splitandmerge.mkvslice.theme.LocalAppLook
 
 /** One video: whether it is chosen, how far apart its jumps are, and whether it needs a new copy. */
 @Composable

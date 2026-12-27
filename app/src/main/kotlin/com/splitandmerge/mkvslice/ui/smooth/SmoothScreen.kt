@@ -46,8 +46,8 @@ import com.splitandmerge.mkvslice.ui.components.SideButton
 import com.splitandmerge.mkvslice.ui.components.SidePane
 import com.splitandmerge.mkvslice.ui.components.StatsCard
 import com.splitandmerge.mkvslice.ui.components.Tone
-import com.splitandmerge.mkvslice.ui.theme.AppLook
-import com.splitandmerge.mkvslice.ui.theme.LocalAppLook
+import com.splitandmerge.mkvslice.theme.AppLook
+import com.splitandmerge.mkvslice.theme.LocalAppLook
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 /** Re-encodes one or several videos, so that a player can jump anywhere in them at once. */

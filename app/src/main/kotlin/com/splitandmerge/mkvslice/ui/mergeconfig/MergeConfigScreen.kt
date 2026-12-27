@@ -39,8 +39,8 @@ import com.splitandmerge.mkvslice.ui.mergeorder.MergePart
 import com.splitandmerge.mkvslice.ui.mergeorder.lengthOf
 import com.splitandmerge.mkvslice.ui.mergeorder.tracksText
 import com.splitandmerge.mkvslice.ui.progress.PieceState
-import com.splitandmerge.mkvslice.ui.theme.AppLook
-import com.splitandmerge.mkvslice.ui.theme.LocalAppLook
+import com.splitandmerge.mkvslice.theme.AppLook
+import com.splitandmerge.mkvslice.theme.LocalAppLook
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 /** The name and the folder of the new video. [parts] is what the page before knows about them, for the summary. */
