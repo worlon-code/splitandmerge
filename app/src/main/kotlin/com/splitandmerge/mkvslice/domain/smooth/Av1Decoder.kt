@@ -28,11 +28,18 @@ object Av1Decoder {
     }
 
     /** The name of the phone's chip decoder for AV1 at this size, or null when it has none. */
-    fun chipName(width: Int, height: Int): String? =
+    fun chipName(width: Int, height: Int): String? = ChipDecoder.name(MIME_TYPE, width, height)
+}
+
+/** The decoders that are part of the phone's chip. Android's own programs are not. */
+object ChipDecoder {
+
+    /** The name of the first one for this kind of video and size, or null when there is none. */
+    fun name(mimeType: String, width: Int, height: Int): String? =
         MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-            .filter { !it.isEncoder && MIME_TYPE in it.supportedTypes && !it.isProgram() }
+            .filter { !it.isEncoder && mimeType in it.supportedTypes && !it.isProgram() }
             .firstOrNull { info ->
-                val sizes = info.getCapabilitiesForType(MIME_TYPE).videoCapabilities
+                val sizes = info.getCapabilitiesForType(mimeType).videoCapabilities
                 sizes != null && takes(width, height) { w, h -> sizes.isSizeSupported(w, h) }
             }?.name
 

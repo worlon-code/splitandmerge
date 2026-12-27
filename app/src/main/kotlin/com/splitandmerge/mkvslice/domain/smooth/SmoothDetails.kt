@@ -14,6 +14,7 @@ object SmoothDetails {
         add("Read with" to when (choice.decoder) {
             Av1Decoder.DAV1D -> "dav1d (software)"
             Av1Decoder.CHIP -> "The phone's AV1 chip"
+            DecoderChoice.CHIP_ALONE -> "The phone's video chip, straight to its encoder"
             else -> "FFmpeg's own choice"
         })
         why(choice)?.let { add("Why" to it) }

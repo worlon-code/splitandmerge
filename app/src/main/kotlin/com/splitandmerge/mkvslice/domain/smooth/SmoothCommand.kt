@@ -152,7 +152,7 @@ object SmoothCommand {
      * Null when that can't be true, because an encoder that counts pictures would then put the keyframes far
      * apart. The rate in the file's own header can be wrong too, so it only counts when a video can have it.
      */
-    private fun rateToldToEncoder(video: StreamInfo): Double? {
+    internal fun rateToldToEncoder(video: StreamInfo): Double? {
         val told = video.measuredFrameRate?.takeIf { it in POSSIBLE_RATES } ?: return null
         val stored = video.frameRate?.takeIf { it in POSSIBLE_RATES } ?: return told
         return told.takeIf { abs(1 - stored / told) <= 0.1 }

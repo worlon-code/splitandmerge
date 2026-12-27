@@ -55,7 +55,8 @@ class SmoothEncoder @Inject constructor(
     private val jobProgressTracker: JobProgressTracker,
     private val outputFolderValidator: OutputFolderValidator,
     private val settingsRepository: SettingsRepository,
-    private val decoderTrial: DecoderTrial
+    private val decoderTrial: DecoderTrial,
+    internal val chipEncoder: ChipEncoder
 ) {
 
     suspend fun run(jobId: String) = withContext(Dispatchers.IO) {
@@ -80,37 +81,48 @@ class SmoothEncoder @Inject constructor(
             checkOtherTracks(job, probe, result)
             val oldKeyframes = ffprobeEngine.keyframes(job.sourceUri).map { it.time }
 
-            var choice = decoderTrial.choose(
-                probe, ways.first(), FfmpegInput.pathOf(context, job.sourceUri), picture
-            ) { jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Checking) }
-
-            jobProgressTracker.setPhaseHint(jobId, null)
             val video = SmoothCommand.mainVideo(probe.streams)
             var used = ways.first()
-            val keep: suspend (SmoothWay) -> Unit = { way ->
-                used = way
-                jobDao.setDetails(jobId, SmoothDetails.of(video, choice, way))
-            }
-            try {
-                encodePicture(job, probe, ways, choice.decoder, picture, keep)
-            } catch (e: SmoothException) {
-                if (choice.decoder != Av1Decoder.CHIP) throw e
-                Timber.w("The chip could not read this video, so dav1d does")
-                decoderTrial.chipFailed(probe, ways.first())
-                choice = DecoderChoice(Av1Decoder.DAV1D, DecoderChoice.Reason.CHIP_FAILED)
-                encodePicture(job, probe, ways, Av1Decoder.DAV1D, picture, keep)
+            var choice = DecoderChoice(DecoderChoice.CHIP_ALONE)
+            // Only called with the picture in place
+            val finish: suspend () -> Unit = {
+                jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Finalizing)
+                covers.forEach { it.file.delete() }
+                covers = ffmpegEngine.extractAttachedFiles(
+                    source = FfmpegInput.pathOf(context, job.sourceUri),
+                    streams = probe.streams,
+                    dir = context.cacheDir,
+                    fonts = false // FFmpeg copies fonts by itself
+                )
+                join(job, probe, picture, covers, result)
+                picture.delete()
+                checkResult(result, probe, oldKeyframes)
             }
 
-            jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Finalizing)
-            covers = ffmpegEngine.extractAttachedFiles(
-                source = FfmpegInput.pathOf(context, job.sourceUri),
-                streams = probe.streams,
-                dir = context.cacheDir,
-                fonts = false // FFmpeg copies fonts by itself
-            )
-            join(job, probe, picture, covers, result)
-            picture.delete()
-            checkResult(result, probe, oldKeyframes)
+            val chipDidIt = chipEncoder.canTake(probe) && onTheChipAlone(job, probe, used, picture, finish) {
+                jobDao.setDetails(jobId, SmoothDetails.of(video, choice, used))
+            }
+            if (!chipDidIt) {
+                choice = decoderTrial.choose(
+                    probe, ways.first(), FfmpegInput.pathOf(context, job.sourceUri), picture
+                ) { jobProgressTracker.setPhaseHint(jobId, JobPhaseHint.Checking) }
+
+                jobProgressTracker.setPhaseHint(jobId, null)
+                val keep: suspend (SmoothWay) -> Unit = { way ->
+                    used = way
+                    jobDao.setDetails(jobId, SmoothDetails.of(video, choice, way))
+                }
+                try {
+                    encodePicture(job, probe, ways, choice.decoder, picture, keep)
+                } catch (e: SmoothException) {
+                    if (choice.decoder != Av1Decoder.CHIP) throw e
+                    Timber.w("The chip could not read this video, so dav1d does")
+                    decoderTrial.chipFailed(probe, ways.first())
+                    choice = DecoderChoice(Av1Decoder.DAV1D, DecoderChoice.Reason.CHIP_FAILED)
+                    encodePicture(job, probe, ways, Av1Decoder.DAV1D, picture, keep)
+                }
+                finish()
+            }
 
             // Saving can move the file, so its size is read first
             val resultBytes = result.length()
@@ -145,6 +157,37 @@ class SmoothEncoder @Inject constructor(
             result.delete()
             covers.forEach { it.file.delete() }
             jobProgressTracker.setPhaseHint(jobId, null)
+        }
+    }
+
+    /**
+     * Tries the fastest way, up to a new video that passed its check. False when it did not work, and then
+     * nothing of it is left. FFmpeg gets its turn after that.
+     */
+    private suspend fun onTheChipAlone(
+        job: JobEntity, probe: ProbeResult, way: SmoothWay, picture: File, finish: suspend () -> Unit, onStart: suspend () -> Unit
+    ): Boolean {
+        jobProgressTracker.setPhaseHint(job.id, null)
+        onStart()
+        Timber.i("Encoding the picture with %s at %d bits per second, on the chip alone", way.codec, way.bitsPerSecond)
+        val started = System.nanoTime()
+        try {
+            chipEncoder.encode(job.sourceUri, probe, way, picture) { seconds, speed ->
+                showProgress(job.id, seconds, probe.format.durationSeconds, speed)
+            }
+            val taken = (System.nanoTime() - started) / 1e9
+            val old = SmoothCommand.mainVideo(probe.streams)
+            val new = SmoothCommand.mainVideo(ffprobeEngine.probe(picture.path).streams)
+            check(new.width == old.width && new.height == old.height) { "the picture became ${new.width} x ${new.height}" }
+            finish()
+            rememberSpeed(probe, taken)
+            return true
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (e is EngineError.InsufficientStorage) throw e
+            Timber.w(e, "The chip alone could not do it, so FFmpeg does")
+            picture.delete()
+            return false
         }
     }
 
