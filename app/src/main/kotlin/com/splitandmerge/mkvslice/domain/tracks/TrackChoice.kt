@@ -45,7 +45,7 @@ object TrackChoice {
 
     private fun canLeaveOut(stream: StreamInfo) = stream.codecType == "audio" || stream.codecType == "subtitle"
 
-    private fun languageName(code: String?): String? {
+    internal fun languageName(code: String?): String? {
         val language = LanguageNormaliser.normalizeLang(code)
         if (language == "und") return null
         // Names are looked up by the two-letter code, where a language has one
@@ -62,7 +62,7 @@ object TrackChoice {
         else -> codec.uppercase(Locale.ENGLISH)
     }
 
-    private fun channelsText(channels: Int): String = when (channels) {
+    internal fun channelsText(channels: Int): String = when (channels) {
         1 -> "mono"
         2 -> "stereo"
         6 -> "5.1"

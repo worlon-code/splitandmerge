@@ -6,10 +6,9 @@ object Routes {
     const val JOBS = "jobs"
     const val DEFAULT_TRACKS_FLOW = "default_tracks_flow"
     const val FILE_DETAILS = "file_details?uri={uri}&filename={filename}"
-    const val SPLIT_CONFIG = "split_config?uri={uri}&filename={filename}&sizeBytes={sizeBytes}&durationSec={durationSec}"
+    const val SPLIT_CONFIG = "split_config?uri={uri}&filename={filename}"
     const val SPLIT_MANY = "split_many?uris={uris}"
     const val SMOOTH = "smooth_seeking"
-    const val SPLIT_CONFIRM = "split_confirm"
     const val JOB_PROGRESS = "job_progress/{jobId}"
     const val SPLIT_RESULT = "split_result/{jobId}"
     const val MERGE_ORDER = "merge_order?fromJob={fromJob}"
@@ -42,7 +41,7 @@ object Routes {
 
     fun urisFrom(argument: String?): List<String> = argument.orEmpty().split("\n").filter { it.isNotBlank() }
 
-    fun splitConfig(uri: String, filename: String, sizeBytes: Long, durationSec: Double): String {
-        return "split_config?uri=${android.net.Uri.encode(uri)}&filename=${android.net.Uri.encode(filename)}&sizeBytes=$sizeBytes&durationSec=$durationSec"
+    fun splitConfig(uri: String, filename: String): String {
+        return "split_config?uri=${android.net.Uri.encode(uri)}&filename=${android.net.Uri.encode(filename)}"
     }
 }

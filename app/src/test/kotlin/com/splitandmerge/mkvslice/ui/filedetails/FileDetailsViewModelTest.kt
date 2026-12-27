@@ -100,28 +100,6 @@ class FileDetailsViewModelTest {
     }
 
     @Test
-    fun test_probeSuccess_sizeAndLengthCanBeReadWithoutASubscriber() = runTest {
-        coEvery { mockEngine.probe("content://test") } returns ProbeResult(
-            format = FormatInfo(
-                filename = "test.mkv",
-                nbStreams = 0,
-                formatName = "matroska",
-                durationSeconds = 120.0,
-                sizeBytes = 1024L,
-                bitRate = 100L
-            ),
-            streams = emptyList()
-        )
-
-        val viewModel = FileDetailsViewModel(mockEngine)
-        viewModel.probeFile("content://test", "test.mkv")
-
-        // AppNav hands these on to the split screen
-        assertEquals(1024L, viewModel.fileDetails.value?.sizeBytes)
-        assertEquals(120.0, viewModel.fileDetails.value?.durationSec ?: 0.0, 0.0)
-    }
-
-    @Test
     fun test_probeFailure_setsLoadingFalse_setsError() = runTest {
         coEvery { mockEngine.probe("content://test") } throws RuntimeException("Probe failed")
 

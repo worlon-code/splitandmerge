@@ -56,9 +56,7 @@ import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsViewModel
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
-import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreenTablet
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
-import com.splitandmerge.mkvslice.ui.splitconfirm.SplitConfirmScreen
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksFlowScreen
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksViewModel
 import com.splitandmerge.mkvslice.ui.defaulttracks.DefaultTracksUiState
@@ -303,8 +301,12 @@ class ScreenshotTest {
                 VideoSplitterTheme(darkTheme = false) {
                     SplitConfigScreen(
                         viewModel = mockSplitConfigViewModel,
+                        isTablet = false,
                         onBack = {},
-                        onConfirm = {}
+                        onOpenDetails = {},
+                        onPickedAnother = { _, _ -> },
+                        onPickedSeveral = {},
+                        onStarted = {}
                     )
                 }
             }

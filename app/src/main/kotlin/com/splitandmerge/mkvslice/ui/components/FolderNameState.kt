@@ -2,6 +2,9 @@ package com.splitandmerge.mkvslice.ui.components
 
 import android.content.Context
 import android.net.Uri
+import android.os.Environment
+import android.os.StatFs
+import android.provider.DocumentsContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -30,3 +33,27 @@ private fun askForFolderName(context: Context, address: String): String? = try {
 } catch (e: Exception) {
     null
 }
+
+/** The free bytes in the folder's storage, or null when Android doesn't tell. */
+@Composable
+fun rememberFreeSpace(address: String): Long? {
+    val free by produceState<Long?>(null, address) {
+        value = if (address.isEmpty()) null else withContext(Dispatchers.IO) { freeSpaceOf(address) }
+    }
+    return free
+}
+
+private fun freeSpaceOf(address: String): Long? = try {
+    // Such as "primary:Movies", or "1A2B-3C4D:Movies" on a card
+    val volume = DocumentsContract.getTreeDocumentId(Uri.parse(address)).substringBefore(':', "")
+    val path = when {
+        volume == "primary" -> Environment.getExternalStorageDirectory().path
+        CARD_NAME.matches(volume) -> "/storage/$volume"
+        else -> null
+    }
+    path?.let { StatFs(it).availableBytes }?.takeIf { it > 0 }
+} catch (e: Exception) {
+    null
+}
+
+private val CARD_NAME = Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")

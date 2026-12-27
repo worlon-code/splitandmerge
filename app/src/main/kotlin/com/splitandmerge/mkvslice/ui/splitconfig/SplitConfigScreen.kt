@@ -1,329 +1,259 @@
 package com.splitandmerge.mkvslice.ui.splitconfig
 
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.splitandmerge.mkvslice.domain.model.SplitMode
+import com.splitandmerge.mkvslice.domain.transport.TransportSplitter
+import com.splitandmerge.mkvslice.ui.components.AppCard
+import com.splitandmerge.mkvslice.ui.components.AppSheet
+import com.splitandmerge.mkvslice.ui.components.AppTopBar
 import com.splitandmerge.mkvslice.ui.components.FolderValidationDialog
-import com.splitandmerge.mkvslice.ui.components.PartsSlider
-import com.splitandmerge.mkvslice.ui.components.SizeField
-import com.splitandmerge.mkvslice.ui.components.rememberFolderName
+import com.splitandmerge.mkvslice.ui.components.LeadIcon
+import com.splitandmerge.mkvslice.ui.components.ListRow
+import com.splitandmerge.mkvslice.ui.components.MainButton
+import com.splitandmerge.mkvslice.ui.components.Note
+import com.splitandmerge.mkvslice.ui.components.OutputFolderCard
+import com.splitandmerge.mkvslice.ui.components.PageWithButton
+import com.splitandmerge.mkvslice.ui.components.PartsStepper
+import com.splitandmerge.mkvslice.ui.components.SectionTitle
+import com.splitandmerge.mkvslice.ui.components.Segments
+import com.splitandmerge.mkvslice.ui.components.SidePane
+import com.splitandmerge.mkvslice.ui.components.SwitchRow
+import com.splitandmerge.mkvslice.ui.filedetails.CantBeRead
+import com.splitandmerge.mkvslice.ui.filedetails.ReadingVideo
+import com.splitandmerge.mkvslice.ui.library.rememberSplitFilePicker
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The settings of a split. A tablet has them on the left, and what comes out on the right. */
 @Composable
 fun SplitConfigScreen(
     viewModel: SplitConfigViewModel,
+    isTablet: Boolean,
     onBack: () -> Unit,
-    onConfirm: () -> Unit
+    onOpenDetails: () -> Unit,
+    onPickedAnother: (uri: String, filename: String) -> Unit,
+    onPickedSeveral: (uris: List<String>) -> Unit,
+    onStarted: (jobId: String) -> Unit
 ) {
     val state by viewModel.state.collectAsState()
-    val validationResult by viewModel.validationResult.collectAsState()
-    val scrollState = rememberScrollState()
+    val folderProblem by viewModel.validationResult.collectAsState()
+    var choosesTracks by rememberSaveable { mutableStateOf(false) }
+    var reviews by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
-    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.updateOutputFolder(uri.toString())
-        }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) viewModel.updateOutputFolder(uri.toString())
     }
+    val pickAnother = rememberSplitFilePicker(onPickedAnother, onPickedSeveral)
+    val showTracks = !state.isByteSplit && state.tracks.isNotEmpty()
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Split Configuration", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            )
-        }
+        topBar = { AppTopBar("Split", onBack = onBack) },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(padding)
-                .padding(16.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(scrollState)
+        val settings: @Composable () -> Unit = {
+            FileCard(state, onOpenDetails)
+            SplitSettings(state, viewModel)
+        }
+        val output: @Composable () -> Unit = {
+            SectionTitle("Output")
+            NameField(state.baseName, viewModel::updateBaseName)
+            OutputFolderCard(state.outputFolder) { folderPicker.launch(null) }
+            if (showTracks) TracksCard(state) { choosesTracks = true }
+        }
+        val start: @Composable () -> Unit = {
+            StartButton(state, viewModel) { if (viewModel.isFolderReady()) reviews = true }
+        }
+
+        when {
+            state.isReading || state.readError != null -> Column(Modifier.padding(padding).padding(horizontal = 16.dp)) {
+                FileCard(state, onOpen = null)
+                val error = state.readError
+                if (error == null) ReadingVideo() else CantBeRead(error, viewModel::readVideo, pickAnother)
+            }
+            isTablet -> Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(padding).fillMaxSize()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "Transport (byte-exact) split",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    androidx.compose.material3.Switch(
-                        checked = state.isByteSplit,
-                        onCheckedChange = { viewModel.updateByteSplit(it) }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (state.isByteSplit) {
-                    Text(
-                        text = "Warning: Byte-split parts are NOT individually playable. They carry the ordinary .mkv extension but cannot be opened by media players until merged.",
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    )
-
-                    Text("Split Mode (Byte-exact)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = state.mode == SplitMode.SIZE_CAP_ONLY,
-                            onClick = { viewModel.updateMode(SplitMode.SIZE_CAP_ONLY) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                        ) {
-                            Text("Size Cap")
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, bottom = 16.dp)
+                ) { settings() }
+                SidePane(Modifier.weight(1f)) {
+                    if (choosesTracks && showTracks) {
+                        BackHandler { choosesTracks = false }
+                        TrackList(state, viewModel::keepTrack, onDone = { choosesTracks = false })
+                    } else {
+                        PageWithButton(margin = 0.dp, button = { start() }) {
+                            SectionTitle("Preview")
+                            SplitPreview(state)
+                            output()
                         }
-                        SegmentedButton(
-                            selected = state.mode == SplitMode.EXACT_PARTS,
-                            onClick = { viewModel.updateMode(SplitMode.EXACT_PARTS) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                        ) {
-                            Text("Parts")
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    if (state.mode == SplitMode.SIZE_CAP_ONLY) {
-                        val sizeCapError = viewModel.getByteSizeCapError()
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = state.byteSizeCapInput,
-                                onValueChange = { viewModel.updateByteSizeCapInput(it) },
-                                label = { Text("Max size per part") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                isError = sizeCapError != null,
-                                supportingText = sizeCapError?.let { { Text(it) } },
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            SingleChoiceSegmentedButtonRow(
-                                modifier = Modifier.width(130.dp)
-                            ) {
-                                SegmentedButton(
-                                    selected = state.byteSplitSizeUnit == SizeUnit.MB,
-                                    onClick = { viewModel.updateByteSplitSizeUnit(SizeUnit.MB) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                                ) {
-                                    Text("MB")
-                                }
-                                SegmentedButton(
-                                    selected = state.byteSplitSizeUnit == SizeUnit.GB,
-                                    onClick = { viewModel.updateByteSplitSizeUnit(SizeUnit.GB) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                                ) {
-                                    Text("GB")
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                    } else if (state.mode == SplitMode.EXACT_PARTS) {
-                        OutlinedTextField(
-                            value = if (state.partsCount > 0) state.partsCount.toString() else "",
-                            onValueChange = {
-                                val count = it.toIntOrNull() ?: 0
-                                viewModel.updatePartsCount(count)
-                            },
-                            label = { Text("Number of parts") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
-                } else {
-                    Text("Split Mode", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = state.mode == SplitMode.EXACT_PARTS,
-                            onClick = { viewModel.updateMode(SplitMode.EXACT_PARTS) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
-                        ) {
-                            Text("Parts")
-                        }
-                        SegmentedButton(
-                            selected = state.mode == SplitMode.SIZE_CAP_ONLY,
-                            onClick = { viewModel.updateMode(SplitMode.SIZE_CAP_ONLY) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
-                        ) {
-                            Text("Size Cap")
-                        }
-                        SegmentedButton(
-                            selected = state.mode == SplitMode.BOTH,
-                            onClick = { viewModel.updateMode(SplitMode.BOTH) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
-                        ) {
-                            Text("Both")
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    if (state.mode == SplitMode.EXACT_PARTS || state.mode == SplitMode.BOTH) {
-                        PartsSlider(state.partsCount, viewModel::updatePartsCount)
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
-
-                    if (state.mode == SplitMode.SIZE_CAP_ONLY || state.mode == SplitMode.BOTH) {
-                        SizeField(
-                            sizeGb = state.sizeCapGb,
-                            onSizeChange = { viewModel.updateSizeCap(it ?: 0f) },
-                            label = "Size Cap per Part (GB)",
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
-                }
-
-                OutlinedTextField(
-                    value = state.baseName,
-                    onValueChange = { viewModel.updateBaseName(it) },
-                    label = { Text("Output Base Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (!state.isByteSplit && state.tracks.isNotEmpty()) {
-                    TrackPicker(
-                        tracks = state.tracks,
-                        leftOut = state.leftOut,
-                        nothingLeft = state.nothingLeft,
-                        onKeep = viewModel::keepTrack
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-
-                Text("Output Folder", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(12.dp)
-                    ) {
-                        Icon(Icons.Default.Folder, contentDescription = "Folder")
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = rememberFolderName(state.outputFolder).ifEmpty { "Select Output Folder" },
-                            fontSize = 14.sp,
-                            color = if (state.outputFolder.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = { folderPicker.launch(null) }) {
-                            Icon(Icons.Default.Folder, contentDescription = "Change")
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Split Summary",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontSize = 16.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = splitSummary(
-                                state.predictedPartCount, state.predictedPartSizeGb, viewModel.isConfigValid(), state.isPartCountAGuess
-                            ),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontSize = 14.sp
-                        )
                     }
                 }
             }
-
-            Button(
-                onClick = { if (viewModel.isFolderReady()) onConfirm() },
-                enabled = viewModel.isConfigValid(),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-            ) {
-                Text("Continue", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            else -> PageWithButton(Modifier.padding(padding), button = { start() }) {
+                settings()
+                SplitPreview(state)
+                output()
             }
+        }
+    }
 
-            FolderValidationDialog(
-                validation = validationResult,
-                onPickAgain = {
-                    viewModel.onPickFolderAgain()
-                    folderPicker.launch(null)
-                },
-                onDismiss = {
-                    viewModel.dismissValidation()
-                }
+    if (!isTablet && choosesTracks && showTracks) {
+        AppSheet(onDismiss = { choosesTracks = false }) {
+            TrackList(
+                state, viewModel::keepTrack, onDone = { choosesTracks = false },
+                modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)
             )
         }
     }
+    if (reviews) {
+        SplitReviewSheet(state, onDismiss = { reviews = false }, onStart = { onStarted(viewModel.startSplitJob(context)) })
+    }
+    FolderValidationDialog(
+        validation = folderProblem,
+        onPickAgain = {
+            viewModel.onPickFolderAgain()
+            folderPicker.launch(null)
+        },
+        onDismiss = viewModel::dismissValidation
+    )
+}
+
+/** The video, with a way to everything that is in it. */
+@Composable
+private fun FileCard(state: SplitConfigState, onOpen: (() -> Unit)?) {
+    AppCard(onClick = onOpen, padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+        ListRow(
+            title = state.filename,
+            subtitle = state.videoLine,
+            lead = { LeadIcon(Icons.Default.Videocam) },
+            trailing = onOpen?.let { { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Video details") } }
+        )
+    }
+}
+
+@Composable
+private fun SplitSettings(state: SplitConfigState, viewModel: SplitConfigViewModel) {
+    AppCard {
+        SwitchRow(
+            title = "Exact byte copy",
+            hint = "Joins back bit for bit. The parts don't play alone.",
+            checked = state.isByteSplit,
+            onChange = viewModel::updateByteSplit
+        )
+    }
+    if (state.isByteSplit) {
+        Note(
+            "They look like ordinary videos, but no player can open them. Merge them all in this app to get the original back.",
+            title = "These parts will not play on their own"
+        )
+    }
+    SectionTitle("How to split")
+    if (!state.isByteSplit) {
+        HowToSplit(
+            isByNumber = state.isByNumber,
+            onByNumber = viewModel::splitByNumber,
+            parts = state.partsCount,
+            onParts = viewModel::updatePartsCount,
+            alsoUnderCap = state.alsoUnderCap,
+            onAlsoUnderCap = viewModel::keepUnderCap,
+            sizeGb = state.sizeCapGb,
+            onSize = viewModel::updateSizeCap
+        )
+        return
+    }
+    ByNumberOrSize(state.isByNumber, viewModel::splitByNumber)
+    if (state.isByNumber) {
+        PartsStepper(state.partsCount, 1..TransportSplitter.MAX_PARTS, viewModel::updatePartsCount)
+    } else {
+        ByteSizeField(state, viewModel)
+    }
+}
+
+/** The largest part of an exact byte copy, in MB or GB. */
+@Composable
+private fun ByteSizeField(state: SplitConfigState, viewModel: SplitConfigViewModel) {
+    val error = viewModel.getByteSizeCapError()
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = state.byteSizeCapInput,
+            onValueChange = viewModel::updateByteSizeCapInput,
+            label = { Text("Largest part") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+            modifier = Modifier.weight(1f)
+        )
+        Segments(
+            options = listOf("MB", "GB"),
+            selected = if (state.byteSplitSizeUnit == SizeUnit.MB) 0 else 1,
+            onSelect = { viewModel.updateByteSplitSizeUnit(if (it == 0) SizeUnit.MB else SizeUnit.GB) },
+            modifier = Modifier.padding(top = 12.dp).width(130.dp)
+        )
+    }
+}
+
+@Composable
+internal fun NameField(name: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = name,
+        onValueChange = onChange,
+        label = { Text("Name") },
+        isError = name.isBlank(),
+        supportingText = if (name.isBlank()) ({ Text("Enter a name for the parts") }) else null,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun StartButton(state: SplitConfigState, viewModel: SplitConfigViewModel, onClick: () -> Unit) {
+    val missing = viewModel.whatIsMissing()
+    if (missing != null) {
+        Text(missing, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    MainButton(
+        text = startSplitText(if (missing == null) state.predictedPartCount else 0, state.isPartCountAGuess),
+        onClick = onClick,
+        icon = Icons.AutoMirrored.Filled.CallSplit,
+        enabled = viewModel.isConfigValid(),
+        modifier = Modifier.fillMaxWidth()
+    )
 }

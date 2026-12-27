@@ -30,7 +30,15 @@ import com.splitandmerge.mkvslice.data.settings.AppLook
 import com.splitandmerge.mkvslice.domain.model.Job
 import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.model.JobType
+import com.splitandmerge.mkvslice.domain.model.SplitMode
+import com.splitandmerge.mkvslice.domain.tracks.TrackOption
+import com.splitandmerge.mkvslice.engine.StreamInfo
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
+import com.splitandmerge.mkvslice.ui.filedetails.FileDetails
+import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsScreen
+import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsUiState
+import com.splitandmerge.mkvslice.ui.filedetails.FileDetailsViewModel
+import com.splitandmerge.mkvslice.ui.filedetails.trackOf
 import com.splitandmerge.mkvslice.ui.library.JobActions
 import com.splitandmerge.mkvslice.ui.library.JobDetails
 import com.splitandmerge.mkvslice.ui.library.JobsScreen
@@ -38,6 +46,17 @@ import com.splitandmerge.mkvslice.ui.library.LibraryScreen
 import com.splitandmerge.mkvslice.ui.library.LibraryScreenTablet
 import com.splitandmerge.mkvslice.ui.library.LibraryState
 import com.splitandmerge.mkvslice.ui.library.LibraryViewModel
+import com.splitandmerge.mkvslice.ui.splitconfig.SizeUnit
+import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
+import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigState
+import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
+import com.splitandmerge.mkvslice.ui.splitconfig.SplitReview
+import com.splitandmerge.mkvslice.ui.splitconfig.TrackList
+import com.splitandmerge.mkvslice.ui.splitmany.SplitManyScreen
+import com.splitandmerge.mkvslice.ui.splitmany.SplitManyState
+import com.splitandmerge.mkvslice.ui.splitmany.SplitManyViewModel
+import com.splitandmerge.mkvslice.ui.splitmany.VideoCheck
+import com.splitandmerge.mkvslice.ui.splitmany.VideoToSplit
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -153,4 +172,103 @@ class LooksScreenshotTest {
         val viewModel = library()
         draw("jobs", tablet, before = { composeTestRule.onNodeWithText("Sample Movie Two", substring = true).performClick() }) { JobsScreen(viewModel, isTablet = true, {}, {}, {}, {}) }
     }
+
+    // ---------------------------------------------------------------- Split
+
+    private val tracks = listOf(
+        TrackOption(1, true, "English", "E-AC3, 5.1"), TrackOption(2, true, "Hindi", "AAC, stereo"),
+        TrackOption(3, false, "English", "Text (SRT)"), TrackOption(4, false, "Spanish", "Text (SRT), forced")
+    )
+
+    private val split = SplitConfigState(
+        uri = "content://film", filename = "Sample Movie One (2024) 1080p.mkv", baseName = "Sample Movie One (2024)",
+        fileSizeBytes = 15_246_000_000L, fileDurationSec = 7864.0, predictedPartCount = 3, predictedPartSizeGb = 4.7f,
+        isReading = false, videoLine = "14.20 GB · 2:11:04 · 1080p HEVC · 2 audio · 2 subtitles", tracks = tracks
+    )
+
+    private fun splitScreen(name: String, size: Size, state: SplitConfigState, missing: String? = null, before: () -> Unit = {}) {
+        val viewModel = mockk<SplitConfigViewModel>(relaxed = true) {
+            every { this@mockk.state } returns MutableStateFlow(state)
+            every { validationResult } returns MutableStateFlow(null)
+            every { isConfigValid() } returns (missing == null)
+            every { whatIsMissing() } returns missing
+            every { getByteSizeCapError() } returns null
+        }
+        draw(name, size, before) {
+            SplitConfigScreen(viewModel, size.isTablet, {}, {}, { _, _ -> }, {}, {})
+        }
+    }
+
+    @Test
+    fun splitOnAPhone() = splitScreen("split", phone, split, missing = "Choose a folder")
+
+    @Test
+    fun splitOnATablet() = splitScreen("split", tablet, split.copy(leftOut = setOf(2)))
+
+    @Test
+    fun tracksOnATablet() = splitScreen("split_tracks", tablet, split.copy(leftOut = setOf(2)), before = {
+        composeTestRule.onNodeWithText("Audio and subtitles").performClick()
+    })
+
+    @Test
+    fun byteSplitOnAPhone() = splitScreen(
+        "split_exact", phone,
+        split.copy(isByteSplit = true, mode = SplitMode.SIZE_CAP_ONLY, byteSizeCapInput = "700", byteSplitSizeUnit = SizeUnit.MB, predictedPartCount = 21, predictedPartSizeGb = 0.68f)
+    )
+
+    @Test
+    fun aVideoThatCantBeReadOnAPhone() =
+        splitScreen("split_unreadable", phone, split.copy(videoLine = "", readError = "Invalid data found when processing input"))
+
+    @Test
+    fun splitReviewOnAPhone() = draw("split_review", phone) { Surface { SplitReview(split.copy(leftOut = setOf(2)), {}, {}) } }
+
+    @Test
+    fun tracksOnAPhone() = draw("split_tracks", phone) {
+        Surface { TrackList(split.copy(leftOut = setOf(2)), { _, _ -> }, {}, Modifier.padding(20.dp)) }
+    }
+
+    private fun videoDetails(size: Size) {
+        val streams = listOf(
+            StreamInfo(0, "video", "hevc", width = 1920, height = 1080, frameRate = 23.976, profile = "Main 10"),
+            StreamInfo(1, "audio", "eac3", channels = 6, language = "eng", disposition = mapOf("default" to 1)),
+            StreamInfo(2, "audio", "aac", channels = 2, language = "hin", title = "Commentary"),
+            StreamInfo(3, "subtitle", "subrip", language = "eng"),
+            StreamInfo(4, "subtitle", "hdmv_pgs_subtitle", language = "und", disposition = mapOf("forced" to 1)),
+            StreamInfo(5, "attachment", "ttf", attachmentName = "Sample Font.ttf", attachmentMimeType = "font/ttf")
+        )
+        val details = FileDetails("content://film", split.filename, split.fileSizeBytes, 7864.0, "1920x1080", "matroska,webm", streams.map(::trackOf))
+        val viewModel = mockk<FileDetailsViewModel>(relaxed = true) {
+            every { uiState } returns MutableStateFlow(FileDetailsUiState(isLoading = false, details = details))
+        }
+        draw("video_details", size) { FileDetailsScreen(viewModel, {}, {}) }
+    }
+
+    @Test
+    fun videoDetailsOnAPhone() = videoDetails(phone)
+
+    @Test
+    fun videoDetailsOnATablet() = videoDetails(tablet)
+
+    private fun splitMany(size: Size) {
+        val viewModel = mockk<SplitManyViewModel>(relaxed = true) {
+            every { state } returns MutableStateFlow(
+                SplitManyState(
+                    videos = listOf(
+                        VideoToSplit("content://1", "Sample Show S01E01.mkv", "Sample Show S01E01", VideoCheck.READY, 15_246_000_000L),
+                        VideoToSplit("content://2", "Sample Show S01E02.mkv", "Sample Show S01E02", VideoCheck.READING),
+                        VideoToSplit("content://3", "notes.mkv", "notes", VideoCheck.UNREADABLE)
+                    ),
+                    outputFolder = ""
+                )
+            )
+        }
+        draw("split_several", size) { SplitManyScreen(viewModel, size.isTablet, {}, {}) }
+    }
+
+    @Test
+    fun splitSeveralOnAPhone() = splitMany(phone)
+
+    @Test
+    fun splitSeveralOnATablet() = splitMany(tablet)
 }

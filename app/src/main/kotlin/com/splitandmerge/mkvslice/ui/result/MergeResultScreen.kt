@@ -45,11 +45,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.splitandmerge.mkvslice.domain.merger.MergeFormatters
+import com.splitandmerge.mkvslice.ui.components.FactRow
 import com.splitandmerge.mkvslice.ui.components.DetailsCard
 import com.splitandmerge.mkvslice.ui.components.SHORT_SCREEN
 import com.splitandmerge.mkvslice.ui.components.playVideo
 import com.splitandmerge.mkvslice.ui.components.shareVideo
-import com.splitandmerge.mkvslice.ui.splitconfirm.DetailRow
 import com.splitandmerge.mkvslice.util.format.formatFileSize
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -202,28 +202,28 @@ fun MergeResultScreen(
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
 
-                                DetailRow(label = "Filename", value = uiState.outputFilename)
+                                FactRow("Filename", uiState.outputFilename)
                                 // What the video was made for, so it is not left to the end of a list that scrolls
                                 uiState.longestJumpSeconds?.let {
-                                    DetailRow(label = "Jump Points", value = "At most %.1f seconds apart".format(it))
+                                    FactRow("Jump Points", "At most %.1f seconds apart".format(it))
                                 }
-                                DetailRow(label = "Total Size", value = formatFileSize(uiState.outputSizeBytes))
-                                DetailRow(label = "Duration", value = MergeFormatters.formatDuration(uiState.durationSeconds))
-                                DetailRow(label = "Container", value = if (uiState.outputFilename.endsWith(".mp4", ignoreCase = true)) "MPEG-4 (MP4)" else "Matroska (MKV)")
-                                DetailRow(label = "Audio Tracks", value = uiState.audioTracks.toString())
-                                DetailRow(label = "Subtitle Tracks", value = uiState.subtitleTracks.toString())
+                                FactRow("Total Size", formatFileSize(uiState.outputSizeBytes))
+                                FactRow("Duration", MergeFormatters.formatDuration(uiState.durationSeconds))
+                                FactRow("Container", if (uiState.outputFilename.endsWith(".mp4", ignoreCase = true)) "MPEG-4 (MP4)" else "Matroska (MKV)")
+                                FactRow("Audio Tracks", uiState.audioTracks.toString())
+                                FactRow("Subtitle Tracks", uiState.subtitleTracks.toString())
                                 if (uiState.chapterCount > 0) {
-                                    DetailRow(label = "Chapters", value = uiState.chapterCount.toString())
+                                    FactRow("Chapters", uiState.chapterCount.toString())
                                 }
                                 if (uiState.attachmentCount > 0) {
-                                    DetailRow(label = "Attachments", value = uiState.attachmentCount.toString())
+                                    FactRow("Attachments", uiState.attachmentCount.toString())
                                 }
                                 val elapsedSec = uiState.timeTakenMs / 1000L
                                 val elapsedMin = elapsedSec / 60
                                 val elapsedSecRem = elapsedSec % 60
                                 val elapsedStr = if (elapsedMin > 0) "${elapsedMin}m ${elapsedSecRem}s" else "${elapsedSecRem}s"
                                 // Several videos wait for each other, and this counts that too
-                                if (!uiState.isSmooth) DetailRow(label = "Time Taken", value = elapsedStr)
+                                if (!uiState.isSmooth) FactRow("Time Taken", elapsedStr)
                             }
                         }
 

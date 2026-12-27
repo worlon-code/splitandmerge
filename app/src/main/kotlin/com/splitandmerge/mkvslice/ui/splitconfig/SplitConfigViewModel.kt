@@ -22,7 +22,8 @@ import com.splitandmerge.mkvslice.domain.tracks.TrackOption
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.domain.transport.TransportSplitter
 import com.splitandmerge.mkvslice.service.JobService
-import com.splitandmerge.mkvslice.ui.components.SLIDER_PARTS
+import com.splitandmerge.mkvslice.ui.components.SPLIT_PARTS
+import com.splitandmerge.mkvslice.ui.filedetails.videoLine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -53,11 +54,21 @@ data class SplitConfigState(
     val predictedPartCount: Int = 3,
     val predictedPartSizeGb: Float = 0f,
     val isByteSplit: Boolean = false,
+    /** Splitting by number also keeps each part under the size limit. Never so for a byte-exact split. */
+    val alsoUnderCap: Boolean = true,
+    /** The video is still being read, so nothing can start yet. */
+    val isReading: Boolean = true,
+    /** Why the video can't be read. Nothing can start then. */
+    val readError: String? = null,
+    /** Size, length, picture and tracks of the video in one line. */
+    val videoLine: String = "",
     /** The audio and subtitle tracks. Empty until the video has been read. */
     val tracks: List<TrackOption> = emptyList(),
     val leftOut: Set<Int> = emptySet(),
     val hasVideo: Boolean = true
 ) {
+    val isByNumber: Boolean get() = mode != SplitMode.SIZE_CAP_ONLY
+
     /** The size limit is kept, but the video can only be cut at a keyframe. The number is then a guess. */
     val isPartCountAGuess: Boolean get() = !isByteSplit && mode != SplitMode.EXACT_PARTS
 
@@ -86,24 +97,16 @@ class SplitConfigViewModel @Inject constructor(
     init {
         val uri = savedStateHandle.get<String>("uri") ?: ""
         val filename = savedStateHandle.get<String>("filename") ?: "unknown.mkv"
-        val sizeBytesStr = savedStateHandle.get<String>("sizeBytes") ?: "0"
-        val durationSecStr = savedStateHandle.get<String>("durationSec") ?: "0.0"
-
-        val sizeBytes = sizeBytesStr.toLongOrNull() ?: 0L
-        val durationSec = durationSecStr.toDoubleOrNull() ?: 0.0
-
         val baseName = titleCleaner.cleanTitle(filename)
 
         _state.value = SplitConfigState(
             uri = uri,
             filename = filename,
             baseName = baseName,
-            outputFolder = "",
-            fileSizeBytes = sizeBytes,
-            fileDurationSec = durationSec
+            outputFolder = ""
         )
         recalculatePredictions()
-        loadTracks(uri)
+        readVideo()
 
         viewModelScope.launch {
             var firstEmission = true
@@ -123,20 +126,28 @@ class SplitConfigViewModel @Inject constructor(
         }
     }
 
-    private fun loadTracks(uri: String) {
+    /** Reads the size, the length and the tracks. Also called again when that didn't work. */
+    fun readVideo() {
+        val uri = _state.value.uri
         if (uri.isEmpty()) return
+        _state.value = _state.value.copy(isReading = true, readError = null)
         viewModelScope.launch {
             try {
-                val streams = ffprobeEngine.probe(uri).streams
+                val video = ffprobeEngine.probe(uri)
                 _state.value = _state.value.copy(
-                    tracks = TrackChoice.options(streams),
-                    hasVideo = streams.any { it.codecType == "video" && !it.isCover }
+                    isReading = false,
+                    fileSizeBytes = video.format.sizeBytes,
+                    fileDurationSec = video.format.durationSeconds,
+                    videoLine = videoLine(video),
+                    tracks = TrackChoice.options(video.streams),
+                    hasVideo = video.streams.any { it.codecType == "video" && !it.isCover }
                 )
+                recalculatePredictions()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Then there is nothing to choose, and the split keeps every track
-                Timber.w(e, "Could not list the tracks")
+                Timber.w(e, "The picked video can't be read")
+                _state.value = _state.value.copy(isReading = false, readError = e.message ?: "Unknown error")
             }
         }
     }
@@ -147,9 +158,21 @@ class SplitConfigViewModel @Inject constructor(
     }
 
     fun updateMode(mode: SplitMode) {
-        _state.value = _state.value.copy(mode = mode)
+        val current = _state.value
+        _state.value = current.copy(
+            mode = mode,
+            alsoUnderCap = if (current.isByteSplit || mode == SplitMode.SIZE_CAP_ONLY) current.alsoUnderCap else mode == SplitMode.BOTH
+        )
         recalculatePredictions()
     }
+
+    /** Chooses between a number of parts and a largest size. */
+    fun splitByNumber(byNumber: Boolean) = updateMode(if (byNumber) modeByNumber(_state.value) else SplitMode.SIZE_CAP_ONLY)
+
+    fun keepUnderCap(on: Boolean) = updateMode(if (on) SplitMode.BOTH else SplitMode.EXACT_PARTS)
+
+    private fun modeByNumber(state: SplitConfigState) =
+        if (state.alsoUnderCap && !state.isByteSplit) SplitMode.BOTH else SplitMode.EXACT_PARTS
 
     fun updatePartsCount(parts: Int) {
         _state.value = _state.value.copy(partsCount = parts)
@@ -242,7 +265,7 @@ class SplitConfigViewModel @Inject constructor(
         } else {
             val totalSizeGb = fileSizeBytes.toFloat() / (1024f * 1024f * 1024f)
             val actualSizeGb = if (totalSizeGb > 0f) totalSizeGb else 0.1f
-            predCount = PartEstimate.count(currentMode, parts, capGb, fileSizeBytes)
+            predCount = if (currentState.isByNumber && parts <= 0) 0 else PartEstimate.count(currentMode, parts, capGb, fileSizeBytes)
             predSize = if (predCount > 0) actualSizeGb / predCount else 0f
         }
         _state.value = _state.value.copy(
@@ -252,18 +275,11 @@ class SplitConfigViewModel @Inject constructor(
     }
 
     fun updateByteSplit(isByteSplit: Boolean) {
-        val currentMode = _state.value.mode
-        val newMode = if (isByteSplit) {
-            if (currentMode == SplitMode.BOTH) SplitMode.SIZE_CAP_ONLY else currentMode
-        } else {
-            currentMode
-        }
-        val parts = _state.value.partsCount
-        _state.value = _state.value.copy(
-            isByteSplit = isByteSplit,
-            mode = newMode,
-            // Byte-exact parts are typed, and can be any number or none. The slider has its limits.
-            partsCount = if (isByteSplit) parts else parts.coerceIn(SLIDER_PARTS)
+        val next = _state.value.copy(isByteSplit = isByteSplit)
+        _state.value = next.copy(
+            mode = if (next.isByNumber) modeByNumber(next) else next.mode,
+            // A byte-exact split can have any number of parts
+            partsCount = if (isByteSplit) next.partsCount else next.partsCount.coerceIn(SPLIT_PARTS)
         )
         recalculatePredictions()
     }
@@ -384,6 +400,7 @@ class SplitConfigViewModel @Inject constructor(
 
     fun isConfigValid(): Boolean {
         val currentState = _state.value
+        if (currentState.isReading || currentState.readError != null) return false
         // Without a folder or a name the job could only fail later
         if (currentState.outputFolder.isEmpty() || currentState.baseName.isBlank()) return false
         if (currentState.nothingLeft) return false
@@ -407,6 +424,23 @@ class SplitConfigViewModel @Inject constructor(
             }
         }
         return true
+    }
+
+    /** What is still missing before the split can start, or null. */
+    fun whatIsMissing(): String? {
+        val now = _state.value
+        val needsSize = !now.isByNumber || now.mode == SplitMode.BOTH
+        val hasSize = if (now.isByteSplit) isByteSizeCapValid() else now.sizeCapGb > 0
+        return missingText(
+            listOfNotNull(
+                "enter the number of parts".takeIf { now.isByNumber && now.partsCount <= 0 },
+                "enter a size".takeIf { needsSize && !hasSize },
+                "make fewer parts".takeIf { now.isByteSplit && now.predictedPartCount > TransportSplitter.MAX_PARTS },
+                "enter a name".takeIf { now.baseName.isBlank() },
+                "choose a folder".takeIf { now.outputFolder.isEmpty() },
+                "keep at least one track".takeIf { now.nothingLeft }
+            )
+        )
     }
 
     private var started: Pair<SplitConfigState, String>? = null

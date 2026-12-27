@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.data.db.JobDao
+import com.splitandmerge.mkvslice.domain.model.SplitMode
 import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.engine.FormatInfo
 import com.splitandmerge.mkvslice.engine.ProbeResult
@@ -51,9 +52,7 @@ class SplitConfigViewModelTest {
     private val savedStateHandle = SavedStateHandle(
         mapOf(
             "uri" to "content://video",
-            "filename" to "test.mkv",
-            "sizeBytes" to "2000000000",
-            "durationSec" to "120.0"
+            "filename" to "test.mkv"
         )
     )
 
@@ -62,6 +61,7 @@ class SplitConfigViewModelTest {
         Dispatchers.setMain(testDispatcher)
         every { context.contentResolver } returns contentResolver
         every { titleCleaner.cleanTitle(any()) } returns "test"
+        coEvery { ffprobeEngine.probe(any()) } returns probeOf()
         every { settingsRepository.settingsFlow } returns flowOf(SettingsState())
         io.mockk.mockkStatic(Uri::class)
         val uriMap = mutableMapOf<String, Uri>()
@@ -125,8 +125,8 @@ class SplitConfigViewModelTest {
         org.junit.Assert.assertTrue(viewModel.isConfigValid())
     }
 
-    private fun probeOf(vararg streams: StreamInfo) = ProbeResult(
-        format = FormatInfo("film.mkv", streams.size, "matroska", 60.0, 2_000_000_000L, 1000L),
+    private fun probeOf(vararg streams: StreamInfo, size: Long = 2_000_000_000L) = ProbeResult(
+        format = FormatInfo("film.mkv", streams.size, "matroska", 60.0, size, 1000L),
         streams = streams.toList()
     )
 
@@ -170,14 +170,62 @@ class SplitConfigViewModelTest {
     }
 
     @Test
-    fun `a video whose tracks can't be read can still be split`() = runTest {
+    fun `a video that can't be read says why, and can be read again`() = runTest {
         every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
         coEvery { ffprobeEngine.probe(any()) } throws IllegalStateException("no")
         val viewModel = SplitConfigViewModel(
             savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
-        assertEquals(0, viewModel.state.value.tracks.size)
+        assertEquals("no", viewModel.state.value.readError)
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+
+        coEvery { ffprobeEngine.probe(any()) } returns probeOf(StreamInfo(0, "video", "hevc"))
+        viewModel.readVideo()
+        assertNull(viewModel.state.value.readError)
         org.junit.Assert.assertTrue(viewModel.isConfigValid())
+    }
+
+    @Test
+    fun `nothing starts while the video is still being read`() = runTest {
+        every { settingsRepository.settingsFlow } returns flowOf(SettingsState(defaultOutputFolderUri = "content://out"))
+        coEvery { ffprobeEngine.probe(any()) } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+        )
+        org.junit.Assert.assertTrue(viewModel.state.value.isReading)
+        org.junit.Assert.assertFalse(viewModel.isConfigValid())
+    }
+
+    @Test
+    fun `the size limit is remembered while the way of splitting changes`() = runTest {
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+        )
+        val modes = mutableListOf(viewModel.state.value.mode)
+        fun after(change: () -> Unit) { change(); modes += viewModel.state.value.mode }
+        after { viewModel.splitByNumber(false) }
+        after { viewModel.splitByNumber(true) }
+        after { viewModel.keepUnderCap(false) }
+        after { viewModel.splitByNumber(false) }
+        after { viewModel.splitByNumber(true) }
+        after { viewModel.keepUnderCap(true) }
+        after { viewModel.updateByteSplit(true) }
+        after { viewModel.updateByteSplit(false) }
+
+        val (exact, size, both) = listOf(SplitMode.EXACT_PARTS, SplitMode.SIZE_CAP_ONLY, SplitMode.BOTH)
+        assertEquals(listOf(both, size, both, exact, size, exact, both, exact, both), modes)
+    }
+
+    @Test
+    fun `what is missing is said`() = runTest {
+        val viewModel = SplitConfigViewModel(
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+        )
+        assertEquals("Choose a folder", viewModel.whatIsMissing())
+        viewModel.updateSizeCap(0f)
+        assertEquals("Enter a size and choose a folder", viewModel.whatIsMissing())
+        viewModel.updatePartsCount(0)
+        assertEquals(0, viewModel.state.value.predictedPartCount)
     }
 
     @Test
@@ -354,16 +402,9 @@ class SplitConfigViewModelTest {
         // (f) PREVIEW recompute — for "0.3" + GB against source size of 944,162,109 bytes:
         // totalSize = 944,162,109 bytes. 0.3 GB = 322,122,547 bytes.
         // 944,162,109 / 322,122,547 = 2.93 -> CEIL = 3 parts.
-        val customSavedState = SavedStateHandle(
-            mapOf(
-                "uri" to "content://video",
-                "filename" to "test.mkv",
-                "sizeBytes" to "944162109",
-                "durationSec" to "120.0"
-            )
-        )
+        coEvery { ffprobeEngine.probe(any()) } returns probeOf(size = 944_162_109L)
         val vm2 = SplitConfigViewModel(
-            customSavedState, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         vm2.updateByteSplit(true)
         vm2.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.SIZE_CAP_ONLY)
@@ -373,9 +414,9 @@ class SplitConfigViewModelTest {
         org.junit.Assert.assertFalse(vm2.state.value.isPartCountAGuess)
 
         // Three times the limit, but each part also holds a few bytes that describe it
+        coEvery { ffprobeEngine.probe(any()) } returns probeOf(size = 300L shl 20)
         val exactlyThree = SplitConfigViewModel(
-            SavedStateHandle(mapOf("uri" to "content://video", "filename" to "test.mkv", "sizeBytes" to "${300L shl 20}")),
-            jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
+            savedStateHandle, jobDao, titleCleaner, settingsRepository, outputFolderValidator, ffprobeEngine, context
         )
         exactlyThree.updateByteSplit(true)
         exactlyThree.updateMode(com.splitandmerge.mkvslice.domain.model.SplitMode.SIZE_CAP_ONLY)

@@ -7,9 +7,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -18,8 +15,11 @@ data class MediaStream(
     val index: Int,
     val type: String, // Video, Audio, Subtitle
     val codec: String,
+    /** The picture of a video track, the language of a sound or subtitle track, or a file's name. */
+    val name: String,
     val details: String,
-    val language: String? = null
+    val isDefault: Boolean = false,
+    val isForced: Boolean = false
 )
 
 data class FileDetails(
@@ -47,15 +47,6 @@ class FileDetailsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(FileDetailsUiState())
     val uiState: StateFlow<FileDetailsUiState> = _uiState.asStateFlow()
 
-    val fileDetails: StateFlow<FileDetails?> = uiState
-        .map { it.details }
-        .stateIn(
-            scope = viewModelScope,
-            // Only read through .value when moving on, so nothing ever subscribes to it
-            started = SharingStarted.Eagerly,
-            initialValue = null
-        )
-
     fun probeFile(uri: String, filename: String) {
         _uiState.value = FileDetailsUiState(isLoading = true, details = null, error = null, uri = uri, filename = filename)
         viewModelScope.launch {
@@ -77,24 +68,11 @@ class FileDetailsViewModel @Inject constructor(
                     durationSec = result.format.durationSeconds,
                     resolution = resolution,
                     container = result.format.formatName,
-                    streams = result.streams.map { s ->
-                        val type = if (s.isCover) "Cover" else s.codecType.replaceFirstChar { it.uppercase() }
-                        var details = "${s.codecName.uppercase()}"
-                        if (s.channels != null) details += ", ${s.channels} channels"
-                        if (s.profile != null) details += " (${s.profile})"
-                        
-                        MediaStream(
-                            index = s.index,
-                            type = type,
-                            codec = s.codecName,
-                            details = details,
-                            language = s.language
-                        )
-                    }
+                    streams = result.streams.map(::trackOf)
                 )
                 _uiState.value = FileDetailsUiState(isLoading = false, details = details, error = null, uri = uri, filename = filename)
             } catch (e: Exception) {
-                Timber.e(e, "Failed to probe file: $uri")
+                Timber.e(e, "Failed to probe file")
                 _uiState.value = FileDetailsUiState(
                     isLoading = false,
                     details = null,

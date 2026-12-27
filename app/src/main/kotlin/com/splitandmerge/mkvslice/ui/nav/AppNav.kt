@@ -34,9 +34,6 @@ import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsViewModel
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
-import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreenTablet
-import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigViewModel
-import com.splitandmerge.mkvslice.ui.splitconfirm.SplitConfirmScreen
 import com.splitandmerge.mkvslice.ui.smooth.SmoothScreen
 import com.splitandmerge.mkvslice.ui.splitmany.SplitManyScreen
 import com.splitandmerge.mkvslice.ui.oss.OssNoticesScreen
@@ -62,7 +59,7 @@ fun AppNav(
     // A video opened from another app starts the split flow, with the library behind it
     LaunchedEffect(openedVideo) {
         if (openedVideo != null) {
-            navController.navigate(Routes.fileDetails(openedVideo.uri, openedVideo.name)) {
+            navController.navigate(Routes.splitConfig(openedVideo.uri, openedVideo.name)) {
                 popUpTo(Routes.LIBRARY) { inclusive = false }
             }
             onOpenedVideoHandled()
@@ -94,7 +91,7 @@ fun AppNav(
                 LibraryScreenTablet(
                     viewModel = libraryViewModel,
                     onNavigateToSettings = { nav.navigate(Routes.SETTINGS) },
-                    onStartSplitFlow = { uri, filename -> nav.navigate(Routes.fileDetails(uri, filename)) },
+                    onStartSplitFlow = { uri, filename -> nav.navigate(Routes.splitConfig(uri, filename)) },
                     onStartMergeFlow = { nav.navigate(Routes.mergeOrder()) },
                     onStartDefaultTracksFlow = { nav.navigate(Routes.DEFAULT_TRACKS_FLOW) },
                     onNavigateToJobDetail = { jobId ->
@@ -115,7 +112,7 @@ fun AppNav(
                 LibraryScreen(
                     viewModel = libraryViewModel,
                     onNavigateToSettings = { nav.navigate(Routes.SETTINGS) },
-                    onStartSplitFlow = { uri, filename -> nav.navigate(Routes.fileDetails(uri, filename)) },
+                    onStartSplitFlow = { uri, filename -> nav.navigate(Routes.splitConfig(uri, filename)) },
                     onStartMergeFlow = { nav.navigate(Routes.mergeOrder()) },
                     onStartDefaultTracksFlow = { nav.navigate(Routes.DEFAULT_TRACKS_FLOW) },
                     onNavigateToJobDetail = { jobId ->
@@ -174,11 +171,8 @@ fun AppNav(
             FileDetailsScreen(
                 viewModel = fileDetailsViewModel,
                 onBack = { nav.popBackStack() },
-                onContinue = { 
-                    val size = fileDetailsViewModel.fileDetails.value?.sizeBytes ?: 0L
-                    val dur = fileDetailsViewModel.fileDetails.value?.durationSec ?: 0.0
-                    nav.navigate(Routes.splitConfig(uri, filename, size, dur)) 
-                }
+                // Split is the page that opened this one
+                onSplit = { nav.popBackStack() }
             )
         }
 
@@ -186,26 +180,27 @@ fun AppNav(
             route = Routes.SPLIT_CONFIG,
             arguments = listOf(
                 navArgument("uri") { type = NavType.StringType },
-                navArgument("filename") { type = NavType.StringType },
-                navArgument("sizeBytes") { type = NavType.StringType },
-                navArgument("durationSec") { type = NavType.StringType }
+                navArgument("filename") { type = NavType.StringType }
             )
         ) { entry ->
             val nav = ScreenNav(navController, entry)
-            val splitConfigViewModel: SplitConfigViewModel = hiltViewModel()
-            if (isTablet) {
-                SplitConfigScreenTablet(
-                    viewModel = splitConfigViewModel,
-                    onBack = { nav.popBackStack() },
-                    onConfirm = { nav.navigate(Routes.SPLIT_CONFIRM) }
-                )
-            } else {
-                SplitConfigScreen(
-                    viewModel = splitConfigViewModel,
-                    onBack = { nav.popBackStack() },
-                    onConfirm = { nav.navigate(Routes.SPLIT_CONFIRM) }
-                )
-            }
+            val uri = entry.arguments?.getString("uri") ?: ""
+            val filename = entry.arguments?.getString("filename") ?: ""
+            SplitConfigScreen(
+                viewModel = hiltViewModel(),
+                isTablet = isTablet,
+                onBack = { nav.popBackStack() },
+                onOpenDetails = { nav.navigate(Routes.fileDetails(uri, filename)) },
+                onPickedAnother = { newUri, newName ->
+                    nav.navigate(Routes.splitConfig(newUri, newName)) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                },
+                onPickedSeveral = { uris ->
+                    nav.navigate(Routes.splitMany(uris)) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                },
+                onStarted = { jobId ->
+                    nav.navigate(Routes.jobProgress(jobId)) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                }
+            )
         }
 
         composable(
@@ -215,6 +210,7 @@ fun AppNav(
             val nav = ScreenNav(navController, entry)
             SplitManyScreen(
                 viewModel = hiltViewModel(),
+                isTablet = isTablet,
                 onBack = { nav.popBackStack() },
                 // The library shows the queue
                 onStarted = { nav.popBackStack(Routes.LIBRARY, inclusive = false) }
@@ -228,27 +224,6 @@ fun AppNav(
                 onBack = { nav.popBackStack() },
                 // The library shows the queue
                 onStarted = { nav.popBackStack(Routes.LIBRARY, inclusive = false) }
-            )
-        }
-
-        composable(Routes.SPLIT_CONFIRM) { entry ->
-            val nav = ScreenNav(navController, entry)
-            // Sharing ViewModel to show preview details in confirmation
-            val parentEntry = navController.previousBackStackEntry
-            val splitConfigViewModel: SplitConfigViewModel = if (parentEntry != null) {
-                hiltViewModel(parentEntry)
-            } else {
-                hiltViewModel()
-            }
-            
-            SplitConfirmScreen(
-                viewModel = splitConfigViewModel,
-                onBack = { nav.popBackStack() },
-                onConfirm = { generatedJobId ->
-                    nav.navigate(Routes.jobProgress(generatedJobId)) {
-                        popUpTo(Routes.LIBRARY) { inclusive = false }
-                    }
-                }
             )
         }
 

@@ -21,6 +21,7 @@ import com.splitandmerge.mkvslice.engine.FfprobeEngine
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.ui.library.displayNameOf
 import com.splitandmerge.mkvslice.ui.nav.Routes
+import com.splitandmerge.mkvslice.ui.splitconfig.missingText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -51,6 +52,8 @@ data class SplitManyState(
     val mode: SplitMode = SplitMode.BOTH,
     val partsCount: Int = 3,
     val sizeCapGb: Float = 9.0f,
+    /** Splitting by number also keeps each part under the size limit. */
+    val alsoUnderCap: Boolean = true,
     val outputFolder: String = "",
     /** Set when the folder is too small for all of the parts. The user can start anyway. */
     val notEnoughSpace: OutputFolderValidation.InsufficientSpace? = null,
@@ -62,12 +65,25 @@ data class SplitManyState(
     /** The videos that will become jobs. One that can't be read is left out. */
     val ready: List<VideoToSplit> get() = videos.filter { it.check == VideoCheck.READY }
 
+    val isByNumber: Boolean get() = mode != SplitMode.SIZE_CAP_ONLY
+
     fun partsOf(video: VideoToSplit): Int = PartEstimate.count(mode, partsCount, sizeCapGb, video.sizeBytes)
 
     val canStart: Boolean
         get() = !isStarting && ready.isNotEmpty() && videos.none { it.check == VideoCheck.READING } &&
             ready.none { it.baseName.isBlank() } && outputFolder.isNotEmpty() &&
-            (mode == SplitMode.EXACT_PARTS || sizeCapGb > 0f)
+            (mode == SplitMode.EXACT_PARTS || sizeCapGb > 0f) && (!isByNumber || partsCount > 0)
+
+    /** What is still missing before the split can start, or null. */
+    val missing: String?
+        get() = missingText(
+            listOfNotNull(
+                "enter the number of parts".takeIf { isByNumber && partsCount <= 0 },
+                "enter a size".takeIf { mode != SplitMode.EXACT_PARTS && sizeCapGb <= 0f },
+                "enter a name for each video".takeIf { ready.any { it.baseName.isBlank() } },
+                "choose a folder".takeIf { outputFolder.isEmpty() }
+            )
+        )
 }
 
 /** Splits several videos with the same settings. Each one becomes a job of its own. */
@@ -123,7 +139,16 @@ class SplitManyViewModel @Inject constructor(
 
     fun remove(uri: String) = _state.update { state -> state.copy(videos = state.videos.filter { it.uri != uri }) }
 
-    fun updateMode(mode: SplitMode) = _state.update { it.copy(mode = mode) }
+    fun updateMode(mode: SplitMode) = _state.update {
+        it.copy(mode = mode, alsoUnderCap = if (mode == SplitMode.SIZE_CAP_ONLY) it.alsoUnderCap else mode == SplitMode.BOTH)
+    }
+
+    /** Chooses between a number of parts and a largest size. */
+    fun splitByNumber(byNumber: Boolean) = updateMode(
+        if (!byNumber) SplitMode.SIZE_CAP_ONLY else if (_state.value.alsoUnderCap) SplitMode.BOTH else SplitMode.EXACT_PARTS
+    )
+
+    fun keepUnderCap(on: Boolean) = updateMode(if (on) SplitMode.BOTH else SplitMode.EXACT_PARTS)
 
     fun updatePartsCount(parts: Int) = _state.update { it.copy(partsCount = parts) }
 

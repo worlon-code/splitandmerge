@@ -186,8 +186,8 @@ class SplitManyViewModelTest {
         assertEquals("Reading the video…", videoText(video, 3))
         assertEquals("This file can't be read, so it is skipped.", videoText(video.copy(check = VideoCheck.UNREADABLE), 3))
         val ready = video.copy(check = VideoCheck.READY, sizeBytes = 5L * GB)
-        assertTrue(videoText(ready, 3).endsWith(", about 3 parts"))
-        assertTrue(videoText(ready, 1).endsWith(", stays in 1 part"))
+        assertTrue(videoText(ready, 3).endsWith(" · about 3 parts"))
+        assertTrue(videoText(ready, 1).endsWith(" · stays in 1 part"))
 
         assertEquals("Reading the videos…", startButtonText(SplitManyState(listOf(video, ready))))
         assertEquals("Split 1 video", startButtonText(SplitManyState(listOf(ready))))
