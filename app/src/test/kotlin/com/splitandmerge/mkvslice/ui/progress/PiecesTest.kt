@@ -7,6 +7,8 @@ import com.splitandmerge.mkvslice.domain.model.JobType
 import com.splitandmerge.mkvslice.domain.model.PartStatus
 import com.splitandmerge.mkvslice.domain.progress.JobPhaseHint
 import com.splitandmerge.mkvslice.service.jobNotificationText
+import com.splitandmerge.mkvslice.service.jobNotificationTitle
+import com.splitandmerge.mkvslice.service.percentOfFiles
 import com.splitandmerge.mkvslice.ui.progress.PieceState.DONE
 import com.splitandmerge.mkvslice.ui.progress.PieceState.FAILED
 import com.splitandmerge.mkvslice.ui.progress.PieceState.RUNNING
@@ -99,5 +101,25 @@ class PiecesTest {
         assertEquals("Film job · part 3 of 3", jobNotificationText(job(JobType.SPLIT), 3))
         assertEquals("Film job", jobNotificationText(job(JobType.SPLIT, parts = null), 0))
         assertEquals("Film job", jobNotificationText(job(JobType.MERGE), 0))
+    }
+
+    @Test
+    fun `the notification says how much is done, for every kind of job`() {
+        assertEquals("Splitting · 45%", jobNotificationTitle(JobType.SPLIT, 45))
+        assertEquals("Merging · 1%", jobNotificationTitle(JobType.MERGE, 1))
+        assertEquals("Setting default tracks · 50%", jobNotificationTitle(JobType.SET_DEFAULT_TRACKS, 50))
+        assertEquals("Smooth seeking · 100%", jobNotificationTitle(JobType.SMOOTH, 100))
+        assertEquals("Merging", jobNotificationTitle(JobType.MERGE, 0))
+        assertEquals("Video Splitter", jobNotificationTitle(null, 0))
+    }
+
+    @Test
+    fun `several files count together in the notification`() {
+        assertEquals(0, percentOfFiles(0, 4, 0))
+        assertEquals(12, percentOfFiles(0, 4, 50))
+        assertEquals(50, percentOfFiles(2, 4, 0))
+        assertEquals(100, percentOfFiles(3, 4, 100))
+        assertEquals(40, percentOfFiles(0, 1, 40))
+        assertEquals(0, percentOfFiles(0, 0, 40))
     }
 }

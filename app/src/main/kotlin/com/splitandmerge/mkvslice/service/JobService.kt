@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.splitandmerge.mkvslice.MainActivity
 import com.splitandmerge.mkvslice.R
@@ -232,15 +233,26 @@ class JobService : Service() {
                     return@forEachIndexed
                 }
 
-                val progressPct = (index * 100) / totalRows
+                val progressPct = percentOfFiles(index, totalRows, 0)
                 jobDao.updateProgress(jobId, com.splitandmerge.mkvslice.domain.model.JobStatus.RUNNING, progressPct, null, null, totalRows, System.currentTimeMillis())
-                updateNotification("File ${index + 1} of $totalRows: ${row.displayName}", progressPct)
+                val fileText = "File ${index + 1} of $totalRows: ${row.displayName}"
+                updateNotification(fileText, progressPct)
+                var shownPct = progressPct
+                var shownAt = SystemClock.elapsedRealtime()
 
                 val spec = deserializeEditSpec(row.appliedSpecJson)
 
                 jobProgressTracker.setFileProgress(row.uri, 0)
                 val result = defaultTracksEngine.processFile(row.uri, spec, jobId, index) { pct ->
                     jobProgressTracker.setFileProgress(row.uri, pct)
+                    val now = SystemClock.elapsedRealtime()
+                    val total = percentOfFiles(index, totalRows, pct)
+                    // Android drops notifications that come faster
+                    if (total > shownPct && now - shownAt >= 1_000L) {
+                        shownPct = total
+                        shownAt = now
+                        updateNotification(fileText, total)
+                    }
                 }
                 jobProgressTracker.setFileProgress(row.uri, 100)
 
@@ -411,7 +423,7 @@ class JobService : Service() {
             this, 1, cancelIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val title = jobNotificationTitle(currentJobType)
+        val title = jobNotificationTitle(currentJobType, progress)
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)

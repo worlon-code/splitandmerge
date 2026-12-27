@@ -227,7 +227,7 @@ What the "after" column says, per screen:
 | PROG-09 | Turn the screen off during a long job | The job finishes | walkthrough: "screen off: a long split finishes" | both | passed | passed |
 | PROG-10 | Kill the app during a job, open it again | The job is Failed with "The app was closed before this job was done"; a split can resume | walkthrough: "resume: the split finishes" | both | passed | passed |
 | PROG-11 | Let Android's 6-hour background limit end the work (Android 15) | The job stops and says why; waiting jobs run when the app is opened | walkthrough: "time limit: the job says why it stopped"<br>walkthrough: "time limit: the waiting job runs once the app is open again" | both | passed | passed |
-| PROG-12 | Look at the notification | Title by job type, file or step, progress bar, Cancel action; tapping opens the app | no automated test | both | read in code, not run | read in code, not run |
+| PROG-12 | Look at the notification | Title by job type with the percent done, file or step, progress bar, Cancel action; tapping opens the app | no automated test | both | read in code, not run | read in code, not run |
 | PROG-13 | Tap Cancel in the notification | The current job is cancelled | no automated test | both | read in code, not run | read in code, not run |
 | PROG-14 | A job fails or is cancelled while on this screen | "Execution Failed" or "Job Cancelled" and Go Back | screen test: EveryButtonTest "aStoppedJobSaysWhyAndGoesBack" | both | read in code, not run | passed |
 | PROG-15 | Speed | MB/s, or "1.5x" for Smooth seeking | screen test: EveryButtonTest "aRunningAndAWaitingJobCanBeStopped"<br>unit: SplitterTest "the speed of a split is given in MB per second" | both | read in code, not run | passed |

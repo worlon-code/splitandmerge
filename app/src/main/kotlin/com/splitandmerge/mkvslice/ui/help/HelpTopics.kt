@@ -35,7 +35,7 @@ internal val helpTopics = listOf(
             "Choose the largest size of a part, or how many parts you want. The screen shows where the cuts will be.",
             "All audio and subtitles go into the parts. Tap the tracks to leave some out.",
             "Check where the parts are saved, then tap Start.",
-            "You can leave the app while it works. The progress is in Jobs and in the notification.",
+            "You can leave the app while it works. Jobs and the notification show how many percent are done.",
             "If a split stops halfway, open it in Jobs and tap Resume. The finished parts are kept."
         )
     ),
