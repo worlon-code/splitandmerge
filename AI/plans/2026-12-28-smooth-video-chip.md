@@ -29,6 +29,20 @@ can't take, or fails at, goes the way it goes now.
 | `domain/smooth/SmoothEncoder.kt` | Tries the chip first, then the way of today |
 | `domain/smooth/Av1Decoder.kt`, `DecoderTrial.kt`, `SmoothCommand.kt`, `SmoothDetails.kt` | The chip's name for every format, and the line in Details |
 
+## Small window behind another app
+
+Added on 28 Dec 2026, after the owner said yes to testing it on the S21 FE. There it kept the full speed: 3 min 40 s
+for 30 minutes of 1080p AV1 against 7 min 17 s without it.
+
+| Path | Intent |
+|---|---|
+| `ui/smooth/SmoothWindow.kt` | New: what the window shows, and when it is wanted |
+| `MainActivity.kt`, `AndroidManifest.xml` | Goes into the window when the user leaves during a smooth seeking job, and back to the same page. The activity is no longer made anew when the screen turns, which the window needs |
+| `ui/help/HelpScreen.kt`, `ui/smooth/SmoothScreen.kt` | Tell about it |
+
+It is Android's own window, so it can be moved, closed, or forbidden in Android's settings for the app. The job goes
+on without it, slower.
+
 ## Tests
 
 Unit tests for the file writer, for what the chip takes and for Details. On the emulator, with Android's own

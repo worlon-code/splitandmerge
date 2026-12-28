@@ -1359,6 +1359,8 @@ def smooth_seeking():
     adb("push", f"{WORK}/endless.mkv", f"{DEV}/endless_smooth.mkv")
     start()
     tap("Smooth seeking")
+    # The released app may not have it yet
+    knows_window = bool(wait("small window", 5, contains=True))
     tap("Pick videos")
     picker_root("AA_In")
     picker_open("AA_In")
@@ -1373,6 +1375,20 @@ def smooth_seeking():
     time.sleep(5)
     t = screen("82_smooth_1_running")
     check("smooth seeking: the page tells what it is doing", any("Re-encoding the picture" in x for x in t), str(t)[:300])
+
+    def small_window():
+        """Whether the app is in a small window over the home screen."""
+        shell("input keyevent KEYCODE_HOME")
+        time.sleep(4)
+        return any("mWindowingMode=pinned" in part and PKG in part for part in shell("am stack list").split("RootTask id="))
+
+    if knows_window:
+        has_window = small_window()
+        shot("82_smooth_1a_small_window")
+        check("smooth seeking: a small window stays over another app", has_window, "")
+        shell(f"am start -W -n {PKG}/{ACT}")
+        t = texts() if wait("Re-encoding the picture", 20, contains=True) else texts()
+        check("smooth seeking: the same page is there after the small window", any("Re-encoding the picture" in x for x in t), str(t)[:300])
     tap("Cancel Job", scrolls=2)
     got = wait_status("endless_smooth", ("CANCELLED",), 20)
     time.sleep(2)
@@ -1380,6 +1396,8 @@ def smooth_seeking():
     left = shell(f"run-as {PKG} ls cache").split()
     check("smooth seeking: cancel leaves nothing behind",
           got == "CANCELLED" and not [x for x in left if x.startswith("smooth_")] and not (set(files_on_device(OUT)) - before), f"{got} {left}")
+    if knows_window:
+        check("smooth seeking: no small window without a job", not small_window(), "")
     shell(f"rm -f {DEV}/endless_smooth.mkv")
     crashed("smooth_seeking_cancel")
 
