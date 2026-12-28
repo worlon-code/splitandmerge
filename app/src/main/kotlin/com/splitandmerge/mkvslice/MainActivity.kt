@@ -1,11 +1,14 @@
 package com.splitandmerge.mkvslice
 
 import android.Manifest
+import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,11 +16,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
@@ -39,8 +44,12 @@ import com.splitandmerge.mkvslice.ui.library.keepReadAccess
 import com.splitandmerge.mkvslice.ui.nav.AppNav
 import com.splitandmerge.mkvslice.ui.nav.OpenedVideo
 import com.splitandmerge.mkvslice.ui.nav.Routes
+import com.splitandmerge.mkvslice.ui.smooth.SmoothWindow
+import com.splitandmerge.mkvslice.ui.smooth.smoothWindowState
+import com.splitandmerge.mkvslice.ui.smooth.wantsSmallWindow
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,6 +83,60 @@ class MainActivity : ComponentActivity() {
 
     // Set when another app asks to open a video here, until its page is shown
     private var openedVideo by mutableStateOf<OpenedVideo?>(null)
+
+    private var isInSmallWindow by mutableStateOf(false)
+
+    /** A smooth seeking job runs, so the app stays visible in a small window when another app is opened. */
+    private var wantsSmallWindow = false
+
+    /** This app opened the next screen itself, such as Android's file picker or a player. */
+    private var isOpeningAScreen = false
+
+    private val canHaveSmallWindow by lazy {
+        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
+
+    private fun smallWindow(): PictureInPictureParams = PictureInPictureParams.Builder()
+        .setAspectRatio(Rational(16, 9))
+        .apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(wantsSmallWindow && !isOpeningAScreen)
+        }
+        .build()
+
+    /** From Android 12 on, Android opens the window itself when the user leaves the app. */
+    private fun tellAndroidAboutSmallWindow() {
+        if (!canHaveSmallWindow || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        runCatching { setPictureInPictureParams(smallWindow()) }
+            .onFailure { timber.log.Timber.w(it, "No small window") }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!canHaveSmallWindow || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
+        if (!wantsSmallWindow || isOpeningAScreen) return
+        // The user can forbid it in Android's settings
+        runCatching { enterPictureInPictureMode(smallWindow()) }
+            .onFailure { timber.log.Timber.w(it, "No small window") }
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        isOpeningAScreen = true
+        tellAndroidAboutSmallWindow()
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isOpeningAScreen = false
+        tellAndroidAboutSmallWindow()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        timber.log.Timber.i("Small window: $isInPictureInPictureMode")
+        isInSmallWindow = isInPictureInPictureMode
+    }
 
     override fun onStart() {
         super.onStart()
@@ -129,6 +192,14 @@ class MainActivity : ComponentActivity() {
             preReadFirstRun = firstRunChecker.isFirstRun()
         }
 
+        isInSmallWindow = isInPictureInPictureMode
+        lifecycleScope.launch {
+            jobDao.observeAll().map { wantsSmallWindow(it) }.distinctUntilChanged().collect {
+                wantsSmallWindow = it
+                tellAndroidAboutSmallWindow()
+            }
+        }
+
         // Not after a rotation or from the recent apps list, where the same intent comes back
         val isFromRecents = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !isFromRecents) {
@@ -166,65 +237,13 @@ class MainActivity : ComponentActivity() {
             }
 
             VideoSplitterTheme(darkTheme = darkTheme) {
-                // Track validation failures from the first-run folder picker.
-                var firstRunValidationError by remember { mutableStateOf<OutputFolderValidation?>(null) }
-
-                // preReadFirstRun is set by the lifecycleScope.launch above before the splash
-                // dismisses (setKeepOnScreenCondition holds until non-null). So this `initial`
-                // is always the real DataStore truth for the first visible frame. The ?: false
-                // fallback is unreachable in normal operation but satisfies the non-null contract.
-                val initialFirstRun = preReadFirstRun ?: false
-                val firstRun by firstRunChecker.isFirstRunFlow.collectAsState(initial = initialFirstRun)
-
-                Surface(
-                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    // The first-run experience is now handled by FirstRunDialog (overlay).
-                    // Start directly at Library — the dialog blocks the UI until a valid
-                    // folder is set.
-                    AppNav(
-                        startDestination = Routes.LIBRARY,
-                        openedVideo = openedVideo,
-                        onOpenedVideoHandled = { openedVideo = null }
-                    )
-                }
-
-                if (firstRun) {
-                    FirstRunDialog(onFolderPicked = { uri ->
-                        val validation = outputFolderValidator.validate(
-                            uriString = uri.toString(),
-                            requiredBytes = 1L * 1024L * 1024L * 1024L,
-                            assumePermissionPersisted = false
-                        )
-                        if (validation is OutputFolderValidation.Ok) {
-                            try {
-                                contentResolver.takePersistableUriPermission(
-                                    uri,
-                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                                )
-                            } catch (_: Exception) {
-                                // Permission take failed; folder validation already confirmed
-                                // writability, so proceed anyway.
-                            }
-                            lifecycleScope.launch {
-                                settingsRepository.setDefaultOutputFolderUri(uri.toString())
-                                // DataStore emits → isFirstRunFlow emits false → dialog dismisses.
-                            }
-                        } else {
-                            // Show the reusable validation error dialog; FirstRunDialog stays
-                            // open underneath until the user picks again.
-                            firstRunValidationError = validation
-                        }
-                    })
-
-                    // Reuse the same FolderValidationDialog from the split/merge screens.
-                    FolderValidationDialog(
-                        validation = firstRunValidationError,
-                        onPickAgain = { firstRunValidationError = null },
-                        onDismiss = { firstRunValidationError = null }
-                    )
+                // Keeps the open page and what is typed in it while only the small window shows
+                val pages = rememberSaveableStateHolder()
+                if (isInSmallWindow) {
+                    val windowState by remember { jobDao.observeAll().map { smoothWindowState(it) } }.collectAsState(initial = null)
+                    windowState?.let { SmoothWindow(it) }
+                } else {
+                    pages.SaveableStateProvider("pages") { Pages() }
                 }
             }
         }
@@ -237,6 +256,71 @@ class MainActivity : ComponentActivity() {
             ) {
                 requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+
+    /** The app's pages, and the first question about a folder over them. */
+    @Composable
+    private fun Pages() {
+        // Track validation failures from the first-run folder picker.
+        var firstRunValidationError by remember { mutableStateOf<OutputFolderValidation?>(null) }
+
+        // preReadFirstRun is set by the lifecycleScope.launch above before the splash
+        // dismisses (setKeepOnScreenCondition holds until non-null). So this `initial`
+        // is always the real DataStore truth for the first visible frame. The ?: false
+        // fallback is unreachable in normal operation but satisfies the non-null contract.
+        val initialFirstRun = preReadFirstRun ?: false
+        val firstRun by firstRunChecker.isFirstRunFlow.collectAsState(initial = initialFirstRun)
+
+        Surface(
+            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            // The first-run experience is now handled by FirstRunDialog (overlay).
+            // Start directly at Library — the dialog blocks the UI until a valid
+            // folder is set.
+            AppNav(
+                startDestination = Routes.LIBRARY,
+                openedVideo = openedVideo,
+                onOpenedVideoHandled = { openedVideo = null }
+            )
+        }
+
+        if (firstRun) {
+            FirstRunDialog(onFolderPicked = { uri ->
+                val validation = outputFolderValidator.validate(
+                    uriString = uri.toString(),
+                    requiredBytes = 1L * 1024L * 1024L * 1024L,
+                    assumePermissionPersisted = false
+                )
+                if (validation is OutputFolderValidation.Ok) {
+                    try {
+                        contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    } catch (_: Exception) {
+                        // Permission take failed; folder validation already confirmed
+                        // writability, so proceed anyway.
+                    }
+                    lifecycleScope.launch {
+                        settingsRepository.setDefaultOutputFolderUri(uri.toString())
+                        // DataStore emits → isFirstRunFlow emits false → dialog dismisses.
+                    }
+                } else {
+                    // Show the reusable validation error dialog; FirstRunDialog stays
+                    // open underneath until the user picks again.
+                    firstRunValidationError = validation
+                }
+            })
+
+            // Reuse the same FolderValidationDialog from the split/merge screens.
+            FolderValidationDialog(
+                validation = firstRunValidationError,
+                onPickAgain = { firstRunValidationError = null },
+                onDismiss = { firstRunValidationError = null }
+            )
         }
     }
 }
