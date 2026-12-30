@@ -1,7 +1,5 @@
 package com.splitandmerge.mkvslice.ui.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -24,29 +22,21 @@ import com.splitandmerge.mkvslice.ui.components.ListRow
 import com.splitandmerge.mkvslice.ui.components.SectionTitle
 import com.splitandmerge.mkvslice.ui.components.Tag
 import com.splitandmerge.mkvslice.ui.components.Tone
-import timber.log.Timber
-
-private const val PROFILE = "https://github.com/worlon-code"
+import com.splitandmerge.mkvslice.ui.star.DEVELOPER_PAGE
+import com.splitandmerge.mkvslice.ui.star.openWebPage
 
 private class OtherApp(val name: String, val text: String, val page: String)
 
 private val otherApps = listOf(
-    OtherApp("Zip splitter", "Turns a big zip into smaller ones that fit email and chat limits", "$PROFILE/ZipSplitter"),
-    OtherApp("HTML Viewer", "Opens and edits HTML, Markdown, CSV and other text files", "$PROFILE/HtmlViewer"),
-    OtherApp("PDF Manager", "Opens, edits, protects and signs PDFs", "$PROFILE/passwordpdf-releases")
+    OtherApp("Zip splitter", "Turns a big zip into smaller ones that fit email and chat limits", "$DEVELOPER_PAGE/ZipSplitter"),
+    OtherApp("HTML Viewer", "Opens and edits HTML, Markdown, CSV and other text files", "$DEVELOPER_PAGE/HtmlViewer"),
+    OtherApp("PDF Manager", "Opens, edits, protects and signs PDFs", "$DEVELOPER_PAGE/passwordpdf-releases")
 )
 
 /** Who made the app, and the other apps. Each row opens its page in the browser. */
 @Composable
 internal fun DeveloperCards() {
     val context = LocalContext.current
-    val open = { page: String ->
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)))
-        } catch (e: Exception) {
-            Timber.tag("Settings").w(e, "No app opens web pages")
-        }
-    }
 
     SectionTitle("Developer")
     AppCard(spacing = 0) {
@@ -55,7 +45,7 @@ internal fun DeveloperCards() {
             subtitle = "github.com/worlon-code",
             lead = { Initial("W") },
             trailing = { Tag("GitHub", Tone.CHOSEN) },
-            onClick = { open(PROFILE) }
+            onClick = { openWebPage(context, DEVELOPER_PAGE) }
         )
     }
 
@@ -66,7 +56,7 @@ internal fun DeveloperCards() {
                 app.name,
                 subtitle = app.text,
                 trailing = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                onClick = { open(app.page) }
+                onClick = { openWebPage(context, app.page) }
             )
         }
     }

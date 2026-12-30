@@ -1,7 +1,5 @@
 package com.splitandmerge.mkvslice.ui.oss
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,20 +36,14 @@ import com.splitandmerge.mkvslice.ui.components.ListRow
 import com.splitandmerge.mkvslice.ui.components.SideButton
 import com.splitandmerge.mkvslice.ui.components.StatsCard
 import com.splitandmerge.mkvslice.ui.components.shimmer
-import timber.log.Timber
+import com.splitandmerge.mkvslice.ui.star.openWebPage
 
 /** The libraries the app is built with, and their licences. */
 @Composable
 fun OssNoticesScreen(onBack: () -> Unit, viewModel: OssNoticesViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    OssNoticesPage(state, onBack, viewModel::retry) { address ->
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
-        } catch (e: Exception) {
-            Timber.tag("Licences").w(e, "No app opens web pages")
-        }
-    }
+    OssNoticesPage(state, onBack, viewModel::retry) { openWebPage(context, it) }
 }
 
 @Composable

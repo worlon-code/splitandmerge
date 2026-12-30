@@ -50,6 +50,7 @@ import com.splitandmerge.mkvslice.ui.components.QuietButton
 import com.splitandmerge.mkvslice.ui.settings.ColorPicker
 import com.splitandmerge.mkvslice.ui.settings.LookPicker
 import com.splitandmerge.mkvslice.ui.settings.ThemePicker
+import com.splitandmerge.mkvslice.ui.star.StarCard
 
 private const val PAGES = 3
 
@@ -112,6 +113,7 @@ private fun WhatItDoes() {
         Fact("Merge", "Join the parts to one video again", Icons.Default.CallMerge)
         Fact("Tidy up", "Clean up file names, choose which sound plays first, and make videos jump smoothly", Icons.Default.CleaningServices)
     }
+    StarCard()
 }
 
 @Composable

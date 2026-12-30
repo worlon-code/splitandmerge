@@ -27,5 +27,7 @@ data class SettingsState(
     /** The chosen colour, or null for the one that the design was drawn in. */
     val color: Int? = null,
     val isTourSeen: Boolean = false,
+    /** The version that last asked for a star on GitHub. */
+    val starAskedVersionCode: Int = 0,
     val iconDesign: IconDesign = IconDesign.FILM
 )

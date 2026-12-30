@@ -11,6 +11,7 @@ Needs on the host: adb, ffmpeg, ffprobe, mkvmerge. Prints one line per check:
 The exit code is always 0 unless --strict is passed, so a finding does not hide
 the rest of the run.
 """
+import base64
 import hashlib
 import json
 import os
@@ -513,6 +514,7 @@ def first_run():
     start(clear=True)
     t = screen("01_tour_what_it_does")
     check("tour: opens on the first start, and can be skipped", "Welcome to Video Splitter" in t and "Skip" in t, str(t)[:200])
+    check("tour: asks for a star on GitHub", "Like the app? Star it on GitHub" in t, str(t)[:400])
     tap("Next")
     screen("01_tour_how_jobs_run")
     tap("Next")
@@ -1797,6 +1799,48 @@ def app_icon():
     finally:
         pick("Classic", "Teal", "Split film")
         leave_and_expect("FilmClassicTeal", "and back to the first one")
+
+
+@step
+def star_after_an_update():
+    """The app asks for a star once after an update. Here the stored version is set back, as if the app were just updated."""
+    question = "Do you like Video Splitter?"
+    stored = "files/datastore/settings.preferences_pb"
+    asked = b"star_asked_version_code\x12\x02\x18"
+
+    def open_after_update():
+        shell(f"am force-stop {PKG}")
+        now = base64.b64decode(shell(f"run-as {PKG} base64 {stored}"))
+        at = now.find(asked)
+        if not check("star: the version that asked is kept", at >= 0, repr(now)[-300:]):
+            return
+        at += len(asked)
+        before = base64.b64encode(now[:at] + bytes([now[at] - 1]) + now[at + 1:]).decode()
+        shell(f"echo {before} | base64 -d | run-as {PKG} sh -c 'cat > {stored}'")
+        start()
+
+    start()
+    check("star: a new installation is asked in the tour only", find(question) is None, str(texts())[:200])
+    open_after_update()
+    asks = wait(question) is not None
+    screen("76_star_after_an_update")
+    check("star: asks after an update", asks, str(texts())[:300])
+    if asks:
+        tap("Not now")
+        check("star: 'Not now' closes it", wait("New Split") is not None and find(question) is None, str(texts())[:200])
+    start()
+    time.sleep(3)
+    check("star: doesn't ask again in the same version", find(question) is None, str(texts())[:200])
+    open_after_update()
+    if wait(question):
+        tap("Star on GitHub")
+        time.sleep(4)
+        top = shell("dumpsys activity activities | grep -m1 -i resumedactivity")
+        check("star: the button opens the web browser", PKG not in top, top[-200:])
+    start()
+    time.sleep(3)
+    check("star: and doesn't ask again after that", find(question) is None, str(texts())[:200])
+    crashed("star_after_an_update")
 
 
 @step

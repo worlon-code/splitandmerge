@@ -123,6 +123,7 @@ import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsState
 import com.splitandmerge.mkvslice.ui.settings.SettingsViewModel
 import com.splitandmerge.mkvslice.ui.settings.UpdatesScreen
+import com.splitandmerge.mkvslice.ui.star.StarDialog
 import com.splitandmerge.mkvslice.ui.tour.TourScreen
 import com.splitandmerge.mkvslice.ui.smooth.SmoothNeed
 import com.splitandmerge.mkvslice.ui.smooth.SmoothScreen
@@ -843,9 +844,27 @@ class LooksScreenshotTest {
             VideoSplitterTheme(darkTheme = false, color = blue) { SettingsScreen(settings(color = blue), SettingsLinks()) {} }
         }
         composeTestRule.onNodeWithContentDescription("Mix your own colour").performScrollTo().performClick()
+        saveDialog("mix_phone_classic_light")
+    }
+
+    @Test
+    fun askForAStar() {
+        var look by mutableStateOf(AppLook.CLASSIC)
+        var isDark by mutableStateOf(false)
+        composeTestRule.setContent {
+            VideoSplitterTheme(darkTheme = isDark, look = look) { StarDialog {} }
+        }
+        for (nextLook in AppLook.entries) for (dark in listOf(false, true)) {
+            look = nextLook
+            isDark = dark
+            saveDialog("star_phone_${nextLook.name.lowercase()}_${if (dark) "dark" else "light"}")
+        }
+    }
+
+    private fun saveDialog(name: String) {
         composeTestRule.waitForIdle()
         val picture = composeTestRule.onNode(isDialog()).captureToImage().asAndroidBitmap()
-        File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screenshots/look_mix_phone_classic_light.png")
+        File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "screenshots/look_$name.png")
             .apply { parentFile?.mkdirs() }.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
