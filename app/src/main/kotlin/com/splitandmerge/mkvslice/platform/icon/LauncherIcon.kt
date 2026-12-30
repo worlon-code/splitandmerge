@@ -44,17 +44,25 @@ fun applyLauncherIcon(context: Context, wanted: LauncherIcon) {
         PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == LauncherIcon.DEFAULT
         else -> false
     }
-    fun stateOf(icon: LauncherIcon) =
-        if (icon == wanted) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-
     // The wanted one first, so that there is never a moment with no icon at all
     val changes = LauncherIcon.all.filter { isOn(it) != (it == wanted) }.sortedByDescending { it == wanted }
     if (changes.isEmpty()) return
+    // The two states are written out at each call, where Android's lint can see that they are allowed ones
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         packages.setComponentEnabledSettings(changes.map {
-            PackageManager.ComponentEnabledSetting(component(it), stateOf(it), PackageManager.DONT_KILL_APP)
+            PackageManager.ComponentEnabledSetting(
+                component(it),
+                if (it == wanted) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
         })
     } else {
-        changes.forEach { packages.setComponentEnabledSetting(component(it), stateOf(it), PackageManager.DONT_KILL_APP) }
+        changes.forEach {
+            packages.setComponentEnabledSetting(
+                component(it),
+                if (it == wanted) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        }
     }
 }
