@@ -8,6 +8,10 @@ Format: `YYYY-MM-DD · phase · short title · ref(s)`.
 
 ---
 
+## 2026-12-30 — Release v0.0.19
+
+- 2026-12-30 · post-v1 · The redesign (Classic and Blocks, colours, tour, Jobs tab, percent in the notification), K-084 and K-085, on `redesign/build`. ref: AI/plans/2026-12-27-redesign/PROGRESS.md.
+
 ## 2026-12-27 — Release v0.0.18
 
 - 2026-12-27 · post-v1 · AV1 reader picked by a short trial on each phone, a Details card and a fuller log for Smooth seeking, database version 10, on `feature/av1-reader-trial`. ref: #114.

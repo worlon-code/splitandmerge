@@ -3,34 +3,51 @@
 An Android application (applicationId `com.splitandmerge.mkvslice`) for lossless splitting and merging of large video files (MKV, MP4, AVI, WebM, MOV, TS) at keyframe boundaries.
 
 ## Features
-- **Lossless Cut / Merge**: Links to LGPL FFmpeg, using stream-copy without re-encoding to preserve 4K/HDR quality.
-- **Choose Tracks**: Leave out the audio and subtitle tracks you don't need when you split.
-- **Split Several Videos**: Pick many videos at once. They are split one after the other with the same settings.
-- **Smooth Seeking**: A section of its own that makes a copy with a jump point every second, for videos of any format that are slow to jump in. One video, several or a whole folder. Only the picture is encoded again, with the phone's own encoder.
-- **Resume**: A split that was interrupted carries on from the last finished part.
-- **Set Default Tracks**: Reconfigure default/forced stream flags inside Matroska headers in batch.
-- **Batch Rename Videos (Title-Clean)**: Batch clean media filenames matching custom cleanup patterns.
-- **Multi-Stream & Track Preservation**: Keeps all audio, subtitle (SRT, ASS, PGS, VobSub), chapters, and attachment (font) tracks.
-- **Two Designs**: Classic or Blocks, on phones and tablets.
-- **Your Colour**: Eight ready colours or one you mix yourself, in both designs, light and dark.
-- **Smart Splitting**: Intelligent time-based planning with custom size limits or part quantities.
-- **Foreground Service Processing**: Reliable processing using low-priority background execution to bypass OS restrictions.
-- **Privacy & Security**: Operates completely offline with zero telemetry (no tracking), and handles all file operations securely through Storage Access Framework (SAF).
-- **In-App Updater**: Automatically checks for updates and verifies SHA-256 signatures before updating.
+- **Split**: cut a video into a number of parts, or into parts under a size limit. Nothing is encoded again. Pick several videos to split them one after the other, and leave out the audio or subtitles you don't need.
+- **Exact byte copy**: cut a file at a size you type, and merge it back byte for byte.
+- **Merge**: join the parts of one video again.
+- **Smooth seeking**: a copy with a jump point every second, for videos that are slow to jump in. Only the picture is encoded again, by your phone.
+- **Default tracks**: choose which audio and subtitles start by themselves in MKV files.
+- **Rename**: clean up file names with rules that you can try out first.
+- **Jobs**: everything that runs, waits or is done. Resume a split that stopped, and cancel or delete several jobs at once.
+- **Two designs**: Classic and Blocks, in light and in dark, with eight ready colours or your own.
+- **Phones and tablets**: a layout of its own on a tablet.
+- **Private**: works offline, sends no usage data, and reaches files only through Android's file picker.
+- **Updates**: the app looks for new versions and checks the file before it installs it.
 
-## Screenshots & How to Use
+## Screenshots
 
-A step-by-step [Usage Guide](docs/USAGE.md) is available. Here are visual previews of the key screens in the application:
+The names in the pictures are made up.
 
 | Home | Split | Progress |
 | --- | --- | --- |
 | ![Home](docs/screenshots/home.png) | ![Split](docs/screenshots/split.png) | ![Progress](docs/screenshots/progress.png) |
 
-The second design, Blocks, can be picked in Settings. Colour, and light or dark, are choices of their own:
-
-| Home | Split | Progress |
+| Merge | Smooth seeking | Default tracks |
 | --- | --- | --- |
-| ![Home](docs/screenshots/home_blocks.png) | ![Split](docs/screenshots/split_blocks.png) | ![Progress](docs/screenshots/progress_blocks.png) |
+| ![Merge](docs/screenshots/merge.png) | ![Smooth seeking](docs/screenshots/smooth.png) | ![Default tracks](docs/screenshots/default_tracks.png) |
+
+| Rename | Cleanup rules | Several jobs at once |
+| --- | --- | --- |
+| ![Rename](docs/screenshots/rename.png) | ![Cleanup rules](docs/screenshots/cleanup_rules.png) | ![Selecting jobs](docs/screenshots/jobs_select.png) |
+
+### Designs and colours
+
+| Blocks | Blue, in dark | Blocks progress, in dark |
+| --- | --- | --- |
+| ![Blocks](docs/screenshots/home_blocks.png) | ![Blue in dark](docs/screenshots/home_blue_dark.png) | ![Blocks progress](docs/screenshots/progress_dark.png) |
+
+| First start | Settings |
+| --- | --- |
+| ![First start](docs/screenshots/tour.png) | ![Settings](docs/screenshots/settings.png) |
+
+### Tablet
+
+![Jobs on a tablet](docs/screenshots/tablet.png)
+
+![Split on a tablet](docs/screenshots/tablet_split.png)
+
+The [usage guide](docs/USAGE.md) shows how each part works.
 
 ## Development Setup
 
