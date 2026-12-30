@@ -77,6 +77,7 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52759701763 | The five steps that failed there, commit ca27c11, on Android 14 and 16 and on Android 14 with the screen of a Pad 6 | 55 passed, 0 failed on each of the three |
 | Xiaomi Pad 6, Android 14, Dec 30, second run | The same five steps on the real tablet, commit ca27c11 | 50 passed, 0 failed, 3 not seen (the notification in Xiaomi's list) |
 | 52772651332 | The notification step after the test's fix, commit 671afd1, on Android 14 and 16 and at the size of a Pad 6 | 15 passed, 0 failed on each of the three |
+| Xiaomi Pad 6, Android 14, Dec 30, third run | The notification step on the real tablet, commit 671afd1 | 15 passed, 0 failed, 0 not seen |
 
 The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
 does not have. That says nothing about 0.0.18.
@@ -113,9 +114,11 @@ does not have. That says nothing about 0.0.18.
 The second run on the tablet settled Open folder: Xiaomi asks which files app to use, and with Android's own the folder opens.
 Everything else in those five steps passed too, except the three notification checks, which again couldn't be done. That run
 showed texts of the test app in Xiaomi's list, so the notification is most likely there. Android's own list marks such texts as
-the system's; the test left out every text marked as the app's own. That is changed in 671afd1. The three checks (it is in the
-list, a tap opens the app, Cancel stops the job) still have to run on the tablet once.
+the system's; the test left out every text marked as the app's own. That is changed in 671afd1, and
+the third run confirmed it: the texts carry the app's own name there, a tap opens the app, and Cancel stops the job and leaves
+no half video. So every check that failed on the tablet has passed since, and none was a fault of the app. Not seen there: the
+percent of "Setting default tracks", because that job was over too soon.
 
 ## Not tested on a real device
 
-A Samsung phone, and the three notification checks above. Emulators can't show real speed, heat, battery limits of phone makers or video chips.
+A Samsung phone. Emulators can't show real speed, heat, battery limits of phone makers or video chips.
