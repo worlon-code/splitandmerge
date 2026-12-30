@@ -393,13 +393,13 @@ def keeps_the_screen_on():
 
 def status_bar():
     """The clock and the icons on top have to be seen: dark ones on a light page, light ones on a dark page."""
-    dots = int(re.findall(r"\d+", shell("wm density"))[-1])
-    wide, high = w.SIZE[0], 24 * dots // 160
     for theme, dark_icons in (("Light", True), ("Dark", False), ("Light", True)):
         w.choose_design("Classic")
         tap(theme, scrolls=2)
         time.sleep(1.5)
         raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True).stdout
+        # All that is above the first word of the app. How high the bar is depends on the camera in the screen
+        high = min(n.b[1] for n in nodes() if n.pkg == PKG and n.label and n.b[3] > n.b[1])
         across, down = int.from_bytes(raw[:4], "little"), int.from_bytes(raw[4:8], "little")
         strip = raw[len(raw) - across * down * 4:][:across * high * 4]
         light = [sum(strip[i:i + 3]) // 3 for i in range(0, len(strip), 8)]

@@ -119,6 +119,31 @@ the third run confirmed it: the texts carry the app's own name there, a tap open
 no half video. So every check that failed on the tablet has passed since, and none was a fault of the app. Not seen there: the
 percent of "Setting default tracks", because that job was over too soon.
 
+## The first run on a Samsung phone: Galaxy S21 FE, Android 16
+
+175 checks passed, 9 failed and 1 was not seen. No fault of the app is proven. Only the report was read, not the whole log.
+
+Four look like the test's mistake:
+
+- "Light: the icons of the status bar fit" (twice) and "keep screen on: while a job runs". All three ask Android whether the
+  app's window has a certain mark. On this phone the answer was never yes, and the checks that expect a no passed. Samsung
+  most likely writes the marks as a number (not seen in its output yet). The test now looks at the icons themselves in a
+  picture of the screen, and reads the number too.
+- "notification: it goes away with the job" read the notification of another app: its words and buttons aren't in this app.
+  The test now asks Android for the list of what is shown.
+
+Five are open, and three of them have one cause:
+
+- "Start tapped twice": the test touched the screen twice at the same moment, which no finger does. Most likely the phone
+  dropped both, because the last look was still open 90 seconds later. The check of the result's way back and the early end of
+  that step follow from it. The test now taps one after the other.
+- "merge result: its way back leads to Home": one touch on the cross changed nothing. It works on three emulators and on the
+  tablet. The test now says what was over the cross, and touches it once more.
+- "smooth_seeking": the step ended early because the screen couldn't be read at "Start 1 video". The same page worked in four
+  other steps on this phone. The test now says what was in front.
+
+The phone also needed two changes in how the test finds its folders among many others. They are in the script now.
+
 ## Not tested on a real device
 
-A Samsung phone. Emulators can't show real speed, heat, battery limits of phone makers or video chips.
+Emulators can't show real speed, heat, battery limits of phone makers or video chips.
