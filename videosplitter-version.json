@@ -1,14 +1,31 @@
 {
-    "versionName": "0.0.18",
-    "versionCode": 19,
-    "sha256": "6F5337313179357CC4C3493B73AA86FBE093B5497229788008591E4941F5BB58",
-    "apkUrl": "https://github.com/worlon-code/splitandmerge/releases/download/v0.0.18/app-release.apk",
+    "versionName": "0.0.19",
+    "versionCode": 20,
+    "sha256": "281EDB178A21858CA77FF975527409A8F7B206CC86CAE455F93C621DA2943FA8",
+    "apkUrl": "https://github.com/worlon-code/splitandmerge/releases/download/v0.0.19/app-release.apk",
     "changelog": [
         "🚀 NEW FEATURES",
-        "- A Smooth seeking job shows how it is done in a Details card: the video, how it is read and why, the encoder, and the time taken.",
+        "- A new design for every screen, on phones and tablets.",
+        "- A second design, Blocks, that you can pick in Settings.",
+        "- Choose the colour of the app: eight ready ones, or mix your own. It works in both designs, in light and in dark.",
+        "- A short tour when the app opens for the first time, with a Skip button.",
+        "- Progress has its own design in each design: a ring in Classic, and numbered blocks that fill up in Blocks.",
+        "- A Jobs tab with every job, with filters, and \"Clear finished\". Select several jobs to cancel or delete them together. Home, Jobs and Settings are in a bar at the bottom, or at the side on a tablet.",
+        "- The notification says how many percent of a job is done, for every kind of job.",
+        "- \"Open folder\" on a finished split or merge.",
+        "- Cleanup rules can be tried on a name, step by step, on a phone too.",
         "⚡ IMPROVEMENTS",
-        "- Smooth seeking is faster for AV1 videos on some phones. A phone with an AV1 chip now tries both ways of reading the video for a few seconds and uses the faster one.",
-        "- The log says more about every Smooth seeking job."
+        "- A video you pick opens straight in Split. What stood on the page before it is one tap away.",
+        "- Cleanup rules, results and messages are in plain words.",
+        "- Logs show the time only, and are named by day. The file you share is unchanged.",
+        "- The guides are rewritten for the new screens, with new ones for Smooth seeking and for design and colour. Their pictures follow the design you chose.",
+        "- When parts don't fit together, the message says in plain words what is different.",
+        "🔧 BUG FIXES",
+        "- Adding a cleanup rule with a pattern that is not valid no longer closes the form.",
+        "- The steps shown for a cleaned name now treat capitals as the real rules do.",
+        "- Picking another video while a job runs no longer stops that job's progress. Smooth seeking could then end a healthy job with \"The phone's encoder stopped answering\". (K-084)",
+        "- A failed job shows when it failed, not the time of its last progress. (K-085)",
+        "- On a tablet, the taskbar no longer covers the buttons at the bottom of a sheet."
     ],
-    "sizeBytes": 28103985
+    "sizeBytes": 28209605
 }
