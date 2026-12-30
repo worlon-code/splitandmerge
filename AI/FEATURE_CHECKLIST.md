@@ -43,7 +43,7 @@ What the "after" column says, per screen:
 | Split confirm | CONF | 6 | 5 | 1 | 0 | 0 |
 | Split several videos | MANY | 11 | 5 | 6 | 0 | 0 |
 | Progress and job running | PROG | 20 | 19 | 1 | 0 | 0 |
-| Split result | SRES | 10 | 6 | 3 | 0 | 1 |
+| Split result | SRES | 10 | 7 | 3 | 0 | 0 |
 | Merge: order parts | MRG | 12 | 6 | 6 | 0 | 0 |
 | Merge: name and folder | MCFG | 6 | 2 | 4 | 0 | 0 |
 | Merge: outcome and result screen | MRES | 12 | 7 | 3 | 2 | 0 |
@@ -55,7 +55,7 @@ What the "after" column says, per screen:
 | Title cleanup patterns | CLN | 14 | 5 | 9 | 0 | 0 |
 | Diagnostic logs | LOG | 11 | 3 | 7 | 1 | 0 |
 | Open source notices and Help | OSS | 5 | 5 | 0 | 0 | 0 |
-| **All** | | **292** | **167** | **112** | **12** | **1** |
+| **All** | | **292** | **168** | **112** | **12** | **0** |
 
 ## Not features today, so not listed
 
@@ -250,7 +250,7 @@ What the "after" column says, per screen:
 | SRES-07 | Open a result whose job is gone | "Error Loading Result" | _logic only_ · unit: SplitResultViewModelTest "test_loadResult_jobNotFound_emitsError" | both | logic tests passed | logic tests passed |
 | SRES-08 | Open on a phone held sideways | Parts and buttons are reachable | screen test: SidewaysPhoneTest "aSplitResultShowsItsPartsAndButtons" | phone | passed | passed |
 | SRES-09 | Part without a known size or address | "Size: —", no share button | unit: SplitResultViewModelTest "test_loadResult_partsWithNullSize_fallsBackToZero" | both | read in code, not run | logic tests passed |
-| SRES-10 | Tap Open folder on a finished split | Android opens the folder of the parts | walkthrough: "split result: Open folder shows the parts' folder" | both | new, approved on 2026-12-27 | FAILED: split result: Open folder shows the parts' folder |
+| SRES-10 | Tap Open folder on a finished split | Android opens the folder of the parts | walkthrough: "split result: Open folder shows the parts' folder" | both | new, approved on 2026-12-27 | passed |
 
 ### Merge: order parts
 

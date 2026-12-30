@@ -72,6 +72,7 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52185717625 | Unit tests after fixing K-084 and K-085, commit 666f002 | 628 passed, 0 failed |
 | 52185738024 | Device tests, with a new one for K-084, commit 666f002 | 222 passed, 0 failed |
 | 52185750216 | Phone test on Android 14 and 16, a split and several jobs, commit 666f002 | 23 passed, 1 failed on each: Open folder, the test's own mistake named above |
+| 52187973244 | Phone test on Android 14 and 16, a split, commit b8e9d69 | Android 16: 14 passed, 0 failed, Open folder too. Android 14: 0 passed, 4 failed at the very start, with nothing on the screen and the emulator's own warnings; most likely the emulator, as the same app passed there one run earlier |
 
 The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
 does not have. That says nothing about 0.0.18.
