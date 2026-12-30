@@ -178,10 +178,13 @@ def in_front(secs=8):
 
 def in_the_shade(label, below=None):
     """Pulls the notifications down and finds a word of this app's own one. Nothing else there is printed or touched."""
-    for _ in range(6):
+    saw, opened = [], False
+    for turn in range(6):
         shell("cmd statusbar expand-notifications")  # a swipe at the end of the list closes it
         time.sleep(1.5)
         ns = nodes()
+        # How many texts there were and of which app, never the texts themselves
+        saw.append(f"{sum(bool(n.label) for n in ns)} texts of {sorted({n.pkg for n in ns})}")
         title = next((n for n in ns if n.pkg != PKG and TITLE.match(n.text)), None)
         if title and below is None:
             return title
@@ -193,9 +196,28 @@ def in_the_shade(label, below=None):
             if fold:
                 tap_node(fold[0])
                 continue
-        w.scroll()
+            if not opened:  # some makers have no arrow there: a short pull on the notification opens it
+                opened = True
+                x, y = title.xy
+                shell(f"input swipe {x} {y} {x} {y + 300} 500")
+                time.sleep(1)
+                ns = nodes()
+                near = [n for n in ns if n.label.lower() == label.lower() and n.pkg != PKG and n.b[2] > n.b[0]
+                        and 0 <= n.b[1] - title.b[1] < 900]
+                if len(near) == 1:
+                    return near[0]
+                continue
+        w.scroll(down=turn < 4)
+    print("  the list that you pull down:", *saw, sep="\n    ")
     shell("cmd statusbar collapse")
     return None
+
+
+def cancel_in_the_app(name):
+    start_without_stopping()
+    if w.job_status(name) == "RUNNING":
+        w.open_job(name)
+        tap("Cancel job", scrolls=2)
 
 
 def notification_with_percent():
@@ -213,6 +235,15 @@ def notification_with_percent():
     n, later = wait_percent(above=first + 1)
     check("notification: the percent goes up while the app is in the background", later > first + 1 and not in_front(1), f"{first} then {later}")
     n = in_the_shade("")
+    if n is None and not IS_EMULATOR:
+        # Android has it, as the checks before this one show. The list itself belongs to the maker of the phone
+        for name in ("it is in the list that you pull down", "a tap opens the app", "Cancel stops the job"):
+            not_seen("notification: " + name, "this phone's list couldn't be read")
+        cancel_in_the_app("busy")
+        w.wait_status("busy", ("CANCELLED",), 20)
+        time.sleep(1)
+        check("notification: it goes away with the job", notification() is None, str(notification()))
+        return
     if check("notification: it is in the list that you pull down", n is not None, n.text if n else ""):
         tap_node(n)
         check("notification: a tap opens the app", in_front(), "")
@@ -499,7 +530,7 @@ def screen_stays_on():
         w.start_smooth("busy.mkv")
         time.sleep(3)
         check("keep screen on: while a job runs", of_the_window("KEEP_SCREEN_ON"), "")
-        tap("busy", contains=True)
+        w.open_job("busy")
         tap("Cancel job", scrolls=2)
         w.wait_status("busy", ("CANCELLED",), 20)
         time.sleep(1)
@@ -510,7 +541,7 @@ def screen_stays_on():
     w.start_smooth("busy.mkv")
     time.sleep(3)
     check("keep screen on: a job alone doesn't do it when the switch is off", not of_the_window("KEEP_SCREEN_ON"), "")
-    tap("busy", contains=True)
+    w.open_job("busy")
     tap("Cancel job", scrolls=2)
     w.wait_status("busy", ("CANCELLED",), 20)
 
@@ -520,8 +551,10 @@ def battery_limits():
     tap("Settings")
     tap("Run without battery limits", 3, scrolls=4)
     time.sleep(2)
-    front = shell("dumpsys activity activities | grep -m1 -i resumedactivity")
-    check("battery limits: Android's own question opens", "RequestIgnoreBatteryOptimizations" in front, front.strip()[-160:])
+    front = w.resumed()
+    # Xiaomi puts its own battery page for the app in the place of Android's question
+    check("battery limits: Android's own question opens, or the maker's battery page",
+          "RequestIgnoreBatteryOptimizations" in front or (PKG not in front and "power" in front.lower()), front)
     w.back()
     check("battery limits: without a yes nothing changes", PKG not in shell("dumpsys deviceidle whitelist"), "")
 
