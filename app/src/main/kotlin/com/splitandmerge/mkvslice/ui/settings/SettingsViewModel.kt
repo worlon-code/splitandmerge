@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.splitandmerge.mkvslice.BuildConfig
 import com.splitandmerge.mkvslice.data.settings.AppLook
+import com.splitandmerge.mkvslice.data.settings.IconDesign
 import com.splitandmerge.mkvslice.data.settings.SettingsRepository
 import com.splitandmerge.mkvslice.data.settings.ThemeMode
 import com.splitandmerge.mkvslice.data.update.UpdateRepository
@@ -28,6 +29,7 @@ data class SettingsState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val look: AppLook = AppLook.CLASSIC,
     val color: Int? = null,
+    val iconDesign: IconDesign = IconDesign.FILM,
     val defaultCapGb: Float = 9.0f,
     val defaultOutputFolder: String = "",
     val improveReliability: Boolean = true,
@@ -60,6 +62,7 @@ class SettingsViewModel @Inject constructor(
                     themeMode = repoState.themeMode,
                     look = repoState.look,
                     color = repoState.color,
+                    iconDesign = repoState.iconDesign,
                     defaultCapGb = repoState.defaultCapGb.toFloat(),
                     defaultOutputFolder = repoState.defaultOutputFolderUri,
                     improveReliability = repoState.improveReliability,
@@ -90,6 +93,12 @@ class SettingsViewModel @Inject constructor(
     fun updateColor(color: Int) {
         viewModelScope.launch {
             settingsRepository.setColor(color)
+        }
+    }
+
+    fun updateIconDesign(design: IconDesign) {
+        viewModelScope.launch {
+            settingsRepository.setIconDesign(design)
         }
     }
 

@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,9 @@ import com.splitandmerge.mkvslice.domain.model.JobStatus
 import com.splitandmerge.mkvslice.domain.onboarding.FirstRunChecker
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidation
 import com.splitandmerge.mkvslice.domain.storage.OutputFolderValidator
+import com.splitandmerge.mkvslice.platform.icon.LauncherIcon
+import com.splitandmerge.mkvslice.platform.icon.applyLauncherIcon
+import com.splitandmerge.mkvslice.platform.icon.splashTheme
 import com.splitandmerge.mkvslice.service.JobService
 import com.splitandmerge.mkvslice.theme.VideoSplitterTheme
 import com.splitandmerge.mkvslice.ui.components.FirstRunDialog
@@ -157,6 +162,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Changing the icon can close the app's screen, so it waits until the user has left it.
+        // Not for a screen this app opened, not for a rotation, and not when the screen is switched off.
+        if (isOpeningAScreen || isChangingConfigurations) return
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return
+        val context = applicationContext
+        (application as App).appScope.launch(Dispatchers.IO) {
+            // Nor while a job runs or waits: the next time the user leaves is soon enough
+            val jobs = jobDao.observeAll().first()
+            if (jobs.any { it.status == JobStatus.RUNNING || it.status == JobStatus.QUEUED }) return@launch
+            runCatching { applyLauncherIcon(context, LauncherIcon.of(settingsRepository.settingsFlow.first())) }
+                .onFailure { timber.log.Timber.w(it, "Could not change the app icon") }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openVideoFrom(intent)
@@ -239,6 +260,15 @@ class MainActivity : ComponentActivity() {
                 }
                 onDispose {
                     window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+
+            // From Android 12 on, the opening screen can show the chosen icon too
+            val icon = LauncherIcon.of(settings)
+            LaunchedEffect(icon) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching { this@MainActivity.splashScreen.setSplashScreenTheme(icon.splashTheme) }
+                        .onFailure { timber.log.Timber.w(it, "Could not set the opening screen") }
                 }
             }
 

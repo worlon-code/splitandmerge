@@ -1724,6 +1724,71 @@ def the_blocks_design():
         tap("Light", scrolls=2)
 
 
+ICONS = "com.splitandmerge.mkvslice.Icon"
+
+
+def launcher_entries():
+    """What a home screen finds for the app: the class of each entry."""
+    out = shell("cmd package query-activities --brief -a android.intent.action.MAIN "
+                f"-c android.intent.category.LAUNCHER -p {PKG}")
+    return [x.strip().split("/")[-1] for x in out.splitlines() if x.strip().startswith(PKG + "/")]
+
+
+@step
+def app_icon():
+    """The icon on the home screen follows the picked drawing, the app design and the colour."""
+    def pick(*labels):
+        start()
+        tap("Settings")
+        for label in labels:  # in the order of the page, because it is only scrolled down
+            tap(label, 3, scrolls=4)
+            time.sleep(0.8)
+
+    def leave_and_expect(icon, label):
+        shell("input keyevent KEYCODE_HOME")
+        found = []
+        for _ in range(10):
+            time.sleep(1)
+            found = launcher_entries()
+            if found == [ICONS + icon]:
+                break
+        check("app icon: " + label, found == [ICONS + icon], str(found))
+
+    def app_list(name):
+        """A picture of the phone's list of apps, where the icon shows."""
+        w, h = (int(x) for x in re.findall(r"\d+", shell("wm size"))[-2:])
+        shell(f"input swipe {w // 2} {h * 8 // 10} {w // 2} {h * 2 // 10} 250")
+        time.sleep(2)
+        shot(name)
+        shell("input keyevent KEYCODE_HOME")
+
+    try:
+        pick("Classic", "Teal", "Split film")
+        leave_and_expect("FilmClassicTeal", "a new installation has Split film in teal")
+        pick("Fanned cards")
+        screen("70_app_icon_settings")
+        check("app icon: stays while the app is open", launcher_entries() == [ICONS + "FilmClassicTeal"], str(launcher_entries()))
+        leave_and_expect("CardsClassicTeal", "Fanned cards after leaving the app")
+        app_list("71_app_icon_list_cards_teal")
+        said = shell(f"am start -W -n {PKG}/{ICONS}CardsClassicTeal")
+        time.sleep(2)
+        check("app icon: the app opens from the new icon", find("Settings") is not None or find("New Split") is not None,
+              said[-200:] + str(texts())[:200])
+        pick("Blocks")
+        leave_and_expect("CardsBlocksTeal", "follows the design")
+        pick("Amber")
+        leave_and_expect("CardsBlocksAmber", "follows the colour")
+        app_list("72_app_icon_list_cards_blocks_amber")
+        pick("Split film")
+        screen("73_app_icon_settings_blocks")
+        leave_and_expect("FilmBlocksAmber", "back to Split film, in the Blocks design")
+        app_list("74_app_icon_list_film_blocks_amber")
+        crashed("app_icon")
+    finally:
+        pick("Classic", "Teal", "Split film")
+        leave_and_expect("FilmClassicTeal", "and back to the first one")
+
+
 @step
 def tablet():
     global SIZE
