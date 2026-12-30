@@ -73,6 +73,8 @@ This file is updated after every step. "Tested" means a test ran and passed, wit
 | 52185738024 | Device tests, with a new one for K-084, commit 666f002 | 222 passed, 0 failed |
 | 52185750216 | Phone test on Android 14 and 16, a split and several jobs, commit 666f002 | 23 passed, 1 failed on each: Open folder, the test's own mistake named above |
 | 52187973244 | Phone test on Android 14 and 16, a split, commit b8e9d69 | Android 16: 14 passed, 0 failed, Open folder too. Android 14: 0 passed, 4 failed at the very start, with nothing on the screen and the emulator's own warnings; most likely the emulator, as the same app passed there one run earlier |
+| Xiaomi Pad 6, Android 14, Dec 30 | The phone test on a real tablet, all steps, commit b8e9d69 | 173 passed, 10 failed, 1 not seen. See below |
+| 52759701763 | The five steps that failed there, commit ca27c11, on Android 14 and 16 and on Android 14 with the screen of a Pad 6 | 55 passed, 0 failed on each of the three |
 
 The walkthrough of `main` in run 52150165554 fails from its first check. The script now begins with the tour, which 0.0.18
 does not have. That says nothing about 0.0.18.
@@ -92,6 +94,22 @@ does not have. That says nothing about 0.0.18.
   after two minutes with "The phone's encoder stopped answering" (K-084). The phone test found it.
 - 0.0.18: a failed job showed the time of its last progress as the time when it failed (K-085).
 
+## The first run on a real device: Xiaomi Pad 6
+
+173 checks passed, 10 failed and 1 was not seen. No fault of the app is proven. The app's code didn't change after it.
+
+- Five were the test's mistake with tablets. There a tap on a job shows it beside the list, with "Open progress" for its page.
+  The test stayed on the list, looked for "Cancel job" there, and took the word "Failed" of an older job for this one's.
+  Two of the five are steps that ended early, so their last checks never ran on the tablet.
+- One was the test's expectation: Xiaomi opens its own battery page for the app in place of Android's question.
+- Three hang together: the test didn't find the notification in the list that Xiaomi shows, so it never tapped Cancel, and the
+  job went on. Android itself had the notification, with the right percent and its Cancel button. Why it wasn't found there is
+  not known. On emulators, also with the screen of this tablet, it is found and Cancel works.
+- One is Open folder: something with the button "Cancel" was in front of the folder, most likely Xiaomi's question which files
+  app to use. The test now says what it is, and chooses Android's own files app.
+
+The last four need a second look on the tablet.
+
 ## Not tested on a real device
 
-Everything on this branch. Emulators can't show real speed, heat, battery limits of phone makers or video chips.
+A Samsung phone, and the four checks above. Emulators can't show real speed, heat, battery limits of phone makers or video chips.
