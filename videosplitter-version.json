@@ -1,31 +1,17 @@
 {
-    "versionName": "0.0.19",
-    "versionCode": 20,
-    "sha256": "281EDB178A21858CA77FF975527409A8F7B206CC86CAE455F93C621DA2943FA8",
-    "apkUrl": "https://github.com/worlon-code/splitandmerge/releases/download/v0.0.19/app-release.apk",
+    "versionName": "0.0.20",
+    "versionCode": 21,
+    "sha256": "732A452543354F383DC06ACB7AF2AB5135775E500B2D8E1BA7AC527F056AEE13",
+    "apkUrl": "https://github.com/worlon-code/splitandmerge/releases/download/v0.0.20/app-release.apk",
     "changelog": [
         "🚀 NEW FEATURES",
-        "- A new design for every screen, on phones and tablets.",
-        "- A second design, Blocks, that you can pick in Settings.",
-        "- Choose the colour of the app: eight ready ones, or mix your own. It works in both designs, in light and in dark.",
-        "- A short tour when the app opens for the first time, with a Skip button.",
-        "- Progress has its own design in each design: a ring in Classic, and numbered blocks that fill up in Blocks.",
-        "- A Jobs tab with every job, with filters, and \"Clear finished\". Select several jobs to cancel or delete them together. Home, Jobs and Settings are in a bar at the bottom, or at the side on a tablet.",
-        "- The notification says how many percent of a job is done, for every kind of job.",
-        "- \"Open folder\" on a finished split or merge.",
-        "- Cleanup rules can be tried on a name, step by step, on a phone too.",
+        "- A new app icon, in two drawings to pick from in Settings: Split film and Fanned cards. It follows the design and colour of the app, and changes after you leave the app. After this update you may have to put the icon on your home screen again.",
         "⚡ IMPROVEMENTS",
-        "- A video you pick opens straight in Split. What stood on the page before it is one tap away.",
-        "- Cleanup rules, results and messages are in plain words.",
-        "- Logs show the time only, and are named by day. The file you share is unchanged.",
-        "- The guides are rewritten for the new screens, with new ones for Smooth seeking and for design and colour. Their pictures follow the design you chose.",
-        "- When parts don't fit together, the message says in plain words what is different.",
-        "🔧 BUG FIXES",
-        "- Adding a cleanup rule with a pattern that is not valid no longer closes the form.",
-        "- The steps shown for a cleaned name now treat capitals as the real rules do.",
-        "- Picking another video while a job runs no longer stops that job's progress. Smooth seeking could then end a healthy job with \"The phone's encoder stopped answering\". (K-084)",
-        "- A failed job shows when it failed, not the time of its last progress. (K-085)",
-        "- On a tablet, the taskbar no longer covers the buttons at the bottom of a sheet."
+        "- Smooth seeking is much faster on phones whose video chip can do the whole job, AV1 above all, also while another app is open. Where the chip can't, the app works as before.",
+        "- While a Smooth seeking job runs, a small window with its progress stays on the screen when you open another app. To open the app again, tap the window, then the button with the arrows. Without the window, Android slows long jobs down after a few minutes.",
+        "- Settings ends with a Developer card that opens the GitHub page, and the other apps with their links.",
+        "- The first tour, and the app once after each update, ask for a star on GitHub. \"Not now\" closes the question, and it never comes up while a job runs.",
+        "- The guides and their pictures show the new icon choice and the small window."
     ],
-    "sizeBytes": 28209605
+    "sizeBytes": 28378890
 }
