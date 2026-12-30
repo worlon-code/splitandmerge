@@ -1774,15 +1774,16 @@ def app_icon():
         time.sleep(2)
         check("app icon: the app opens from the new icon", find("Settings") is not None or find("New Split") is not None,
               said[-200:] + str(texts())[:200])
+        # Each design has a colour of its own until another one is picked
         pick("Blocks")
-        leave_and_expect("CardsBlocksTeal", "follows the design")
-        pick("Amber")
-        leave_and_expect("CardsBlocksAmber", "follows the colour")
+        leave_and_expect("CardsBlocksAmber", "follows the design")
         app_list("72_app_icon_list_cards_blocks_amber")
+        pick("Blue")
+        leave_and_expect("CardsBlocksBlue", "follows the colour")
         pick("Split film")
         screen("73_app_icon_settings_blocks")
-        leave_and_expect("FilmBlocksAmber", "back to Split film, in the Blocks design")
-        app_list("74_app_icon_list_film_blocks_amber")
+        leave_and_expect("FilmBlocksBlue", "back to Split film, in the Blocks design")
+        app_list("74_app_icon_list_film_blocks_blue")
         crashed("app_icon")
     finally:
         pick("Classic", "Teal", "Split film")

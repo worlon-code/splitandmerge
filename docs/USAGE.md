@@ -94,6 +94,8 @@ quality. Sound and subtitles are copied, and your original video stays as it is.
 1. On Home, tap **Smooth seeking**, then **Add videos** or **Add folder**.
 2. The app looks at each video. The ones that need it are ticked. The ones that can't be done say why.
 3. Choose how big the new picture may be, check the folder, and start.
+4. You can open another app meanwhile. A small window with the progress stays on the screen. Leave it open: without it, the
+   phone slows the work down after some minutes.
 
 Good to know:
 
@@ -109,6 +111,7 @@ Good to know:
 ![Settings](screenshots/settings.png)
 
 **Design** has two choices, Classic and Blocks. **Colour** has eight ready colours, and the last dot mixes your own. **Light
-or dark** is chosen apart from both. **Check for updates** shows what is
+or dark** is chosen apart from both. **App icon** has two drawings, which follow your design and colour. The icon changes
+after you leave the app. **Check for updates** shows what is
 new in a version, and checks the file before it is installed. **Diagnostic logs** stay on the phone for 7 days. Share one
 when something went wrong.

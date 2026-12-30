@@ -125,6 +125,8 @@ import com.splitandmerge.mkvslice.ui.smooth.SmoothNeed
 import com.splitandmerge.mkvslice.ui.smooth.SmoothScreen
 import com.splitandmerge.mkvslice.ui.smooth.SmoothState
 import com.splitandmerge.mkvslice.ui.smooth.SmoothViewModel
+import com.splitandmerge.mkvslice.ui.smooth.SmoothWindow
+import com.splitandmerge.mkvslice.ui.smooth.SmoothWindowState
 import com.splitandmerge.mkvslice.ui.smooth.VideoToSmooth
 import com.splitandmerge.mkvslice.ui.splitconfig.SizeUnit
 import com.splitandmerge.mkvslice.ui.splitconfig.SplitConfigScreen
@@ -449,6 +451,26 @@ class LooksScreenshotTest {
 
     @Test
     fun progressSmoothOnATablet() = progress("progress_smooth", tablet, smoothing)
+
+    /** The same job further on, for the moving picture in the README. */
+    private fun demo(pct: Int) = progress("demo_$pct", phone, smoothing.copy(pct = pct, speed = "8.0x", secondsLeft = 225 * (100 - pct) / 100))
+
+    @Test
+    fun demoAt8() = demo(8)
+
+    @Test
+    fun demoAt31() = demo(31)
+
+    @Test
+    fun demoAt57() = demo(57)
+
+    @Test
+    fun demoAt83() = demo(83)
+
+    @Test
+    fun smallWindowOverAnotherApp() = draw("small_window", Size("phone", 240, 135)) {
+        SmoothWindow(SmoothWindowState("57%", "Sample Clip Three (smooth)", 57, "1 min left"))
+    }
 
     private fun splitResult(size: Size) {
         val folder = "content://com.android.externalstorage.documents/tree/primary%3AMovies/document/primary%3AMovies%2FSample%20Movie%20One"

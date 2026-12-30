@@ -1,16 +1,31 @@
-# Video Splitter (MKV Slice)
+# Video Splitter
 
-An Android application (applicationId `com.splitandmerge.mkvslice`) for lossless splitting and merging of large video files (MKV, MP4, AVI, WebM, MOV, TS) at keyframe boundaries.
+**Split and merge big videos on your Android phone, without losing quality.** MKV, MP4, AVI, WebM, MOV and TS. No ads, no
+account, and your videos never leave the phone.
+
+<p align="center">
+<img src="docs/screenshots/demo.gif" width="300" alt="Smooth seeking: pick videos, watch the progress, and get the new video">
+</p>
+
+## Install
+
+1. On your phone, open the [latest release](https://github.com/worlon-code/splitandmerge/releases/latest) and tap
+   **app-release.apk**.
+2. Open the downloaded file. If Android asks, allow your browser to install apps.
+3. Tap **Install**, then open **Video Splitter** and choose the folder to save in.
+
+It needs Android 8.0 or later and a 64-bit (arm64) phone or tablet, which most are. The app tells you
+when there is a new version.
 
 ## Features
 - **Split**: cut a video into a number of parts, or into parts under a size limit. Nothing is encoded again. Pick several videos to split them one after the other, and leave out the audio or subtitles you don't need.
 - **Exact byte copy**: cut a file at a size you type, and merge it back byte for byte.
 - **Merge**: join the parts of one video again.
-- **Smooth seeking**: a copy with a jump point every second, for videos that are slow to jump in. Only the picture is encoded again, by your phone.
+- **Smooth seeking**: a copy with a jump point every second, for videos that are slow to jump in. Only the picture is encoded again, on your phone's video chip where it can. A small window keeps it fast while you use another app.
 - **Default tracks**: choose which audio and subtitles start by themselves in MKV files.
 - **Rename**: clean up file names with rules that you can try out first.
 - **Jobs**: everything that runs, waits or is done. Resume a split that stopped, and cancel or delete several jobs at once.
-- **Two designs**: Classic and Blocks, in light and in dark, with eight ready colours or your own.
+- **Two designs**: Classic and Blocks, in light and in dark, with eight ready colours or your own. The app icon follows them.
 - **Phones and tablets**: a layout of its own on a tablet.
 - **Private**: works offline, sends no usage data, and reaches files only through Android's file picker.
 - **Updates**: the app looks for new versions and checks the file before it installs it.
@@ -71,7 +86,7 @@ Run the following tasks to lint, test, and build:
 .\gradlew.bat :app:assembleDebug
 ```
 
-### Installation
+### Installing a debug build
 Deploy the debug build to a connected ADB device:
 ```powershell
 $adb = "D:\idm\platform-tools-latest-windows\platform-tools\adb.exe"
