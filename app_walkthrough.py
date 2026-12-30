@@ -164,7 +164,7 @@ def tap(label, secs=12, contains=False, scrolls=0, last=False):
         scroll()
         n = find(label, contains=contains)
     if not n:
-        raise LookupError(f"'{label}' is not on the screen; it shows {texts()[:40]}")
+        raise LookupError(f"'{label}' is not on the screen; it shows {texts()[:40]}; in front: {resumed()}; {last_dump_note or ''}")
     if last:
         n = find(label, contains=contains, last=True) or n
     tap_node(n)
@@ -280,10 +280,22 @@ def storage_names():
     return (*[x for x in names if x and x != "null"], "Internal storage", "sdk_gphone")
 
 
+def in_root(folder, secs):
+    """A folder of the storage's top level. On a phone full of folders it can be some way down the list."""
+    for turn in range(5):
+        if in_list(folder, 0 if turn else secs):
+            return True
+        # Only the top level is scrolled: inside a folder that folds the path bar away, which leads back up
+        if sum(x.rid.endswith("breadcrumb_text") for x in nodes()) > 1:
+            return False
+        scroll()
+    return False
+
+
 def picker_root(folder):
     """Opens the device storage root in the picker, where the test folders are."""
     wait("Show roots", 12)
-    if in_list(folder, 3):
+    if in_root(folder, 3):
         return
     for attempt in range(3):
         n = find("Show roots")
@@ -293,7 +305,7 @@ def picker_root(folder):
             n = next((x for x in nodes() if x.rid.endswith("breadcrumb_text") and any(k in x.label for k in storage_names())), None)
             if n:
                 shell(f"input swipe {n.xy[0]} {n.xy[1]} {n.xy[0]} {n.xy[1]} 60")
-                if in_list(folder, 5):
+                if in_root(folder, 5):
                     return
         end = time.time() + 6
         while time.time() < end:
@@ -307,7 +319,7 @@ def picker_root(folder):
                 hit = find(key, ns, contains=True) if key else above[-1] if above else None
                 if hit:
                     tap_node(hit)
-                    if in_list(folder, 5):
+                    if in_root(folder, 5):
                         return
             time.sleep(0.6)
     raise LookupError(f"'{folder}' can't be reached in the picker; it shows {texts()[:40]}")

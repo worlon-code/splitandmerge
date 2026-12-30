@@ -111,6 +111,11 @@ TITLE = re.compile(rf"({WORDS})(?: · (\d+)%)?")
 
 def notification():
     """The title, bar, text and buttons of this app's notification. No other app's is looked at."""
+    # Android's own list of what is shown now. Samsung's long report also has a line about one that is gone,
+    # and after that line come the words of another app's
+    shown = shell("cmd notification list")
+    if "|" in shown and f"|{PKG}|" not in shown:
+        return None
     for block in shell("dumpsys notification --noredact").split("NotificationRecord(")[1:]:
         if f"pkg={PKG} " not in block:
             continue
@@ -301,8 +306,7 @@ def the_percent_of_every_kind_of_job():
     check("long merge: it finishes", end == w.MERGE_DONE, str(end))
     seen.check("Merging")
     if end == w.MERGE_DONE:
-        tap("Close") if find("Close") else tap("Back")
-        check("merge result: its way back leads to Home", find("New Split") is not None and find("Recent") is not None, str(texts())[:200])
+        leave_the_result("merge result", "Joined without loss")
     new = [p for p in set(w.files_on_device(w.OUT)) - before if p.endswith(".mkv") and "part" not in os.path.basename(p)]
     if check("long merge: there is one new video", len(new) == 1, str([os.path.basename(p) for p in new])):
         dst = f"{w.WORK}/busy_merged.mkv"
@@ -376,20 +380,33 @@ def an_opened_video_opens_once():
             not_seen("opened from another app: from the recent apps", "the app could not be reached there")
 
 
-def of_the_window(word):
-    """Whether this app's window has a flag."""
+def keeps_the_screen_on():
+    """Whether this app's window asks for a screen that stays on."""
     for block in re.split(r"\n\s*Window #", shell("dumpsys window windows")):
         if re.match(rf"\d+ Window{{[^}}]*{re.escape(PKG)}/", block):
-            return word in block
+            # Most phones write the names of the flags, and some write one number in base 16
+            number = re.search(r"\bfl=#?([0-9a-f]{6,8})\b", block)
+            print("  the window's flags:", *re.findall(r"\bfl=[^\n]*", block)[:1], flush=True)
+            return "KEEP_SCREEN_ON" in block or bool(number and int(number[1], 16) & 0x80)
     raise LookupError("the app has no window")
 
 
 def status_bar():
+    """The clock and the icons on top have to be seen: dark ones on a light page, light ones on a dark page."""
+    dots = int(re.findall(r"\d+", shell("wm density"))[-1])
+    wide, high = w.SIZE[0], 24 * dots // 160
     for theme, dark_icons in (("Light", True), ("Dark", False), ("Light", True)):
         w.choose_design("Classic")
         tap(theme, scrolls=2)
         time.sleep(1.5)
-        check(f"{theme}: the icons of the status bar fit", of_the_window("LIGHT_STATUS_BARS") == dark_icons, "")
+        raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True).stdout
+        across, down = int.from_bytes(raw[:4], "little"), int.from_bytes(raw[4:8], "little")
+        strip = raw[len(raw) - across * down * 4:][:across * high * 4]
+        light = [sum(strip[i:i + 3]) // 3 for i in range(0, len(strip), 8)]
+        page = sorted(light)[len(light) // 2]
+        dark, bright = sum(x < page - 110 for x in light), sum(x > page + 110 for x in light)
+        fits = (page > 150 and dark > 60 and dark > bright) if dark_icons else (page < 100 and bright > 60 and bright > dark)
+        check(f"{theme}: the icons of the status bar fit", fits, f"page {page}, dark dots {dark}, light dots {bright}")
 
 
 def pixel(x, y):
@@ -435,6 +452,12 @@ def every_colour():
     w.crashed("colours")
 
 
+def leave_the_result(name, page):
+    """The cross on top of a result. When a touch changes nothing, the log says what was over it, and it's touched once more."""
+    left = w.tap_away("Close", page)
+    check(f"{name}: its way back leads to Home", left and find("New Split") is not None and find("Recent") is not None, str(texts())[:200])
+
+
 def a_split_with_second_thoughts():
     """Back from the last look keeps the choices, and Start twice makes one job."""
     w.new_copy("twice.mkv")
@@ -458,11 +481,14 @@ def a_split_with_second_thoughts():
     how = next((x for x in looks[0] if x.startswith("Into ")), "")
     check("split: going back from the last look keeps the choices", looks[0] == looks[1] and how and "or more" not in how, f"{looks[0]} {looks[1]}"[:400])
     x, y = find("Start").xy
-    shell(f"input tap {x} {y} & input tap {x} {y}; wait")
+    # One after the other, like a finger. Two at the same moment are one broken touch, which a phone may drop
+    shell(f"input tap {x} {y}; input tap {x} {y}")
+    time.sleep(2)
+    if find("Ready to split"):
+        w.why_nothing_opened(find("Start"))
     end = w.wait_job([w.SPLIT_DONE, "failed", "Error"], 90)
     check("split: it finishes after Start was tapped twice", end == w.SPLIT_DONE, str(end))
-    tap("Close") if find("Close") else tap("Back")
-    check("split result: its way back leads to Home", find("New Split") is not None and find("Recent") is not None, str(texts())[:200])
+    leave_the_result("split result", "Split done")
     tap("Jobs")
     ns = nodes()
     rows = {n.b[1] for n in ns if n.text.startswith("twice")}
@@ -539,21 +565,21 @@ def screen_stays_on():
     switch()
     try:
         start()
-        check("keep screen on: not without a job", not of_the_window("KEEP_SCREEN_ON"), "")
+        check("keep screen on: not without a job", not keeps_the_screen_on(), "")
         w.start_smooth("busy.mkv")
         time.sleep(3)
-        check("keep screen on: while a job runs", of_the_window("KEEP_SCREEN_ON"), "")
+        check("keep screen on: while a job runs", keeps_the_screen_on(), "")
         w.open_job("busy")
         tap("Cancel job", scrolls=2)
         w.wait_status("busy", ("CANCELLED",), 20)
         time.sleep(1)
-        check("keep screen on: no longer after the job", not of_the_window("KEEP_SCREEN_ON"), "")
+        check("keep screen on: no longer after the job", not keeps_the_screen_on(), "")
     finally:
         switch()
     start()
     w.start_smooth("busy.mkv")
     time.sleep(3)
-    check("keep screen on: a job alone doesn't do it when the switch is off", not of_the_window("KEEP_SCREEN_ON"), "")
+    check("keep screen on: a job alone doesn't do it when the switch is off", not keeps_the_screen_on(), "")
     w.open_job("busy")
     tap("Cancel job", scrolls=2)
     w.wait_status("busy", ("CANCELLED",), 20)
