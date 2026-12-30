@@ -51,6 +51,8 @@ import javax.inject.Inject
 class SmoothTrialActivity : ComponentActivity() {
 
     @Inject lateinit var probe: FfprobeEngine
+    @Inject lateinit var ffmpeg: com.splitandmerge.mkvslice.engine.FfmpegEngine
+    @Inject lateinit var chip: com.splitandmerge.mkvslice.domain.smooth.ChipEncoder
 
     private val lines = mutableStateListOf<String>()
     private var busy by mutableStateOf(false)
@@ -85,6 +87,11 @@ class SmoothTrialActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        // Lets a script start it with the video in files/rates.mp4, which is deleted afterwards
+        if (savedInstanceState == null && intent.hasExtra("sizes")) {
+            val video = File(filesDir, "rates.mp4")
+            start { try { ChipSizeTrial(this, probe, ffmpeg, chip, ::say).run(video, intent.getBooleanExtra("whole", true)) } finally { video.delete() } }
         }
         // Lets a script start it: am start ... --ez small true
         if (savedInstanceState == null && intent.hasExtra("small")) {

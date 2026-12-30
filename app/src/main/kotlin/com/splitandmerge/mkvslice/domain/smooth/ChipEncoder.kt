@@ -40,6 +40,13 @@ class ChipEncoder @Inject constructor(@ApplicationContext private val context: C
         ChipDecoder.name(mimeType, video.width ?: 0, video.height ?: 0)
     }
 
+    // For the trial of this branch only
+    internal var part: LongRange? = null
+    internal var change: MediaFormat.() -> Unit = {}
+    internal var takenAs = ""
+    internal val bytesRead get() = read.get()
+    private val read = java.util.concurrent.atomic.AtomicLong()
+
     /** Whether this way can take the video. Everything that it would not carry over exactly goes the other way. */
     fun canTake(probe: ProbeResult): Boolean {
         val video = SmoothCommand.mainVideo(probe.streams)
@@ -100,15 +107,19 @@ class ChipEncoder @Inject constructor(@ApplicationContext private val context: C
             if (hurry) format.askToHurry()
 
             val enc = MediaCodec.createEncoderByType(way.codec.mimeType).also { encoder = it }
-            enc.configure(encoderFormat(format, video, way, hurry, enc.canKeepSize(way)), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            enc.configure(encoderFormat(format, video, way, hurry, enc.canKeepSize(way)).apply(change), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val surface = enc.createInputSurface().also { window = it }
+            takenAs = enc.name + " " + enc.inputFormat + " OUT " + enc.outputFormat
             enc.start()
             val dec = MediaCodec.createByCodecName(decoderFor(mimeType, video)!!).also { decoder = it }
             dec.configure(format, surface, null, 0)
             dec.start()
             Timber.i("The chip alone: %s to %s%s", dec.name, enc.name, if (hurry) ", asked to hurry" else "")
 
-            threads += pipe.start("smooth-feed") { feed(source, dec) }
+            part?.let { source.seekTo(it.first, MediaExtractor.SEEK_TO_PREVIOUS_SYNC) }
+            val endUs = part?.last ?: Long.MAX_VALUE
+            read.set(0)
+            threads += pipe.start("smooth-feed") { feed(source, dec, endUs, read) }
             threads += pipe.start("smooth-hand-over") { handOver(dec, enc) }
             val written = output.outputStream().buffered(WRITE_BUFFER).use { out ->
                 write(enc, TsWriter(out, way.codec), pipe, probe, shiftUs, onProgress)
@@ -142,11 +153,12 @@ class ChipEncoder @Inject constructor(@ApplicationContext private val context: C
 
         fun throwProblem() { problem.get()?.let { throw IllegalStateException("The chip stopped: $it", it) } }
 
-        fun feed(source: MediaExtractor, dec: MediaCodec) {
+        fun feed(source: MediaExtractor, dec: MediaCodec, endUs: Long, read: java.util.concurrent.atomic.AtomicLong) {
             while (goesOn()) {
                 val index = dec.dequeueInputBuffer(WAIT_US)
                 if (index < 0) continue
-                val size = source.readSampleData(dec.getInputBuffer(index)!!, 0)
+                val size = if (source.sampleTime > endUs) -1 else source.readSampleData(dec.getInputBuffer(index)!!, 0)
+                if (size > 0) read.addAndGet(size.toLong())
                 if (size < 0) {
                     dec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                     return
