@@ -95,7 +95,7 @@ quality. Sound and subtitles are copied, and your original video stays as it is.
 2. The app looks at each video. The ones that need it are ticked. The ones that can't be done say why.
 3. Choose how big the new picture may be, check the folder, and start.
 4. You can open another app meanwhile. A small window with the progress stays on the screen. Leave it open: without it, the
-   phone slows the work down after some minutes.
+   phone slows the work down after some minutes. To open the app again, tap the window, then the button with the arrows.
 
 Good to know:
 

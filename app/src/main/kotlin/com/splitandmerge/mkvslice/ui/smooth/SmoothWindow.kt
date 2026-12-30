@@ -54,7 +54,8 @@ internal fun smoothWindowState(jobs: List<JobEntity>): SmoothWindowState {
         JobStatus.CANCELLED -> "Cancelled"
         else -> "Done"
     }
-    return SmoothWindowState(headline, last?.outputBaseName.orEmpty(), note = "Tap to open")
+    // Android keeps the first tap for itself and shows its own buttons, so one tap can't open the app
+    return SmoothWindowState(headline, last?.outputBaseName.orEmpty(), note = "Tap, then the arrows, to open")
 }
 
 @Composable
