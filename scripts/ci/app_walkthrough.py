@@ -636,6 +636,31 @@ def pull_all(sub):
     return got
 
 
+def choose_files_app():
+    """With more than one files app, the phone asks which one to use. Android's own one is taken, once."""
+    asked = resumed()
+    if "documentsui" in asked.lower() or any("part001" in x for x in texts()):
+        return
+    print("  Open folder led to", asked, "- the apps for it:",
+          *sorted(set(re.findall(r"packageName=(\S+)", shell(
+              "cmd package query-activities -a android.intent.action.VIEW -t vnd.android.document/directory")))))
+    n = find("Files")
+    if n:
+        tap_node(n)
+        time.sleep(1.5)
+    n = find("Just once")
+    if n:
+        tap_node(n)
+        time.sleep(1.5)
+    print("  after the choice:", resumed())
+
+
+def resumed():
+    """The page in front, by the name that Android gives it."""
+    m = re.search(r" u\d+ (\S+)", shell("dumpsys activity activities | grep -m1 -i resumedactivity"))
+    return m[1] if m else ""
+
+
 @step
 def split_structural():
     if split_job("10_split"):
@@ -649,6 +674,7 @@ def split_structural():
                 back()
         if find("Open folder"):
             left = tap_away("Open folder", "Split done")
+            choose_files_app()
             for _ in range(20):  # the files app can take a while to list the files
                 if any("part001" in x for x in texts()):
                     break
@@ -1013,6 +1039,14 @@ def to_library():
         tap_node(n)
 
 
+def open_job(name):
+    """Opens the page of a job from a list. On a tablet the tap shows the job beside the list, with a button for its page."""
+    tap(name, contains=True)
+    n = wait("Open progress", 2) or find("Open result")
+    if n:
+        tap_node(n)
+
+
 def wait_status(name, wanted, secs):
     end, now = time.time() + secs, None
     while time.time() < end:
@@ -1070,7 +1104,7 @@ def cancel_jobs():
     queue_split("follows.mkv")
     wait("Remove from queue", 10)
     tap("Close")
-    tap("endless", contains=True)
+    open_job("endless")
     wait("Cancel job", 10)
     screen("82_running_job")
     tap("Cancel job")
@@ -1487,7 +1521,7 @@ def smooth_seeking():
             new = [p for p in files_on_device(OUT) if p not in before and p.endswith(".mkv")]
             t = texts()
             if (len(new) >= count or any("failed" in x.lower() for x in t)) and not any(
-                    re.search(r"re-encoding the picture|looking at the video|putting the tracks|running|queued|in queue", x, re.I) for x in t):
+                    re.search(r"re-encoding the picture|looking at the video|putting the tracks|running|queued|in queue|waiting|\d+%", x, re.I) for x in t):
                 break
             time.sleep(4)
         time.sleep(2)
@@ -1531,7 +1565,7 @@ def smooth_seeking():
         screen("80_smooth_2a_warning")
         tap("Start anyway")
     wait("slow (smooth)", 20, contains=True)
-    tap("slow (smooth)", contains=True)
+    open_job("slow (smooth)")
     time.sleep(1)
     screen("80_smooth_3_progress")
     end = wait_job(["New copy ready", "failed", "Error"], 600)
@@ -1588,7 +1622,7 @@ def smooth_seeking():
     if find("Before you start"):
         tap("Start anyway")
     wait("endless_smooth (smooth)", 20, contains=True)
-    tap("endless_smooth (smooth)", contains=True)
+    open_job("endless_smooth (smooth)")
     wait("Re-encoding the picture", 40, contains=True)
     time.sleep(5)
     t = screen("82_smooth_1_running")

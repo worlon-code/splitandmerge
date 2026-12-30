@@ -12,6 +12,8 @@ git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHU
 # The branch keeps its older sets
 if git fetch -q --depth 1 origin "$branch"; then git reset -q --soft FETCH_HEAD; fi
 cp "$here"/{phone_test,app_walkthrough,mkv_facts}.py "$made"/{splitter-redesign.apk,samples.tar.xz} .
+# Windows must not change the line ends, or the sums below don't match
+echo "* -text" > .gitattributes
 cat > README.md <<TEXT
 A test build of the redesign, made from ${GITHUB_SHA}, and the test that drives it on a phone.
 

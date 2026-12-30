@@ -402,14 +402,19 @@ jobs:
           path: made
 
   phone-test-on-emulators:
-    name: Phone test (API ${{ matrix.api-level }})
+    name: Phone test (API ${{ matrix.api-level }}${{ matrix.tablet && ', tablet' || '' }})
     needs: phone-app
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        api-level: [34, 36]
+        include:
+          - api-level: 34
+          - api-level: 36
+          # The screen of a Xiaomi Pad 6
+          - api-level: 34
+            tablet: 1800x2880
     steps:
       - uses: actions/checkout@v4
 
@@ -443,13 +448,14 @@ jobs:
             adb install -r made/for-emulators.apk
             adb shell settings put global hide_error_dialogs 1
             adb shell wm dismiss-keyguard
+            ${{ matrix.tablet && format('adb shell "wm size {0}; wm density 360"', matrix.tablet) || 'true' }}
             python3 -u scripts/ci/phone_test.py --model any
             adb logcat -d > walkthrough/logcat.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phone-test-${{ matrix.api-level }}
+          name: phone-test-${{ matrix.api-level }}${{ matrix.tablet && '-tablet' || '' }}
           path: |
             walkthrough/screenshots
             walkthrough/logcat.txt
