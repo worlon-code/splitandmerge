@@ -5,7 +5,7 @@
 
 ---
 
-## [Unreleased]
+## [0.0.19] — 2026-12-30
 
 🚀 NEW FEATURES
 - A new design for every screen, on phones and tablets.
@@ -28,6 +28,9 @@
 🔧 BUG FIXES
 - Adding a cleanup rule with a pattern that is not valid no longer closes the form.
 - The steps shown for a cleaned name now treat capitals as the real rules do.
+- Picking another video while a job runs no longer stops that job's progress. Smooth seeking could then end a healthy job with "The phone's encoder stopped answering". (K-084)
+- A failed job shows when it failed, not the time of its last progress. (K-085)
+- On a tablet, the taskbar no longer covers the buttons at the bottom of a sheet.
 
 ---
 

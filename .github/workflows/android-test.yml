@@ -234,6 +234,10 @@ jobs:
           done
           exit 1
 
+      # What release.yml runs before it builds, so that it does not fail on the day of a release
+      - name: Lint and test, as a release does
+        run: ./gradlew lint test --no-daemon --warning-mode=summary
+
       - name: A release without its key stops
         run: |
           if ./gradlew :app:help --no-daemon -q -PrequireReleaseKey > out.txt 2>&1; then echo "It did not stop"; exit 1; fi

@@ -10,7 +10,10 @@ entry = re.search(rf"(?ms)^## \[{re.escape(name)}\][^\n]*\n(.*?)(?=^## \[|\Z)", 
 if not entry:
     sys.exit(f"AI/CHANGELOG.md has no entry for {name}")
 notes = entry[1].strip().removesuffix("---").strip()
-notes_file.write_text(notes + "\n", encoding="utf-8")
+# Pictures go on the release page only. The app shows the changelog as plain text
+pictures = pathlib.Path(f"docs/release/{name}.md")
+page = notes + ("\n\n" + pictures.read_text(encoding="utf-8").strip() if pictures.exists() else "")
+notes_file.write_text(page + "\n", encoding="utf-8")
 manifest = {
     "versionName": name,
     "versionCode": code,
