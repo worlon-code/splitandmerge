@@ -1728,10 +1728,10 @@ ICONS = "com.splitandmerge.mkvslice.Icon"
 
 
 def launcher_entries():
-    """What a home screen finds for the app: the class of each entry."""
+    """What a home screen finds for the app: the class of each entry, without the trial screen of test builds."""
     out = shell("cmd package query-activities --brief -a android.intent.action.MAIN "
                 f"-c android.intent.category.LAUNCHER -p {PKG}")
-    return [x.strip().split("/")[-1] for x in out.splitlines() if x.strip().startswith(PKG + "/")]
+    return [x.strip().split("/")[-1] for x in out.splitlines() if x.strip().startswith(PKG + "/") and not x.strip().endswith("SmoothTrialActivity")]
 
 
 @step

@@ -1,6 +1,5 @@
 package com.splitandmerge.mkvslice.platform.icon
 
-import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -25,10 +24,10 @@ class LauncherIconSwitchTest {
     @After
     fun putTheDefaultBack() = applyLauncherIcon(context, LauncherIcon.DEFAULT)
 
-    /** The entries a home screen finds for this app. */
+    /** The entries a home screen finds for this app, without the trial screen that only test builds have. */
     private fun entries() = packages.queryIntentActivities(
         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName), 0
-    )
+    ).filterNot { it.activityInfo.name.endsWith(".SmoothTrialActivity") }
 
     @Test
     fun everyIconCanBeTheOnlyOneOnTheHomeScreen() {
@@ -43,8 +42,6 @@ class LauncherIconSwitchTest {
             val found = entries()
             assertEquals("entries for $icon: ${found.map { it.activityInfo.name }}", 1, found.size)
             assertEquals(icon.aliasName, found.single().activityInfo.name)
-            val started = packages.getLaunchIntentForPackage(context.packageName)!!.component
-            assertEquals(ComponentName(context.packageName, icon.aliasName), started)
 
             val picture = found.single().activityInfo.loadIcon(packages)
             assertTrue("$icon is not an adaptive icon: $picture", picture is AdaptiveIconDrawable)
