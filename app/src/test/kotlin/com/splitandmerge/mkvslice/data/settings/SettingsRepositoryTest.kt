@@ -35,15 +35,18 @@ class SettingsRepositoryTest {
         assertEquals(AppLook.CLASSIC, initial.look)
         assertNull(initial.color)
         assertFalse(initial.isTourSeen)
+        assertEquals(0, initial.starAskedVersionCode)
 
         // Design, colour and the tour, each on its own
         repository.setColor(0xFF1A5FD0.toInt())
         assertEquals(AppLook.CLASSIC, repository.settingsFlow.first().look)
         repository.setLook(AppLook.BLOCKS)
         repository.setTourSeen()
+        repository.setStarAsked(21)
         assertEquals(AppLook.BLOCKS, repository.settingsFlow.first().look)
         assertEquals(0xFF1A5FD0.toInt(), repository.settingsFlow.first().color)
         assertTrue(repository.settingsFlow.first().isTourSeen)
+        assertEquals(21, repository.settingsFlow.first().starAskedVersionCode)
 
         // Write theme mode
         repository.setThemeMode(ThemeMode.DARK)

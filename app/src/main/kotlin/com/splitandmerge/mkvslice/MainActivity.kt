@@ -52,6 +52,8 @@ import com.splitandmerge.mkvslice.ui.nav.Routes
 import com.splitandmerge.mkvslice.ui.smooth.SmoothWindow
 import com.splitandmerge.mkvslice.ui.smooth.smoothWindowState
 import com.splitandmerge.mkvslice.ui.smooth.wantsSmallWindow
+import com.splitandmerge.mkvslice.ui.star.StarDialog
+import com.splitandmerge.mkvslice.ui.star.asksForStar
 import com.splitandmerge.mkvslice.ui.tour.TourScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+private const val STAR_ASK_OPEN = "star_ask_open"
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -93,6 +97,9 @@ class MainActivity : ComponentActivity() {
 
     // Set when another app asks to open a video here, until its page is shown
     private var openedVideo by mutableStateOf<OpenedVideo?>(null)
+
+    // Decided when the app opens, so the question never comes up in the middle of something
+    private var isStarAskOpen by mutableStateOf(false)
 
     private var isInSmallWindow by mutableStateOf(false)
 
@@ -233,6 +240,19 @@ class MainActivity : ComponentActivity() {
             openVideoFrom(intent)
         }
 
+        isStarAskOpen = savedInstanceState?.getBoolean(STAR_ASK_OPEN) ?: false
+        if (savedInstanceState == null && intent?.action != Intent.ACTION_VIEW) {
+            lifecycleScope.launch {
+                app.startupReadyDeferred.await()
+                isStarAskOpen = asksForStar(
+                    settings = settingsRepository.settingsFlow.first(),
+                    versionCode = BuildConfig.VERSION_CODE,
+                    isFirstRun = firstRunChecker.isFirstRun(),
+                    jobs = jobDao.observeAll().first().map { it.status }
+                )
+            }
+        }
+
         setContent {
             val settings by settingsRepository.settingsFlow.collectAsState(
                 initial = preReadSettings
@@ -295,6 +315,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STAR_ASK_OPEN, isStarAskOpen)
+    }
+
+    private fun starWasAsked() {
+        isStarAskOpen = false
+        lifecycleScope.launch { settingsRepository.setStarAsked(BuildConfig.VERSION_CODE) }
+    }
+
     /** The app's pages, the tour of a new installation, and the first question about a folder over them. */
     @Composable
     private fun Pages(settings: com.splitandmerge.mkvslice.data.settings.SettingsState) {
@@ -320,7 +350,11 @@ class MainActivity : ComponentActivity() {
                     onLook = { lifecycleScope.launch { settingsRepository.setLook(it) } },
                     onColor = { lifecycleScope.launch { settingsRepository.setColor(it) } },
                     onTheme = { lifecycleScope.launch { settingsRepository.setThemeMode(it) } },
-                    onDone = { lifecycleScope.launch { settingsRepository.setTourSeen() } }
+                    onDone = {
+                        // The tour asked for a star already
+                        starWasAsked()
+                        lifecycleScope.launch { settingsRepository.setTourSeen() }
+                    }
                 )
             } else {
                 // Without a folder to save to, FirstRunDialog stands in front of it
@@ -331,6 +365,8 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+
+        if (isStarAskOpen && !firstRun) StarDialog(onClose = ::starWasAsked)
 
         if (firstRun && !isTourOpen) {
             FirstRunDialog(onFolderPicked = { uri ->

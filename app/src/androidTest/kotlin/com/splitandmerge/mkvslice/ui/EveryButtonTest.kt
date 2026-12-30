@@ -115,6 +115,7 @@ import com.splitandmerge.mkvslice.ui.splitmany.SplitManyState
 import com.splitandmerge.mkvslice.ui.splitmany.SplitManyViewModel
 import com.splitandmerge.mkvslice.ui.splitmany.VideoCheck
 import com.splitandmerge.mkvslice.ui.splitmany.VideoToSplit
+import com.splitandmerge.mkvslice.ui.star.StarDialog
 import com.splitandmerge.mkvslice.ui.tour.TourScreen
 import io.mockk.every
 import io.mockk.mockk
@@ -744,6 +745,33 @@ class EveryButtonTest {
         }
     }
 
+    /** Notes the web pages that [content] opens, in place of opening them. */
+    @Composable
+    private fun NotingPages(pages: MutableList<String>, content: @Composable () -> Unit) {
+        val context = LocalContext.current
+        val catching = remember(context) {
+            object : ContextWrapper(context) {
+                override fun startActivity(intent: Intent) {
+                    pages += intent.dataString.orEmpty()
+                }
+            }
+        }
+        CompositionLocalProvider(LocalContext provides catching, content = content)
+    }
+
+    @Test
+    fun theAskForAStar() {
+        val pages = mutableListOf<String>()
+        var closed = 0
+        inBothLooks({ NotingPages(pages) { StarDialog { closed++ } } }) {
+            sees("Do you like Video Splitter?")
+            find(hasText("Not now") and hasClickAction()).performClick()
+            find(hasText("Star on GitHub") and hasClickAction()).performClick()
+        }
+        assertEquals(4, closed)
+        assertEquals(List(2) { "https://github.com/worlon-code/splitandmerge" }, pages)
+    }
+
     @Test
     fun everySettingAndLink() {
         val pages = mutableListOf<String>()
@@ -752,18 +780,7 @@ class EveryButtonTest {
         val links = SettingsLinks(
             { opened += "rules" }, { opened += "rename" }, { opened += "help" }, { opened += "logs" }, { opened += "licences" }, { opened += "updates" }
         )
-        inBothLooks({
-            // Notes the web pages in place of opening them
-            val context = LocalContext.current
-            val catching = remember(context) {
-                object : ContextWrapper(context) {
-                    override fun startActivity(intent: Intent) {
-                        pages += intent.dataString.orEmpty()
-                    }
-                }
-            }
-            CompositionLocalProvider(LocalContext provides catching) { SettingsScreen(viewModel, links) {} }
-        }) { look ->
+        inBothLooks({ NotingPages(pages) { SettingsScreen(viewModel, links) {} } }) { look ->
             val isBlocks = look == AppLook.BLOCKS
             sees("Not set", "9 GB", "0.0.18", if (isBlocks) "No battery limits" else "Run without battery limits")
             tap(if (isBlocks) "Classic" else "Blocks")
@@ -806,12 +823,16 @@ class EveryButtonTest {
     fun theTourCanBeReadOrSkipped() {
         var settings by mutableStateOf(StoredSettings())
         val chosen = mutableListOf<String>()
+        val pages = mutableListOf<String>()
         var done = 0
         inBothLooks({
-            TourScreen(settings, { chosen += it.name }, { chosen += AppColor.entries.first { color -> color.seed == it }.label }, { chosen += it.name }, { done++ })
+            NotingPages(pages) {
+                TourScreen(settings, { chosen += it.name }, { chosen += AppColor.entries.first { color -> color.seed == it }.label }, { chosen += it.name }, { done++ })
+            }
         }) { look ->
             settings = StoredSettings(look = look)
             sees("Welcome to Video Splitter", "1 of 3")
+            tap("Like the app? Star it on GitHub")
             tap("Next")
             sees("Start a job and carry on")
             tap("Back")
@@ -826,6 +847,7 @@ class EveryButtonTest {
             tap("Choose where to save")
         }
         assertEquals(4, done)
+        assertEquals(List(2) { "https://github.com/worlon-code/splitandmerge" }, pages)
         assertEquals(listOf("BLOCKS", "Purple", "DARK", "BLOCKS", "Purple", "DARK"), chosen)
     }
 
