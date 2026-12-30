@@ -12,7 +12,7 @@
 
 ⚡ IMPROVEMENTS
 - Smooth seeking is much faster on phones whose video chip can do the whole job, AV1 above all, also while another app is open. Where the chip can't, the app works as before.
-- While a Smooth seeking job runs, a small window with its progress stays on the screen when you open another app. Without it, Android slows long jobs down after a few minutes.
+- While a Smooth seeking job runs, a small window with its progress stays on the screen when you open another app. To open the app again, tap the window, then the button with the arrows. Without the window, Android slows long jobs down after a few minutes.
 - Settings ends with a Developer card that opens the GitHub page, and the other apps with their links.
 - The first tour, and the app once after each update, ask for a star on GitHub. "Not now" closes the question, and it never comes up while a job runs.
 - The guides and their pictures show the new icon choice and the small window.
