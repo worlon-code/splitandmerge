@@ -785,7 +785,9 @@ class LooksScreenshotTest {
 
     @Test
     fun developerCards() = draw("developer", phone) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { DeveloperCards() }
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { DeveloperCards() }
+        }
     }
 
     // ---------------------------------------------------------------- Colours
