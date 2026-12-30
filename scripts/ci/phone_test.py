@@ -176,37 +176,50 @@ def in_front(secs=8):
     return False
 
 
+def own_button(ns, title, label):
+    """The button of this app's own notification, never one of another app that stands under it."""
+    ours = (PKG, "android", "com.android.systemui")
+    end = min([n.b[1] for n in ns if n.pkg not in ours and n.label and n.b[1] > title.b[1]] + [title.b[1] + 900])
+    hit = [n for n in ns if n.label.lower() == label.lower() and n.pkg in (PKG, title.pkg)
+           and title.b[1] <= n.b[1] < end and n.b[2] > n.b[0]]
+    return hit[0] if len(hit) == 1 else None
+
+
 def in_the_shade(label, below=None):
-    """Pulls the notifications down and finds a word of this app's own one. Nothing else there is printed or touched."""
+    """Pulls the notifications down and finds a word of this app's own one. Nothing of another app is printed or touched."""
     saw, opened = [], False
     for turn in range(6):
         shell("cmd statusbar expand-notifications")  # a swipe at the end of the list closes it
         time.sleep(1.5)
         ns = nodes()
-        # How many texts there were and of which app, never the texts themselves
-        saw.append(f"{sum(bool(n.label) for n in ns)} texts of {sorted({n.pkg for n in ns})}")
-        title = next((n for n in ns if n.pkg != PKG and TITLE.match(n.text)), None)
+        # How many texts there were and of which app, and in words only what this app itself wrote
+        saw.append(f"{sum(bool(n.label) for n in ns)} texts of {sorted({n.pkg for n in ns})}, own: {[n.label for n in ns if n.pkg == PKG and n.label]}")
+        # Its texts can carry the app's own name or the system's, as the maker likes. So the list itself has to be there
+        is_open = any(n.pkg == "com.android.systemui" for n in ns)
+        title = next((n for n in ns if is_open and TITLE.match(n.text)), None)
         if title and below is None:
+            print("  found in the list, written by", title.pkg)
             return title
         if title:
-            near = [n for n in ns if n.label.lower() == label.lower() and 0 <= n.b[1] - title.b[1] < 700 and n.b[2] > n.b[0]]
+            near = own_button(ns, title, label)
             if near:
-                return near[0]
+                return near
             fold = [n for n in ns if n.desc.lower() == "expand" and abs(n.xy[1] - title.xy[1]) < 200]
-            if fold:
+            if fold and not opened:
+                opened = True
                 tap_node(fold[0])
                 continue
-            if not opened:  # some makers have no arrow there: a short pull on the notification opens it
-                opened = True
-                x, y = title.xy
-                shell(f"input swipe {x} {y} {x} {y + 300} 500")
-                time.sleep(1)
-                ns = nodes()
-                near = [n for n in ns if n.label.lower() == label.lower() and n.pkg != PKG and n.b[2] > n.b[0]
-                        and 0 <= n.b[1] - title.b[1] < 900]
-                if len(near) == 1:
-                    return near[0]
-                continue
+            # some makers have no arrow there: a short pull on the notification opens it
+            opened = True
+            x, y = title.xy
+            shell(f"input swipe {x} {y} {x} {y + 300} 500")
+            time.sleep(1)
+            ns = nodes()
+            title = next((n for n in ns if TITLE.match(n.text)), None)
+            near = title and own_button(ns, title, label)
+            if near:
+                return near
+            continue
         w.scroll(down=turn < 4)
     print("  the list that you pull down:", *saw, sep="\n    ")
     shell("cmd statusbar collapse")
