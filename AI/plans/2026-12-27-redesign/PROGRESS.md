@@ -144,6 +144,10 @@ Five are open, and three of them have one cause:
 
 The phone also needed two changes in how the test finds its folders among many others. They are in the script now.
 
+The changed test ran on three emulators (Android 14, 16 and the size of a tablet). Run 52811285730, six steps: 62, 62 and 59
+passed; the 3 that failed were the new look at the icons on the tablet's size, which looked too high. Run 52815654037, after
+that was changed: 12 passed and 0 failed on each. On the phone itself the changed test has not run yet.
+
 ## Not tested on a real device
 
 Emulators can't show real speed, heat, battery limits of phone makers or video chips.
