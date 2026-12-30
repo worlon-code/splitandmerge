@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/icons/make_icons.py. Change that file, not this one. -->
+<resources>
+    <style name="Theme.App.Splash.FilmClassicBlue">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_classic_blue</item>
+    </style>
+    <style name="Theme.App.Splash.FilmClassicTeal">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_classic_teal</item>
+    </style>
+    <style name="Theme.App.Splash.FilmClassicGreen">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_classic_green</item>
+    </style>
+    <style name="Theme.App.Splash.FilmClassicAmber">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_classic_amber</item>
+    </style>
+    <style name="Theme.App.Splash.FilmClassicOrange">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_classic_orange</item>
+    </style>
+    <style name="Theme.App.Splash.FilmClassicPink">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_classic_pink</item>
+    </style>
+    <style name="Theme.App.Splash.FilmClassicPurple">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_classic_purple</item>
+    </style>
+    <style name="Theme.App.Splash.FilmClassicGrey">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_classic_grey</item>
+    </style>
+    <style name="Theme.App.Splash.FilmBlocksBlue">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_blocks_blue</item>
+    </style>
+    <style name="Theme.App.Splash.FilmBlocksTeal">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_blocks_teal</item>
+    </style>
+    <style name="Theme.App.Splash.FilmBlocksGreen">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_blocks_green</item>
+    </style>
+    <style name="Theme.App.Splash.FilmBlocksAmber">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_blocks_amber</item>
+    </style>
+    <style name="Theme.App.Splash.FilmBlocksOrange">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_blocks_orange</item>
+    </style>
+    <style name="Theme.App.Splash.FilmBlocksPink">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_blocks_pink</item>
+    </style>
+    <style name="Theme.App.Splash.FilmBlocksPurple">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_blocks_purple</item>
+    </style>
+    <style name="Theme.App.Splash.FilmBlocksGrey">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_film_blocks_grey</item>
+    </style>
+    <style name="Theme.App.Splash.CardsClassicBlue">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_classic_blue</item>
+    </style>
+    <style name="Theme.App.Splash.CardsClassicTeal">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_classic_teal</item>
+    </style>
+    <style name="Theme.App.Splash.CardsClassicGreen">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_classic_green</item>
+    </style>
+    <style name="Theme.App.Splash.CardsClassicAmber">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_classic_amber</item>
+    </style>
+    <style name="Theme.App.Splash.CardsClassicOrange">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_classic_orange</item>
+    </style>
+    <style name="Theme.App.Splash.CardsClassicPink">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_classic_pink</item>
+    </style>
+    <style name="Theme.App.Splash.CardsClassicPurple">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_classic_purple</item>
+    </style>
+    <style name="Theme.App.Splash.CardsClassicGrey">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_classic_grey</item>
+    </style>
+    <style name="Theme.App.Splash.CardsBlocksBlue">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_blocks_blue</item>
+    </style>
+    <style name="Theme.App.Splash.CardsBlocksTeal">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_blocks_teal</item>
+    </style>
+    <style name="Theme.App.Splash.CardsBlocksGreen">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_blocks_green</item>
+    </style>
+    <style name="Theme.App.Splash.CardsBlocksAmber">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_blocks_amber</item>
+    </style>
+    <style name="Theme.App.Splash.CardsBlocksOrange">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_blocks_orange</item>
+    </style>
+    <style name="Theme.App.Splash.CardsBlocksPink">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_blocks_pink</item>
+    </style>
+    <style name="Theme.App.Splash.CardsBlocksPurple">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_blocks_purple</item>
+    </style>
+    <style name="Theme.App.Splash.CardsBlocksGrey">
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_cards_blocks_grey</item>
+    </style>
+</resources>

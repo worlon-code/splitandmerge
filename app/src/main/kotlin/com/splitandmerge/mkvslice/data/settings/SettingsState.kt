@@ -9,6 +9,11 @@ enum class AppLook {
     CLASSIC, BLOCKS
 }
 
+/** The two drawings the app's icon can have. Each follows the app design and colour. */
+enum class IconDesign {
+    FILM, CARDS
+}
+
 data class SettingsState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val defaultCapGb: Double = 9.0,
@@ -21,5 +26,6 @@ data class SettingsState(
     val look: AppLook = AppLook.CLASSIC,
     /** The chosen colour, or null for the one that the design was drawn in. */
     val color: Int? = null,
-    val isTourSeen: Boolean = false
+    val isTourSeen: Boolean = false,
+    val iconDesign: IconDesign = IconDesign.FILM
 )

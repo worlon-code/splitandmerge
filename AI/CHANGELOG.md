@@ -7,6 +7,9 @@
 
 ## [Unreleased]
 
+🚀 NEW FEATURES
+- A new app icon, in two drawings to pick from in Settings: Split film and Fanned cards. It follows the design and colour of the app, and changes after you leave the app. After this update you may have to put the icon on your home screen again.
+
 ⚡ IMPROVEMENTS
 - Smooth seeking is much faster on phones whose video chip can do the whole job, AV1 above all, also while another app is open. Where the chip can't, the app works as before.
 - While a Smooth seeking job runs, a small window with its progress stays on the screen when you open another app. Without it, Android slows long jobs down after a few minutes.

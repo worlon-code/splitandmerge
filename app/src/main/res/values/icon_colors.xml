@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/icons/make_icons.py. Change that file, not this one. -->
+<resources>
+    <color name="icon_ground_blue">#1A5FD0</color>
+    <color name="icon_ground_teal">#006B5F</color>
+    <color name="icon_ground_green">#2E7D32</color>
+    <color name="icon_ground_amber">#9A7000</color>
+    <color name="icon_ground_orange">#B3520A</color>
+    <color name="icon_ground_pink">#B8338F</color>
+    <color name="icon_ground_purple">#6B4FC8</color>
+    <color name="icon_ground_grey">#5F6368</color>
+    <color name="icon_ground_dark">#141518</color>
+</resources>

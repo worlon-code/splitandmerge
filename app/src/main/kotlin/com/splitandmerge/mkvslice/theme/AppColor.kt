@@ -18,6 +18,36 @@ enum class AppColor(val label: String, val seed: Int) {
 /** The colour a design was drawn in, and has until another one is chosen. */
 val AppLook.ownColor: AppColor get() = if (this == AppLook.CLASSIC) AppColor.TEAL else AppColor.AMBER
 
+/** The ready colour that looks most like [color]: the grey one for a colour with hardly any, else the closest hue. */
+fun nearestAppColor(color: Int): AppColor {
+    AppColor.entries.find { it.seed == color }?.let { return it }
+    val red = (color shr 16) and 0xFF
+    val green = (color shr 8) and 0xFF
+    val blue = color and 0xFF
+    val most = maxOf(red, green, blue)
+    val spread = most - minOf(red, green, blue)
+    // Black, white and greys, and shades so close to them that the hue can't be seen
+    if (most < 40 || spread * 100 < most * 18) return AppColor.GREY
+
+    fun hueOf(r: Int, g: Int, b: Int): Float {
+        val top = maxOf(r, g, b)
+        val width = (top - minOf(r, g, b)).toFloat()
+        val sixth = when (top) {
+            r -> ((g - b) / width).mod(6f)
+            g -> (b - r) / width + 2f
+            else -> (r - g) / width + 4f
+        }
+        return sixth * 60f
+    }
+
+    val hue = hueOf(red, green, blue)
+    return AppColor.entries.filter { it != AppColor.GREY }.minBy {
+        val other = hueOf((it.seed shr 16) and 0xFF, (it.seed shr 8) and 0xFF, it.seed and 0xFF)
+        val apart = kotlin.math.abs(hue - other)
+        minOf(apart, 360f - apart)
+    }
+}
+
 private val codePattern = Regex("#?([0-9a-fA-F]{6})")
 
 /** The colour that a code such as #1A5FD0 stands for, or null when it is no such code. */

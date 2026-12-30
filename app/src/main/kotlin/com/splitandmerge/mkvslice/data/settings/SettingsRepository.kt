@@ -23,6 +23,7 @@ interface SettingsRepository {
     suspend fun setLook(look: AppLook) = Unit
     suspend fun setColor(color: Int) = Unit
     suspend fun setTourSeen() = Unit
+    suspend fun setIconDesign(design: IconDesign) = Unit
     suspend fun setDefaultCapGb(capGb: Double)
     suspend fun setImproveReliability(improve: Boolean)
     suspend fun setKeepScreenOn(keep: Boolean)
@@ -45,6 +46,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val LOOK = stringPreferencesKey("look")
         val COLOR = intPreferencesKey("color")
         val TOUR_SEEN = booleanPreferencesKey("tour_seen")
+        val ICON_DESIGN = stringPreferencesKey("icon_design")
         val DEFAULT_CAP_GB = doublePreferencesKey("default_cap_gb")
         val IMPROVE_RELIABILITY = booleanPreferencesKey("improve_reliability")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
@@ -87,7 +89,8 @@ class DataStoreSettingsRepository @Inject constructor(
                 smoothPixelsPerSecond = preferences[PreferencesKeys.SMOOTH_PIXELS_PER_SECOND] ?: 0L,
                 look = AppLook.entries.find { it.name == preferences[PreferencesKeys.LOOK] } ?: AppLook.CLASSIC,
                 color = preferences[PreferencesKeys.COLOR],
-                isTourSeen = preferences[PreferencesKeys.TOUR_SEEN] ?: false
+                isTourSeen = preferences[PreferencesKeys.TOUR_SEEN] ?: false,
+                iconDesign = IconDesign.entries.find { it.name == preferences[PreferencesKeys.ICON_DESIGN] } ?: IconDesign.FILM
             )
         }
 
@@ -112,6 +115,12 @@ class DataStoreSettingsRepository @Inject constructor(
     override suspend fun setTourSeen() {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.TOUR_SEEN] = true
+        }
+    }
+
+    override suspend fun setIconDesign(design: IconDesign) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.ICON_DESIGN] = design.name
         }
     }
 

@@ -53,6 +53,8 @@ internal fun ClassicChoices(choices: SettingsChoices, links: SettingsLinks) {
         LookPicker(state.look, state.color, viewModel::updateLook)
         Text("Colour", style = label)
         ColorPicker(state.look, state.color, viewModel::updateColor)
+        Text("App icon", style = label)
+        IconPicker(state.iconDesign, state.look, state.color, viewModel::updateIconDesign)
         Text("Light or dark", style = label)
         ThemePicker("System", state.themeMode, viewModel::updateTheme)
     }
@@ -105,6 +107,9 @@ internal fun BlocksChoices(choices: SettingsChoices) {
 
     SectionTitle("Colour")
     ColorPicker(state.look, state.color, viewModel::updateColor)
+
+    SectionTitle("App icon")
+    IconPicker(state.iconDesign, state.look, state.color, viewModel::updateIconDesign)
 
     SectionTitle("Light or dark")
     ThemePicker("Auto", state.themeMode, viewModel::updateTheme)
