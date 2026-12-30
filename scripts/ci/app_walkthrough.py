@@ -1763,7 +1763,7 @@ def app_icon():
         shell("input keyevent KEYCODE_HOME")
 
     try:
-        pick("Classic", "Teal", "Split film")
+        pick("Classic", "Split film")  # no colour picked yet, so the design has its own
         leave_and_expect("FilmClassicTeal", "a new installation has Split film in teal")
         pick("Fanned cards")
         screen("70_app_icon_settings")
@@ -1775,14 +1775,14 @@ def app_icon():
         check("app icon: the app opens from the new icon", find("Settings") is not None or find("New Split") is not None,
               said[-200:] + str(texts())[:200])
         pick("Blocks")
-        leave_and_expect("CardsBlocksTeal", "follows the design")
-        pick("Amber")
-        leave_and_expect("CardsBlocksAmber", "follows the colour")
+        leave_and_expect("CardsBlocksAmber", "follows the design, with its own colour")
         app_list("72_app_icon_list_cards_blocks_amber")
+        pick("Purple")
+        leave_and_expect("CardsBlocksPurple", "follows the colour")
         pick("Split film")
         screen("73_app_icon_settings_blocks")
-        leave_and_expect("FilmBlocksAmber", "back to Split film, in the Blocks design")
-        app_list("74_app_icon_list_film_blocks_amber")
+        leave_and_expect("FilmBlocksPurple", "back to Split film, in the Blocks design")
+        app_list("74_app_icon_list_film_blocks_purple")
         crashed("app_icon")
     finally:
         pick("Classic", "Teal", "Split film")
