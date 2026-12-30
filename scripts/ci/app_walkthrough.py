@@ -540,6 +540,15 @@ def settings_and_sub_screens():
     open_pages((("Cleanup rules", "05_cleanup_patterns"), ("Diagnostic logs", "06_logs"),
                 ("Open source licences", "07_oss_notices"), ("How to use", "08_help"),
                 ("Check for updates", "08_updates"), ("Rename videos", "09_rename_home")))
+    start()
+    tap("Settings")
+    t = screen("09_settings_end", scrolls=6)
+    check("settings: the developer and the other apps are at the end", all(x in t for x in ("worlon-code", "Zip splitter", "HTML Viewer", "PDF Manager")), str(t[-14:]))
+    tap("worlon-code", scrolls=6)
+    time.sleep(4)
+    front = shell("dumpsys window | grep mCurrentFocus")
+    check("settings: a tap on the developer leaves for the web page", PKG not in front, front.strip()[:200])
+    crashed("developer")
 
 
 def open_pages(pages, tag=""):
@@ -1763,7 +1772,8 @@ def app_icon():
         shell("input keyevent KEYCODE_HOME")
 
     try:
-        pick("Classic", "Teal", "Split film")
+        # The name of the chosen colour stands above the dots, so a tap on it would choose nothing. Grey first, then teal
+        pick("Classic", "Grey", "Teal", "Split film")
         leave_and_expect("FilmClassicTeal", "a new installation has Split film in teal")
         pick("Fanned cards")
         screen("70_app_icon_settings")
@@ -1774,10 +1784,9 @@ def app_icon():
         time.sleep(2)
         check("app icon: the app opens from the new icon", find("Settings") is not None or find("New Split") is not None,
               said[-200:] + str(texts())[:200])
-        # Each design has a colour of its own until another one is picked
         pick("Blocks")
-        leave_and_expect("CardsBlocksAmber", "follows the design")
-        app_list("72_app_icon_list_cards_blocks_amber")
+        leave_and_expect("CardsBlocksTeal", "follows the design")
+        app_list("72_app_icon_list_cards_blocks_teal")
         pick("Blue")
         leave_and_expect("CardsBlocksBlue", "follows the colour")
         pick("Split film")
@@ -1895,9 +1904,11 @@ def tablet_problems():
             check("tablet: the split goes on when the folder is back", wait("Ready to split", 10) is not None)
 
         start(clear=True)
-        # After its data is cleared, the app can stay on its opening logo for a while on a slow emulator
-        if not wait("Skip", 40):
-            # Android's question about notifications can come late and cover the page
+        # After its data is cleared, the app can stay on its opening logo for a while on a slow emulator, and
+        # Android's question about notifications can come late and cover the page
+        for _ in range(3):
+            if wait("Skip", 40):
+                break
             if find("Allow"):
                 tap("Allow")
             else:

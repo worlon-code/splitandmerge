@@ -2,8 +2,10 @@ package com.splitandmerge.mkvslice.ui
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.rememberScrollState
@@ -115,6 +117,7 @@ import com.splitandmerge.mkvslice.ui.result.OutputFile
 import com.splitandmerge.mkvslice.ui.result.SplitResultScreen
 import com.splitandmerge.mkvslice.ui.result.SplitResultUiState
 import com.splitandmerge.mkvslice.ui.result.SplitResultViewModel
+import com.splitandmerge.mkvslice.ui.settings.DeveloperCards
 import com.splitandmerge.mkvslice.ui.settings.SettingsLinks
 import com.splitandmerge.mkvslice.ui.settings.SettingsScreen
 import com.splitandmerge.mkvslice.ui.settings.SettingsState
@@ -779,6 +782,11 @@ class LooksScreenshotTest {
 
     @Test
     fun settingsOnATablet() = draw("settings", tablet) { SettingsScreen(settings(look = LocalAppLook.current), SettingsLinks()) {} }
+
+    @Test
+    fun developerCards() = draw("developer", phone) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { DeveloperCards() }
+    }
 
     // ---------------------------------------------------------------- Colours
 

@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -23,8 +24,15 @@ def api(path, data=None, method=None):
         method=method,
         headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"},
     )
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        return json.load(answer)
+    # GitHub now and then answers 502 to a list this long
+    for wait in (5, 15, 40, None):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                return json.load(answer)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or wait is None:
+                raise
+            time.sleep(wait)
 
 
 def main():
