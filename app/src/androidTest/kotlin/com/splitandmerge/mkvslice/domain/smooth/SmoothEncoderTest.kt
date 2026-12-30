@@ -1,6 +1,7 @@
 package com.splitandmerge.mkvslice.domain.smooth
 
 import android.graphics.Color
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -131,6 +132,8 @@ class SmoothEncoderTest {
         val source = asset("fixture_av1.mp4")
         assertEquals("av1", probeEngine.probe(source.path).streams.first().codecName)
         val id = addJob(source)
+        // A phone's own chip has a test of its own below
+        smoothEncoder.chipEncoder.decoderFor = { _, _ -> null }
 
         smoothEncoder.run(id)
 
@@ -144,6 +147,85 @@ class SmoothEncoderTest {
         assertEquals("320x180, red on the left, blue on the right", look(made))
         val gap = longestGapOf(probeEngine, made.path, after)
         assertTrue("longest gap $gap", gap <= 1.1)
+        source.delete()
+        Unit
+    }
+
+    /** An emulator has no chip, so Android's own programs stand in for it. The way through is the same. */
+    private fun decoderOfAnyKind(mimeType: String): String? = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+        .firstOrNull { !it.isEncoder && mimeType in it.supportedTypes }?.name
+
+    @Test
+    fun theChipAloneKeepsEveryPictureAndItsTime() = runBlocking {
+        val av1 = asset("fixture_av1.mp4")
+        val trial = SmoothTrial(context, probeEngine) {}
+        suspend fun make(vararg arguments: String) {
+            val session = trial.ffmpeg(*arguments)
+            assertEquals(session.allLogsAsString.takeLast(1500), 0, session.returnCode?.value)
+        }
+        // An older emulator has nothing for AV1
+        val h264 = File(context.cacheDir, "film.ts")
+        make(
+            "-y", "-c:v", "libdav1d", "-i", av1.path, "-map", "0:v", "-c:v", "h264_mediacodec", "-b:v", "1M", "-g", "250",
+            "-bf", "0", "-pix_fmt", "nv12", h264.path
+        )
+        val films = listOf(h264) + listOfNotNull(av1.takeIf { decoderOfAnyKind("video/av01") != null })
+        // The picture starts after the sound in one of them, and the whole file starts late in the other
+        for ((film, name, options) in films.flatMap {
+            listOf(
+                Triple(it, "late_picture_${it.extension}.mp4", listOf("-itsoffset", "0.5")),
+                Triple(it, "late_file_${it.extension}.mkv", listOf("-itsoffset", "0.7"))
+            )
+        }) {
+            val source = File(context.cacheDir, name)
+            val sound = if (name.endsWith(".mkv")) listOf("-itsoffset", "0.7") else emptyList()
+            make(
+                *(listOf("-y") + options + listOf("-i", film.path) + sound +
+                    listOf("-f", "lavfi", "-i", "sine=duration=22", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", source.path))
+                    .toTypedArray()
+            )
+            // Through FFmpeg first: a copy to MKV can move all tracks by the 23 ms that AAC starts early
+            smoothEncoder.chipEncoder.decoderFor = { _, _ -> null }
+            val other = jobDao.getById(addJob(source).also { smoothEncoder.run(it) })!!
+            assertEquals("$name: ${other.errorMessage}", JobStatus.DONE, other.status)
+            val expected = File(Uri.parse(other.outputUri).path!!).let { file -> probeEngine.probe(file.path).also { file.delete() } }
+
+            smoothEncoder.chipEncoder.decoderFor = { mimeType, _ -> decoderOfAnyKind(mimeType) }
+            val job = jobDao.getById(addJob(source).also { smoothEncoder.run(it) })!!
+            assertEquals("$name: ${job.errorMessage}", JobStatus.DONE, job.status)
+            val details = SmoothDetails.rows(job.jobDetails).toMap()
+            assertEquals("$name: $details", "The phone's video chip, straight to its encoder", details["Read with"])
+            val made = File(Uri.parse(job.outputUri).path!!)
+            val after = probeEngine.probe(made.path)
+            assertEquals(name, 660, pictures(made))
+            assertEquals(name, expected.streams.map { it.codecType }, after.streams.map { it.codecType })
+            for ((one, two) in expected.streams zip after.streams) {
+                assertEquals("$name: start of the ${one.codecType}", one.startTime!!, two.startTime!!, 0.0015)
+            }
+            assertEquals("$name: length", expected.format.durationSeconds, after.format.durationSeconds, 0.04)
+            assertEquals(name, "320x180, red on the left, blue on the right", look(made))
+            val gap = longestGapOf(probeEngine, made.path, after)
+            assertTrue("$name: longest gap $gap", gap <= 1.1)
+            assertEquals(emptyList<String>(), leftOvers())
+            source.delete()
+            made.delete()
+        }
+        films.forEach { it.delete() }
+        Unit
+    }
+
+    @Test
+    fun whenTheChipFailsTheOtherWayFinishesTheJob() = runBlocking {
+        val source = asset("fixture_av1.mp4")
+        smoothEncoder.chipEncoder.decoderFor = { _, _ -> "no.such.decoder" }
+        val id = addJob(source)
+
+        smoothEncoder.run(id)
+
+        val job = jobDao.getById(id)!!
+        assertEquals("${job.errorMessage}", JobStatus.DONE, job.status)
+        assertTrue("${job.jobDetails}", "video chip" !in job.jobDetails!!)
+        assertEquals(660, pictures(File(outDir, "Film (smooth).mkv")))
         source.delete()
         Unit
     }

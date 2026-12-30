@@ -50,6 +50,13 @@ class SmoothDetailsTest {
     }
 
     @Test
+    fun theChipAloneIsNamed() {
+        val rows = SmoothDetails.rows(SmoothDetails.of(video, DecoderChoice(DecoderChoice.CHIP_ALONE), way)).toMap()
+        assertEquals("The phone's video chip, straight to its encoder", rows["Read with"])
+        assertEquals(null, rows["Why"])
+    }
+
+    @Test
     fun aJobWithoutANoteHasNoRows() {
         assertEquals(emptyList<Pair<String, String>>(), SmoothDetails.rows(null))
         assertEquals("45 s", SmoothDetails.duration(45.0))
