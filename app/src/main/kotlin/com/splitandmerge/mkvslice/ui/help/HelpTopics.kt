@@ -53,6 +53,7 @@ internal val helpTopics = listOf(
             "Use this for videos that take long to go on after you jump in them. On Home, tap Smooth seeking.",
             "Pick one or several videos, or a whole folder. Each one is looked at first, and the ones that need it are ticked.",
             "Choose how large the new picture may be and start. This is the only feature that encodes the video again, so it takes time. Keep the phone charging.",
+            "When you open another app meanwhile, a small window with the progress stays on the screen. Leave it open: without it, the phone slows the work down after some minutes.",
             "You get a new MKV file with \"(smooth)\" in its name. Sound and subtitles are copied, and your original video stays as it is.",
             "HDR, Dolby Vision, 10 bit, 3D and interlaced videos are left out, because the phone's encoder would spoil them."
         )

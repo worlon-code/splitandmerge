@@ -210,7 +210,8 @@ internal fun sizeText(size: SmoothSize): String = when (size) {
     SmoothSize.BETTER -> "The new file is about half as large again, to keep as much of the picture as possible."
 }
 
-private const val WORK_HINT = "It goes on in the background. Keep the phone charging. It can get warm."
+private const val WORK_HINT = "It goes on when you open another app. Leave its small window open then, so it stays fast. " +
+    "Keep the phone charging. It can get warm."
 
 internal fun workText(state: SmoothState): String =
     "This phone needs ${SmoothTime.text(state.chosen.sumOf { it.workSeconds })} for this, and the new files take about " +

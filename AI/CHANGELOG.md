@@ -5,6 +5,14 @@
 
 ---
 
+## [Unreleased]
+
+⚡ IMPROVEMENTS
+- Smooth seeking is much faster on phones whose video chip can do the whole job, AV1 above all, also while another app is open. Where the chip can't, the app works as before.
+- While a Smooth seeking job runs, a small window with its progress stays on the screen when you open another app. Without it, Android slows long jobs down after a few minutes.
+
+---
+
 ## [0.0.19] — 2026-12-30
 
 🚀 NEW FEATURES
