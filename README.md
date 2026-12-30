@@ -1,3 +1,3 @@
 Pictures that the device tests drew of the app's screens.
 All names in them are made up.
-Made from 9160fa2611322ab9a4abf8525bb3c0a2df172093.
+Made from f0f5d72db0347d6e78cbe7eb23b3c952ae883c38.
