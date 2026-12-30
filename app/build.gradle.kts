@@ -88,6 +88,14 @@ android {
                 ndk { abiFilters.add(abi) }
             }
         }
+        // The code of a release, in place of the installed test app, to time its scrolling. For this branch only.
+        create("speed") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            isProfileable = true
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {
