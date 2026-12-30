@@ -96,6 +96,7 @@ internal val helpTopics = listOf(
         listOf(
             "In Settings, choose a design. Classic shows progress as a ring, Blocks shows it as numbered blocks that fill up.",
             "Tap a colour, or the last dot to mix your own. Every colour works in both designs.",
+            "Under App icon, pick one of the two icons. The one you pick follows your design and colour, and changes after you leave the app.",
             "Choose light, dark, or the same as your phone. Errors and warnings keep their own colours, so they always stand out."
         )
     )

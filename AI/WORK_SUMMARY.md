@@ -8,6 +8,11 @@ Format: `YYYY-MM-DD · phase · short title · ref(s)`.
 
 ---
 
+## 2026-12-31 — Release v0.0.20
+
+- 2026-12-31 · post-v1 · Smooth seeking on the video chip alone, with a small window over other apps, on `feature/smooth-fast-window`. ref: AI/plans/2026-12-28-smooth-video-chip.md.
+- 2026-12-31 · post-v1 · New app icon in two drawings that follows the design and colour, on `feature/app-icon`. ref: AI/plans/2026-12-31-app-icon.md.
+
 ## 2026-12-30 — Release v0.0.19
 
 - 2026-12-30 · post-v1 · The redesign (Classic and Blocks, colours, tour, Jobs tab, percent in the notification), K-084 and K-085, on `redesign/build`. ref: AI/plans/2026-12-27-redesign/PROGRESS.md.

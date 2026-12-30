@@ -183,11 +183,11 @@ jobs:
             app/build/outputs/androidTest-results/connected
             app/build/outputs/connected_android_test_additional_output
 
-  # The pictures of the redesigned screens, on a branch of their own. Only for the redesign, and only on request
+  # The pictures of the screens, on a branch of their own. Only for these branches, and only on request
   save-pictures:
     name: Save the pictures of the screens
     needs: instrumented-tests
-    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/redesign/build' && (inputs.only == 'all' || inputs.only == 'instrumented')
+    if: always() && github.event_name == 'workflow_dispatch' && contains(fromJSON('["refs/heads/redesign/build", "refs/heads/feature/smooth-fast-window"]'), github.ref) && (inputs.only == 'all' || inputs.only == 'instrumented')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
