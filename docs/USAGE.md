@@ -114,4 +114,4 @@ Good to know:
 or dark** is chosen apart from both. **App icon** has two drawings, which follow your design and colour. The icon changes
 after you leave the app. **Check for updates** shows what is
 new in a version, and checks the file before it is installed. **Diagnostic logs** stay on the phone for 7 days. Share one
-when something went wrong.
+when something went wrong. At the end are the developer's GitHub page and the other apps.

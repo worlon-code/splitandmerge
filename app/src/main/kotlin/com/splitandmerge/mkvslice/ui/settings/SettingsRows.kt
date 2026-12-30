@@ -152,6 +152,7 @@ internal fun MoreRows(viewModel: SettingsViewModel, links: SettingsLinks, isTabl
             ListRow("Licences", trailing = arrow, onClick = links.onLicences)
             ListRow("Updates · ${state.currentVersion}", trailing = arrow, onClick = links.onUpdates)
         }
+        DeveloperCards()
         return
     }
     SectionTitle("Help and about")
@@ -166,6 +167,7 @@ internal fun MoreRows(viewModel: SettingsViewModel, links: SettingsLinks, isTabl
         SectionTitle("Version")
         UpdateCard(viewModel)
     }
+    DeveloperCards()
 }
 
 @Composable

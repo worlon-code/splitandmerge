@@ -1,6 +1,8 @@
 package com.splitandmerge.mkvslice.ui
 
 import android.app.Activity
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.res.Configuration
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Box
@@ -12,10 +14,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -742,12 +746,24 @@ class EveryButtonTest {
 
     @Test
     fun everySettingAndLink() {
+        val pages = mutableListOf<String>()
         val viewModel = settings()
         val opened = mutableListOf<String>()
         val links = SettingsLinks(
             { opened += "rules" }, { opened += "rename" }, { opened += "help" }, { opened += "logs" }, { opened += "licences" }, { opened += "updates" }
         )
-        inBothLooks({ SettingsScreen(viewModel, links) {} }) { look ->
+        inBothLooks({
+            // Notes the web pages in place of opening them
+            val context = LocalContext.current
+            val catching = remember(context) {
+                object : ContextWrapper(context) {
+                    override fun startActivity(intent: Intent) {
+                        pages += intent.dataString.orEmpty()
+                    }
+                }
+            }
+            CompositionLocalProvider(LocalContext provides catching) { SettingsScreen(viewModel, links) {} }
+        }) { look ->
             val isBlocks = look == AppLook.BLOCKS
             sees("Not set", "9 GB", "0.0.18", if (isBlocks) "No battery limits" else "Run without battery limits")
             tap(if (isBlocks) "Classic" else "Blocks")
@@ -769,7 +785,11 @@ class EveryButtonTest {
             tap(if (isBlocks) "Logs" else "Diagnostic logs")
             tap(if (isBlocks) "Licences" else "Open source licences")
             tap(if (isBlocks) "Updates" else "Check for updates")
+            listOf("worlon-code", "Zip splitter", "HTML Viewer", "PDF Manager").forEach { tap(it) }
         }
+        val github = "https://github.com/worlon-code"
+        val expected = listOf(github, "$github/ZipSplitter", "$github/HtmlViewer", "$github/passwordpdf-releases")
+        assertEquals(expected + expected, pages)
         val all = listOf("rules", "rename", "help", "logs", "licences", "updates")
         assertEquals(all + all, opened)
         verify(exactly = 1) { viewModel.updateLook(AppLook.BLOCKS) }
